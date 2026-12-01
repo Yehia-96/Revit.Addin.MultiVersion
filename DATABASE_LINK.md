@@ -795,6 +795,32 @@ the final product as the latest commit".
 - filling new elements as soon as their Bauteil_ID is typed (`Updaters\ElementUpdater.cs` still keys by
   Bauteilnummer1 and shows debug dialogs)
 - German UI
+- a family browser in the pane (below)
+
+### Noted for later: a family browser in the pane
+Yehia, 2026-11-26: "We wanna plan a feature but we are only going to note it down and not develop it now, in the pane we should have a tab
+that takes us to a window which lists family files that can be improted directly into the revit view". Noted only; nothing is planned in
+detail or built.
+- **It's possible,** with what Revit's API has had since 2013 (Revit's own notes, checked in 2027's RevitAPI.xml and RevitAPIUI.xml):
+  - **Dragged into the view:** `UIApplication.DoDragDrop` with a family file does what dropping it from Explorer does: Revit loads the family
+    and starts placing it. Several files are only loaded.
+  - **Or a button:** `Document.LoadFamily` loads it (one undo step), then `UIDocument.PostRequestForElementTypePlacement` starts Revit's own
+    placement, with its usual options. `PromptForFamilyInstancePlacement` would wait for the user instead, but hides those options.
+  - **What a file is, without loading it:** `BasicFileInfo.Extract` gives the Revit version it was saved in (a newer one can't be loaded, an
+    older one is upgraded while loading, which takes time); `Application.ExtractPartAtomFromFamilyFile` gives its category and types. Whether
+    Windows shows .rfa thumbnails on the office's PCs is to check.
+  - The pane is a WPF page, so a tab (Changes | Families) or a button that opens a window both fit.
+- **Where the files could come from (to decide):**
+  1. Studio's product folders on the share, `<ProductFilesRoot>\<Firmen-ID>\<Produkt-ID>\BIM` (in the office
+     `\\CADSQL.mh-frlg.local\PLDB\01.Datenbank\01.Daten\01.Produkt`). Since Studio's step 18 an object with a main product brings "BIM: Ordner,
+     link" (00029, 00030) of the product's newest BIM document among its values, which the link reads already: the window could offer, per
+     Bauteil-ID, the family of the object's product.
+  2. A folder of its own, an office family library, named in the connection file like the master shared parameter file.
+- **Open questions:** where from (1, 2 or both); all families, or only those of the project's products; what happens when the model has the
+  family already (keep it, or reload it and overwrite its types); a family saved in a newer Revit; a slow share (load on click, keep a copy?);
+  families that need a host (wall- or face-based); whether a placed element gets the Bauteil_ID of the object it was offered for, which would
+  link it to the database at once.
+- Loading a family only ever on the user's click, as everything else the link does to the model.
 
 ## Where Revit differs from the mockup
 
