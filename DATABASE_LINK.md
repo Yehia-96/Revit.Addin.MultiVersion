@@ -777,18 +777,20 @@ link should fill these too: "Yes it should, so plan it".
      far as Studio's materials say what the sheet says.
 
 ### After step 11: the final product as the latest commit
-Yehia, 2026-11-25: "Onnce we finalize step 11, we wanna have a commit of the database-link merged with the release-5.3 so that we have
+Done on 2026-12-01 (Yehia: "Yes, merge"): master is the merge of `database-link` and `release-5.3.0`. Yehia, 2026-11-25: "Onnce we finalize step 11, we wanna have a commit of the database-link merged with the release-5.3 so that we have
 the final product as the latest commit".
 - Once step 11 is walked and committed on `database-link`: **one merge commit of `database-link` and `release-5.3.0`,** pushed. It's the
   newest commit then and holds everything: the released 5.3.0.0 with the new updater in all three years, and the link in 2027.
-- It's on master (Yehia, 2026-11-25: "master"), which is `release-5.3.0` now. `release-5.3.0` stays at e15e78a: what colleagues have, for
-  a fix without the link.
+- It's on master (Yehia, 2026-11-25: "master"), which is `release-5.3.0` now: since 2026-11-25 the released 5.3.1.0, c4df996.
+  `release-5.3.0` stays there: what colleagues have, for a fix without the link.
 - Before it: all tests, also the ones that need LocalDB (Yehia runs those), and all three years compiled. After it: the result
-  compared with what was walked. Tried on 2026-11-25 without changing anything: no conflicts, and the result is `database-link`'s own
-  files, as it has the released changes already.
-- It isn't a release. That stays Yehia's, with a version above 5.3.0.0, and only once `Test-RevitLogin.ps1` said "All right" and step 9
+  compared with what was walked. Tried on 2026-12-01 without changing anything: one conflict, in 2027's `Helpers\SeedProjectElementsParameters.cs`,
+  which shares its loop with the link on `database-link`. With `database-link`'s version there, the result is `database-link`'s own files
+  exactly, as it has every released change already.
+- It isn't a release. That stays Yehia's, with a version above 5.3.1.0, and only once `Test-RevitLogin.ps1` said "All right" and step 9
   is walked.
-- Step 12 came up the same day, and is built. Whether the merge waits for its walk is Yehia's to say.
+- Step 12 came up the same day; it's walked and committed since 2026-11-26, and the 44 tests that need LocalDB pass since 2026-12-01. Nothing
+  else waits.
 
 **Later (phase 3, not now):**
 - auto-apply when Revit is idle
@@ -1845,3 +1847,10 @@ Still open:
   - Deployed (Debug) to both 2027 add-in folders on Yehia's PC, Revit closed. Not tried in Revit. Yehia: "Yes install it so I can do a full walk
     and I will do the powershell test tomorrow" (the LocalDB tests, on 2026-11-26).
 - **2026-11-26, step 12 walked and committed:** Yehia: "Yes working fine commit and push". The 44 tests that need LocalDB are still to run (Yehia).
+- **2026-12-01, the 44 tests that need LocalDB pass,** run by Yehia in a normal PowerShell window (this session's app is a Windows package and can't
+  reach LocalDB): "total: 44, failed: 0, succeeded: 44". That's the 35 from before step 12 and its nine, among them the one corrected in step 12, and
+  the one over dev's 1761 with the material's own fields.
+- **2026-12-01, the merge on master** (Yehia: "Yes, merge"): one merge commit of `database-link` (with this entry) and master, which was
+  `release-5.3.0` (c4df996, the released 5.3.1.0), pushed. The one conflict, in 2027's `Helpers\SeedProjectElementsParameters.cs`, took
+  `database-link`'s version, so master's files are `database-link`'s exactly: the released 5.3.1.0 in all three years, and the link in 2027.
+  `release-5.3.0` stays at c4df996, for a fix without the link. It isn't a release.
