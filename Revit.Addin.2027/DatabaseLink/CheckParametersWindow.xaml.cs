@@ -1,6 +1,7 @@
 using MH.RevitTools.Database.Link;
 using MH.RevitTools.Database.Linking;
 using MH.RevitTools.Database.Parameters;
+using MH.RevitTools.Database.Studio;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -24,7 +25,7 @@ namespace Revit.Addin._2027.DatabaseLink
         private const int ProblemsShown = 3;
 
         private readonly ILinkDatabase _database;
-        private readonly string _masterFilePath;
+        private readonly Func<SettingPath> _findMasterFile;
         private readonly string _localCopy;
         private readonly IReadOnlyList<ModelBinding> _model;
         private readonly ParameterActions _actions;
@@ -39,24 +40,25 @@ namespace Revit.Addin._2027.DatabaseLink
         private bool _busy;
 
         /// <param name="database">Where the parameters come from; read on a background thread.</param>
-        /// <param name="masterFilePath">Studio's master file, as the connection file names it.</param>
+        /// <param name="findMasterFile">Where Studio's master file is (step 14); asked on the background thread.</param>
         /// <param name="localCopy">Where to copy it, for reading and for Revit.</param>
         /// <param name="model">The model's project parameters when the dialog opens.</param>
         /// <param name="actions">What the dialog asks of Revit: scan, add, replace, confirm, name a category.</param>
         public CheckParametersWindow(
             ILinkDatabase database,
-            string masterFilePath,
+            Func<SettingPath> findMasterFile,
             string localCopy,
             IReadOnlyList<ModelBinding> model,
             ParameterActions actions)
         {
             if (database == null) throw new ArgumentNullException(nameof(database));
+            if (findMasterFile == null) throw new ArgumentNullException(nameof(findMasterFile));
             if (model == null) throw new ArgumentNullException(nameof(model));
             if (actions == null) throw new ArgumentNullException(nameof(actions));
 
             InitializeComponent();
             _database = database;
-            _masterFilePath = masterFilePath;
+            _findMasterFile = findMasterFile;
             _localCopy = localCopy;
             _model = model;
             _actions = actions;
@@ -76,13 +78,17 @@ namespace Revit.Addin._2027.DatabaseLink
                 return;
             _started = true;
 
-            string path = _masterFilePath;
+            Func<SettingPath> findMasterFile = _findMasterFile;
             string copy = _localCopy;
-            Task.Run(() => new ReadResult(_database.GetParameters(), MasterParameterFile.CopyAndRead(path, copy)))
+            Task.Run(() => new ReadResult(_database.GetParameters(), ReadMasterFile(findMasterFile(), copy)))
                 .ContinueWith(
                     read => Dispatcher.BeginInvoke(new Action(() => OnRead(read))),
                     TaskScheduler.Default);
         }
+
+        // The file where it counts; or, unread, why it isn't known where that is.
+        private static MasterParameterFile ReadMasterFile(SettingPath where, string copy) =>
+            where.IsKnown ? MasterParameterFile.CopyAndRead(where.Path, copy) : MasterParameterFile.NotRead(where.Problem);
 
         private void OnRead(Task<ReadResult> read)
         {

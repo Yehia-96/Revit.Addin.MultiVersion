@@ -28,6 +28,8 @@ namespace MH.RevitTools.Database.Link
 
         public LinkProjectData GetProjectData(int projectId) => Ask(() => _database.GetProjectData(projectId));
 
+        public StudioSettings GetStudioSettings() => Ask(_database.GetStudioSettings);
+
         private T Ask<T>(Func<T> question)
         {
             try

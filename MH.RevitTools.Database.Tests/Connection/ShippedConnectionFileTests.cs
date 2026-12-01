@@ -26,11 +26,12 @@ public sealed class ShippedConnectionFileTests
         return reader.ReadToEnd();
     }
 
-    // Exactly these, so no password gets in under any name.
+    // Exactly these, so no password gets in under any name; and no path of Studio's Settings page (step 14), which would count
+    // instead of Studio's setting on every PC.
     [Fact]
     public void ItHoldsTheConnection_AndNothingElse()
     {
-        string[] expected = { "database", "encrypt", "login", "masterParameterFile", "server", "trustServerCertificate" };
+        string[] expected = { "database", "encrypt", "login", "server", "trustServerCertificate" };
 
         Assert.Equal(expected, JObject.Parse(Content()).Properties().Select(property => property.Name).OrderBy(name => name, StringComparer.Ordinal));
     }
@@ -46,8 +47,8 @@ public sealed class ShippedConnectionFileTests
         Assert.False(file.Settings.WindowsSignIn);
     }
 
-    // As the database session confirmed it on 2026-11-24. It can't be corrected without a new version of the add-in, so
-    // a change here has to be meant: a developer's server, say, must not go out with a release.
+    // As the database session confirmed it on 2026-11-24. It can't be corrected without a new version of the add-in, so a
+    // change here has to be meant: a developer's server, say, must not go out with a release.
     [Fact]
     public void ItNamesTheOfficesDatabase()
     {
@@ -58,7 +59,18 @@ public sealed class ShippedConnectionFileTests
         Assert.Equal("revit_reader", file.Settings.Login);
         Assert.True(file.Settings.Encrypt);
         Assert.True(file.Settings.TrustServerCertificate);
-        Assert.Equal(@"\\CADSQL.mh-frlg.local\PLDB\01.Datenbank\MH_Parameter.txt", file.MasterParameterFile);
+    }
+
+    // The master file and the product folders are where Studio's Settings page says (step 14), so they follow Studio there.
+    [Fact]
+    public void ItLeavesThePathsToStudio()
+    {
+        ConnectionFileResult file = ConnectionFile.ReadFirst(NoOwnFile, BuiltWithIt);
+
+        Assert.Null(file.MasterParameterFile);
+        Assert.Null(file.ProductFilesRoot);
+        Assert.Null(file.MasterParameterFileProblem);
+        Assert.Null(file.ProductFilesRootProblem);
     }
 
     // Built in, under the name the add-in looks for, and nowhere copied: a separate file wouldn't get through Check for

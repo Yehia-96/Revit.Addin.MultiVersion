@@ -35,6 +35,16 @@ public sealed class SqlLinkDatabaseTableTests : IClassFixture<StandInDatabaseFix
         Assert.Equal(ExpectedStamp, _database.GetStamp(1));
     }
 
+    // Step 14: as stored, untrimmed; the add-in trims, and takes Studio's default for what isn't stored.
+    [Fact]
+    public void GetStudioSettings_GivesTheTwoPathsAsStored()
+    {
+        StudioSettings settings = _database.GetStudioSettings();
+
+        Assert.Equal(@" \\server\PLDB\01.Datenbank\01.Daten\01.Produkt ", settings.ProductFilesRoot);
+        Assert.Null(settings.RevitSharedParameterFile);
+    }
+
     [Fact]
     public void UnknownProject_HasNoStampAndNoData()
     {

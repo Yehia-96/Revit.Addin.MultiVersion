@@ -32,6 +32,7 @@ CREATE TABLE dbo.ProjectObjects (
 CREATE TABLE dbo.AuditLogs (
     AuditLogId bigint NOT NULL PRIMARY KEY, OccurredAtUtc datetime2 NOT NULL, UserDisplay nvarchar(200) NOT NULL,
     EntityName nvarchar(200) NOT NULL, EntityKey nvarchar(400) NOT NULL);
+CREATE TABLE dbo.AppSettings ([Key] nvarchar(100) NOT NULL PRIMARY KEY, [Value] nvarchar(max) NULL);
 GO
 INSERT dbo.Projects VALUES
     (13, 1761, 1, N'Ulm'),
@@ -91,3 +92,7 @@ INSERT dbo.AuditLogs VALUES
     (4, '2026-11-18T16:00:00', N'A. Tester', N'User', N'5'),
     (5, '2026-11-18T17:00:00', N'A. Tester', N'ProjectObject', N'13|69'),
     (6, '2026-11-18T18:00:00', N'B. Tester', N'ProjectObject', N'13|69');
+INSERT dbo.AppSettings VALUES
+    (N'ProductFilesRoot', N' \\server\PLDB\01.Datenbank\01.Daten\01.Produkt '),   -- as typed on the Settings page
+    (N'MandatoryEnabled', N'true');                                               -- not one of the two paths
+                                                                                  -- RevitSharedParameterFile: not stored

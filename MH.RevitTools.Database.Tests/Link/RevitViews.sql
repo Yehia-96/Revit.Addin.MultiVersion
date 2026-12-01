@@ -2,8 +2,9 @@
 --
 -- Since 2026-11-19 the views live in Studio's migration AddRevitLink (ProjectsApp, Database.Data,
 -- AddRevitLink.ViewBatches), which is their one source; the last one, revit.ObjectMaterials, since
--- 2026-11-24 in AddRevitObjectMaterials (its View), and revit.MaterialValues since 2026-11-25 in
--- AddRevitMaterialFields (its View). This copy lets the add-in's tests build the
+-- 2026-11-24 in AddRevitObjectMaterials (its View), revit.MaterialValues since 2026-11-25 in
+-- AddRevitMaterialFields (its View), and revit.StudioSettings since 2026-12-01 in
+-- AddRevitStudioSettings (step 14). This copy lets the add-in's tests build the
 -- same views on stand-in tables with known rows (Link/StandInTables.sql). When a migration changes a
 -- view, change it here the same way. The tests over dev MH_Database read the real views instead.
 --
@@ -196,4 +197,11 @@ OUTER APPLY (SELECT TOP (1) a.OccurredAtUtc, a.UserDisplay
                AND a.EntityKey = CONCAT(po.ProjectId, N'|', po.ObjectEntityId)
              ORDER BY a.AuditLogId DESC) h
 WHERE oid.BauteilId IS NOT NULL;
+GO
+-- Step 14: the two paths of Studio's Settings page (Administration → Settings), so the add-in follows them. Always
+-- one row; a path is NULL when it isn't stored, and the add-in then takes Studio's default, as Studio does. As
+-- stored, untrimmed. No other key of dbo.AppSettings.
+CREATE OR ALTER VIEW revit.StudioSettings AS
+SELECT (SELECT s.[Value] FROM dbo.AppSettings s WHERE s.[Key] = N'ProductFilesRoot') AS ProductFilesRoot,
+       (SELECT s.[Value] FROM dbo.AppSettings s WHERE s.[Key] = N'RevitSharedParameterFile') AS RevitSharedParameterFile;
 GO

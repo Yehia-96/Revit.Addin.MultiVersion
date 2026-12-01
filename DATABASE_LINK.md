@@ -80,8 +80,8 @@ after it are listed next.
 - **Materials on objects** (Yehia, 2026-11-23: "Yes, plan it"): the link is to assign materials to objects, as the
   Excel import does. Planned as steps 10 and 11.
 - **Parameter definitions come from Studio's master file** (Yehia, 2026-11-20, step 4), as in the
-  mockup. The connection file names the file, so each PC pairs a database with its own file, and the
-  add-in refuses a file that holds none of the database's GUIDs.
+  mockup. The connection file named the file until step 14; since then the database's own Studio settings say where it is, so a
+  database always goes with its own file. The add-in refuses a file that holds none of the database's GUIDs.
 - **For now without the lock and the hand-over** (Yehia, 2026-11-24). Yehia is in Egypt and the office is in Germany; the
   link is to be published so that colleagues can install it themselves.
   - Lifted: the connection file handed over by stick, administrator rights to install it, the locked folder. It goes along with
@@ -115,8 +115,9 @@ after it are listed next.
 To change it takes a new version of the add-in; for one PC, a file of its own.
 
 The office's is `Revit.Addin.2027\database.json` in the repo. Whoever has the add-in could read it, so it never holds a
-password; tests see to that, to its six values, and that it's built in. `.gitignore` leaves out any other `database.json`. The
-database session confirmed the six values on 2026-11-24:
+password; tests see to that, to its values, and that it's built in. `.gitignore` leaves out any other `database.json`. The
+database session confirmed these on 2026-11-24. Since step 14 it names no path: the master shared parameter file and the product
+folders are where Studio's Settings page says.
 
 ```json
 {
@@ -124,25 +125,27 @@ database session confirmed the six values on 2026-11-24:
   "database": "MH_Database",
   "login": "revit_reader",
   "encrypt": true,
-  "trustServerCertificate": true,
-  "masterParameterFile": "\\\\CADSQL.mh-frlg.local\\PLDB\\01.Datenbank\\MH_Parameter.txt"
+  "trustServerCertificate": true
 }
 ```
 
-On Yehia's PC for development (LocalDB, Windows sign-in, no password):
+On Yehia's PC for development (LocalDB, Windows sign-in, no password), with two paths of its own:
 
 ```json
 {
   "server": "(localdb)\\MSSQLLocalDB",
   "database": "MH_Database",
   "windowsSignIn": true,
-  "masterParameterFile": "%LOCALAPPDATA%\\MH Database Studio\\Development share\\PLDB\\01.Datenbank\\MH_Parameter.txt"
+  "masterParameterFile": "%LOCALAPPDATA%\\MH Database Studio\\Development share\\PLDB\\01.Datenbank\\MH_Parameter.txt",
+  "productFilesRoot": "C:\\Yehia\\DatabaseFiles\\Test share\\PLDB\\01.Datenbank\\01.Daten\\01.Produkt"
 }
 ```
 
-- `masterParameterFile` is the database's master shared parameter file, the one Studio writes for this
-  database. Environment variables such as `%LOCALAPPDATA%` are filled in for the user running Revit.
-  Without it, Check parameters lists but can't add.
+- `masterParameterFile` (the master shared parameter file Studio writes for this database) and `productFilesRoot` (the folder that holds
+  Studio's product folders, step 13) count instead of the paths on Studio's Settings page, which count without them (step 14). They're for
+  a PC's own file, as for a developer's test folders. Environment variables such as `%LOCALAPPDATA%` are filled in for the user running
+  Revit. A blank one counts as none, as a blank setting does in Studio. A mistake in one (not text, or twice) only stops what uses it,
+  Check parameters or the Families tab, and says so; never the database link, and Studio's setting isn't taken instead.
 
 - `encrypt` and `trustServerCertificate` are what Studio's connection to the office does today (the database
   session, 2026-11-24). `"trustServerCertificate": true` means the server's certificate
@@ -171,6 +174,7 @@ On Yehia's PC for development (LocalDB, Windows sign-in, no password):
   - the project-number rule and what the Link dialog says (`Linking`)
   - the Studio password hashing
   - the database passwords kept on the PC (`SavedPasswords`; Windows' encryption comes with SqlClient's own packages)
+  - the Families tab's reading and search (`Families`), and which of Studio's two paths counts (`Studio`, step 14)
 
   It targets net48 and net10.0, so 2024 and 2028 only need to add a reference. It uses only packages
   already in the repo (Microsoft.Data.SqlClient 5.2.2, Newtonsoft.Json 13.0.3). All database access
@@ -776,6 +780,105 @@ link should fill these too: "Yes it should, so plan it".
   7. Compare with Excel: of "Material values only in the Excel", only Projekt-ID, Projektnummer and Projektunternummer are left (114 of 472), as
      far as Studio's materials say what the sheet says.
 
+### 13. A Families tab in the pane (Studio's product folders)
+Planned, built and walked on 2026-12-01 (Yehia: "Perfect, everything works fine"). Yehia: "I want you to prepare it as a second tab maybe in the pane where it displays the family files according to the
+structure of the product folder on the server, to test this, in the Database_Files folder (or named similarly) create a testing folder where you
+make the same structure of the products for testing purposes, and maybe we have our own families that the company created, we can address this
+later".
+- **Where:** the pane gets two tabs: **Changes**, with everything it shows today, and **Families**.
+- **Which folders:** the product folders Studio makes, `<root>\<Firmen-ID>\<Produkt-ID>\` with BIM, CAD, DAT, FOT, ZUL and _Archiv
+  (Studio's `ProductFolderService`; it makes them at sign-in for every product). The root comes from the connection file's new
+  `"productFilesRoot"`, as the master shared parameter file does: the office's (built in) is Studio's default,
+  `\\CADSQL.mh-frlg.local\PLDB\01.Datenbank\01.Daten\01.Produkt`; on Yehia's PC it's the test share below. Without one, the tab says so.
+  Since step 14 it's Studio's setting, whatever the office's Studio has; the connection file's line only counts instead on one PC.
+- **What it lists:** company → product → its families, the `.rfa` files in the product's BIM folder; folders inside BIM show as folders.
+  Nothing from ZUL, DAT, CAD, FOT or _Archiv, and none of Revit's backup copies (`Name.0001.rfa`). Products and companies without a family
+  aren't listed. Everything goes by its folder's or file's name: a product's name would need the database (later).
+- **Search:** a box above the list keeps the companies, products and families whose name holds what's typed.
+- **Reading:** in the background, the first time the tab is opened and with **Refresh**, so Revit never waits for the share. A root that
+  doesn't answer within 3 seconds is "not reachable", as in Studio. A folder that can't be read is skipped, and the tab says how many.
+  Links to folders elsewhere are followed; inside BIM, at most eight folders deep. Once the root has answered there's no overall time
+  limit: a share that slows down halfway keeps the tab at "Reading…" until Windows gives up on each folder. How long a read of the
+  office's share takes, the first walk there shows.
+- **Placing:** drag a family from the list into the view. Revit does what it does with a family dropped from Explorer: it loads it and lets
+  you place it, with its own messages when the model has the family already, when it was saved in a newer Revit, or when it needs a host.
+- **Not part of it (later):** the company's own families (Yehia: "we can address this later"); the products' names; only the project's
+  products (from the objects' "BIM: Ordner"); previews; a file's Revit version; a Place button; the Bauteil-ID on a placed element.
+- **The test share:** `C:\Yehia\DatabaseFiles\Test share\PLDB\01.Datenbank\01.Daten\01.Produkt`, the same path below `PLDB` as in the
+  office. Dev's products are ACO_P's five (Studio made their folders in its Development share), so the test share has these five, with
+  their six folders each. The families come from Revit 2027's own library, under their own names:
+  - `ACO_P-ERD-01443-002\BIM`: Hohlkörperdecke (Generic Model)
+  - `ACO_P-WAS-00001-001\BIM`: Personeninhalte bei der Routen-Analyse (Generic Model), and a backup copy of it (`.0001.rfa`)
+  - `ACO_P-WAS-09999-8888\BIM`: Unidirektionale Anzeige bei der Routen-Analyse (Generic Model), and in `BIM\Einbauteile` Massivwand - Heber
+    (Structural Connection); in `_Archiv` Massivwand - Buchse
+  - `ACO_P-WAS-11111-123\CAD`: Runder Abzugskörper
+  - `ACO_P-WAS--`: nothing
+  So the tab lists 4 families in 3 products. The backup copy, the archived and the CAD one, and the two products without one aren't listed.
+- **What's built:** in the library, `Families\` (reading the folders, the search, the tab's texts) and the connection file's new key, under
+  tests (896 pass without LocalDB); in 2027, the tab (`DatabaseLink\Families\`, `Pane\PaneView.xaml`). A mistake in `"productFilesRoot"`
+  only stops the Families tab: the database link keeps working. Drawn off screen: the tab over the test share, searched, without a folder,
+  and with a refused drag; the Changes tab looks as before.
+- **Walk** (dev, Revit 2027, a project model open):
+  1. The Database button shows the pane: on top, **Changes** (all as before) and **Families**.
+  2. Families: "4 families in 3 products.", from the test share. ACO_P → ACO_P-ERD-01443-002: Hohlkörperdecke; ACO_P-WAS-00001-001:
+     Personeninhalte bei der Routen-Analyse; ACO_P-WAS-09999-8888: Einbauteile → Massivwand - Heber, and Unidirektionale Anzeige bei der
+     Routen-Analyse. Not there: the backup copy, Massivwand - Buchse (in _Archiv), Runder Abzugskörper (in CAD), ACO_P-WAS-11111-123 and
+     ACO_P-WAS--.
+  3. Search "heber": only Massivwand - Heber. "korper" finds Hohlkörperdecke. Clear the box.
+  4. In a plan view, drag Personeninhalte bei der Routen-Analyse into the view: Revit loads it and lets you place it; Esc ends. Drag it
+     again: Revit asks what to do with the family the model has already (its own dialog).
+  5. Drag Massivwand - Heber (a Structural Connection): Revit places it its own way; it may want a face or a work plane.
+  6. Ctrl+Z takes the placing and the loading back.
+  7. Copy any family into `ACO_P-WAS-11111-123\BIM` in the test share and click Refresh: that product shows up with it. Delete it, Refresh.
+
+### 14. The two paths from Studio's settings
+Planned on 2026-12-01, built (Yehia: "Yes, build it") and walked the same day (Yehia: "Perfect, everything works fine"). The view is in dev since 2026-12-01
+(`20261201123942_AddRevitStudioSettings`; see "What the database session built"). Yehia: "Yes, from Studio",
+to "Should the tab take the folder from Studio's setting?", with the connection file's line staying only to override it on one PC, and the
+master parameter file the same way.
+- **Why:** Studio keeps both paths in the database, on Administration → Settings (`dbo.AppSettings`, keys `ProductFilesRoot` and
+  `RevitSharedParameterFile`). It makes the product folders and writes the master shared parameter file where they say. The add-in had its
+  own copy of each in the connection file, so a change on that page would have reached Revit only with a new add-in version.
+- **From the database:** `revit.StudioSettings`, one row with both paths as stored on the Settings page, NULL when one isn't (Needs item 8).
+- **Studio's defaults, as Studio has them** (`AppSettingsSnapshot.From`, `AppSettingsService.DefaultsFor`): a path that isn't stored, or is
+  blank, is Studio's default. On LocalDB (a server that starts with `(localdb)` or holds `\pipe\LOCALDB#`) that's under the development
+  share, `%LOCALAPPDATA%\MH Database Studio\Development share\PLDB`; on any other server under the office's, `\\CADSQL.mh-frlg.local\PLDB`.
+  Below it, `01.Datenbank\01.Daten\01.Produkt` and `01.Datenbank\MH_Parameter.txt`. A stored path is used as Studio uses it: trimmed,
+  nothing filled in.
+- **The connection file:** `"productFilesRoot"` and `"masterParameterFile"` stay, but only to override Studio's setting on one PC, as for a
+  developer's test folder. The office's built-in file loses both lines, and a test sees to it, so colleagues always follow Studio. A wrong
+  line stops only what uses it and says so (until now a wrong `"masterParameterFile"` stopped the whole link); it never falls back to
+  Studio's setting quietly.
+- **No Studio sign-in for them,** as for Test connection: they're no project's data (step 8). They need the database password like any
+  connection: on a PC that doesn't have it yet, the Families tab offers **Enter the database password…**, which asks as Test connection does.
+- **When they're read:** the Families tab, with each reading of the folders (opening it, Refresh); Check parameters, with the parameters. A
+  database that doesn't answer is said in the tab, and Refresh tries again. It takes as long as the link's other reads to say so (up to
+  30 seconds, while the tab says it's reading).
+- **Where from:** the line under the tab's summary says "Folder set in Studio: <folder>" or "Folder set in this computer's connection
+  file: <folder>".
+- **Not part of it:** changing the settings from Revit (Studio's admins do that); Studio's other settings.
+- **Tests:** the rules above (stored, blank, missing; LocalDB and office; the PC's own line, right and wrong; the shipped file without either
+  line) and the tab's texts; over LocalDB (Yehia runs those): the view on a stand-in `dbo.AppSettings`, also read with only the `revit` grant,
+  and over dev MH_Database, that Studio's two paths lead to its folder and master file.
+- **What's built:** in the library, `Studio\` (`StudioPaths`: which path counts, and Studio's defaults) and `ILinkDatabase.GetStudioSettings`
+  over `revit.StudioSettings`; the connection file's two lines as overrides, each with its own problem. In 2027, the Families tab reads through
+  `Families\ProductFolders.cs` and offers **Enter the database password…**; Check parameters finds its master file on its background read.
+  The office's built-in connection file has neither line any more. The tests' copy of the views has `revit.StudioSettings` as asked for (Needs
+  item 8), word for word the database session's. 936 tests pass without LocalDB; 2027 compiles. Drawn off screen: the PC's line, Studio's
+  setting, no password (with the button), a database that can't be read, and Studio's default on LocalDB.
+- **Release:** only once `revit.StudioSettings` is in the office's database too. Without it the Families tab and Check parameters say
+  Studio's settings couldn't be read (the views are missing), as the office's built-in connection file names neither path any more.
+- **Order:** built on top of step 13, which isn't committed yet; once the view is in dev, both are installed and walked together.
+- **Walk** (dev, Revit 2027), after step 13's:
+  1. Families, with the PC's line: "Folder set in this computer's connection file: C:\Yehia\DatabaseFiles\Test share\…", 4 families in 3
+     products.
+  2. Take `"productFilesRoot"` and `"masterParameterFile"` out of `C:\ProgramData\MH\RevitTools\database.json`, then Refresh: "Folder set in
+     Studio: C:\Users\Y.Abdelazziz\AppData\Local\MH Database Studio\Development share\…", unless dev's Settings page has a folder saved.
+     Studio's five ACO_P folders there have no family, so the tab says no product folder has one yet.
+  3. In Studio (dev), Administration → Settings: the test share as the folder for product files, Save. In Revit, Refresh: the 4 families
+     again, "Folder set in Studio: C:\Yehia\DatabaseFiles\Test share\…". Put Studio's setting back afterwards.
+  4. Check parameters: as before. The master file now comes from Studio's setting; dev's default is the file the PC's line named.
+
 ### After step 11: the final product as the latest commit
 Done on 2026-12-01 (Yehia: "Yes, merge"): master is the merge of `database-link` and `release-5.3.0`. Yehia, 2026-11-25: "Onnce we finalize step 11, we wanna have a commit of the database-link merged with the release-5.3 so that we have
 the final product as the latest commit".
@@ -797,10 +900,10 @@ the final product as the latest commit".
 - filling new elements as soon as their Bauteil_ID is typed (`Updaters\ElementUpdater.cs` still keys by
   Bauteilnummer1 and shows debug dialogs)
 - German UI
-- a family browser in the pane (below)
+- a family browser in the pane: step 13 starts it; what isn't in it is noted below
 
 ### Noted for later: a family browser in the pane
-Yehia, 2026-11-26: "We wanna plan a feature but we are only going to note it down and not develop it now, in the pane we should have a tab
+Step 13 (2026-12-01) starts it with Studio's product folders; what isn't in it stays here for later. Yehia, 2026-11-26: "We wanna plan a feature but we are only going to note it down and not develop it now, in the pane we should have a tab
 that takes us to a window which lists family files that can be improted directly into the revit view". Noted only; nothing is planned in
 detail or built.
 - **It's possible,** with what Revit's API has had since 2013 (Revit's own notes, checked in 2027's RevitAPI.xml and RevitAPIUI.xml):
@@ -995,11 +1098,23 @@ change `revit.ObjectValues` only, whose six columns stay. Not in dev and not com
   are the same; with the steel's Güte set to B500A, Betonstahl Güte is listed. 1761 → Products → Add product → Pfuhler Rinne, then ET-2101-01 → Products
   → Add → Pfuhler Rinne lists its product values.
 
+**Studio's two paths (2026-12-01),** `revit.StudioSettings`, from the Studio migration `20261201123942_AddRevitStudioSettings` (ProjectsApp, the
+add-in's step 14). In dev MH_Database since 2026-12-01 (dev has 38 migrations now); not committed there yet, and it goes out with the next Studio
+release, like the others. Details: REVIT_LINK.md, "Studio's two paths (the add-in's step 14)".
+- **It's what item 8 asks for,** word for word the tests' copy. No other view, procedure, grant or data changed; its Down drops the view.
+- Always one row. Both columns nvarchar(max), exactly as stored: nothing trimmed, a blank one stays blank, NULL without a row or for a stored NULL.
+  `[Key]` is the table's primary key.
+- **Dev's Settings page stores neither path,** so on dev the view gives NULL and NULL, and the add-in takes Studio's development share. Studio's page
+  saves a path trimmed, and saves nothing for one left at its default, so NULL is the usual case.
+- Studio's defaults and its LocalDB rule are as the add-in has them. The database session says so, through Yehia, whenever the keys, the defaults or
+  the LocalDB rule change; a Studio test fails if the keys drift away from the view's.
+- `Test-RevitLogin.ps1` checks the view too, and that the login can't read `dbo.AppSettings`; `Get-ServerFacts.ps1` checks the migration.
+
 ## Needs from the database
 
 *Final version, 2026-11-19. Items 1, 2 and 3 are built and the questions are answered (see "What the
 database session built"). Item 4 is prepared and waits for CADSQL (2026-11-24), item 5 isn't wanted for now, item 6 is built
-and in dev (2026-11-24), and so is item 7 (2026-11-25).*
+and in dev (2026-11-24), and so are item 7 (2026-11-25) and item 8 (2026-12-01).*
 
 **What the link needs, in order**
 1. **Now: the `revit` views.** The SQL is ready in the add-in repo (branch `database-link`):
@@ -1086,6 +1201,23 @@ and in dev (2026-11-24), and so is item 7 (2026-11-25).*
    - **Please say** whether these are the right fields, the migration's name, and what dev's 1761 has to walk with: how many materials have a
      Materialnummer2, a Materialname2, a Bezeichnung, a Bemerkung and a Materialnorm, and whether a Bemerkung has several lines. The workbook has 38,
      38, 15, 16 and 23.
+8. **For step 14 (asked for and built on 2026-12-01): `revit.StudioSettings`,** the two paths of Studio's Settings page, so the add-in follows them.
+   In a migration of its own; no other view, procedure or grant changes.
+
+   | Column | |
+   |---|---|
+   | ProductFilesRoot | the `Value` of `dbo.AppSettings` for the key `ProductFilesRoot` (`AppSettingKeys.ProductFilesRoot`); NULL without a row |
+   | RevitSharedParameterFile | the same for `RevitSharedParameterFile` |
+
+   - **Always one row,** also with no setting stored.
+   - **As stored:** the add-in trims them, and fills in Studio's defaults for NULL or blank as `AppSettingsSnapshot.From` with
+     `AppSettingsService.DefaultsFor` does (on LocalDB the development share, else the office's). **Please say** whenever those defaults
+     or keys change.
+   - **No other key:** the add-in's login sees only these two of `dbo.AppSettings`.
+   - **No new grant:** the role's SELECT on schema `revit` covers it. `$RevitViews` in `RevitLogin\_RevitLogin.ps1` and Studio's
+     `RevitViewsTests` get it too.
+   - **Please test** no row, a stored path, a blank one, reading it as a user with only the `revit` grant, and the migration's Down.
+   - **Please say** the migration's name, the view as built, whether it's in dev, and whether dev's Settings page has either path stored.
 
 Step 3 (linking a model to its project) needs only `revit.Projects`. It can start once the views exist
 in dev MH_Database.
@@ -1854,3 +1986,26 @@ Still open:
   `release-5.3.0` (c4df996, the released 5.3.1.0), pushed. The one conflict, in 2027's `Helpers\SeedProjectElementsParameters.cs`, took
   `database-link`'s version, so master's files are `database-link`'s exactly: the released 5.3.1.0 in all three years, and the link in 2027.
   `release-5.3.0` stays at c4df996, for a fix without the link. It isn't a release.
+- **2026-12-01, step 13 planned** (the Families tab; Yehia: "prepare it as a second tab maybe in the pane"), and the test share made under
+  `C:\Yehia\DatabaseFiles\Test share`, with `"productFilesRoot"` in the PC's own connection file pointing at it.
+- **2026-12-01, step 13 built** (not walked, not committed): the Families tab, the library's `Families\` and `"productFilesRoot"`, 896 tests
+  pass without LocalDB, 2027 compiles. A review found nothing critical; taken up: a wrong `"productFilesRoot"` no longer costs the link, a
+  press from before can't start a drag, links to folders are followed, "file gone" only when it is. The tab's bold header had carried into
+  everything in the tab; fixed after drawing it.
+- **2026-12-01, step 14 planned** (Yehia: "Yes, from Studio"): the folder for product files and the master parameter file from Studio's
+  Settings page (`revit.StudioSettings`, Needs item 8), the connection file's two lines only to override them on one PC. Waits for Yehia's
+  OK and the view.
+- **2026-12-01, step 14 built** (Yehia: "Yes, build it"; not walked, not committed): `Studio\StudioPaths` with Studio's defaults, the view
+  read, the connection file's two lines as overrides (a wrong `"masterParameterFile"` no longer stops the link), the office's built-in file
+  without them, the Families tab's password button, Check parameters' master file. 2027 compiles, the tab drawn off screen in five states.
+  A review found nothing critical; taken up: a master file path that isn't a full path is said as such, a read asked for while one is on
+  runs after it, tests for a blank line and a view without a row. The release has to wait for the view in the office's database. The walk
+  waits for the view in dev.
+- **2026-12-01, steps 13 and 14 installed** (Yehia: "Yes, install"): both add-in folders hold the build, all 58 files the same.
+- **2026-12-01, `revit.StudioSettings` in dev** (the database session's answer to item 8, which Yehia brought): migration
+  `20261201123942_AddRevitStudioSettings`, the view word for word as asked for and as the tests' copy has it. Dev's Settings page stores neither
+  path. Not committed in ProjectsApp yet; it goes out with the next Studio release.
+- **2026-12-01, steps 13 and 14 walked and committed** (Yehia: "Perfect, everything works fine", then "commit and push"), with the 49 tests that
+  need LocalDB passing in a normal PowerShell window ("total: 49, failed: 0, succeeded: 49"). One commit for both, as step 14 changed step 13's
+  files; pushed on `database-link`. Master stays at the merge of 2026-12-01. The link isn't released: that waits for the Studio release that
+  brings `revit.StudioSettings` to the office's database, besides what step 9 waits for.

@@ -4,6 +4,7 @@ using Autodesk.Revit.UI;
 using MH.RevitTools.Database.Connection;
 using MH.RevitTools.Database.Link;
 using MH.RevitTools.Database.Parameters;
+using MH.RevitTools.Database.Studio;
 using Revit.Addin._2027.DatabaseLink;
 using Revit.Addin._2027.DatabaseLink.SignIn;
 using System;
@@ -18,7 +19,7 @@ namespace Revit.Addin._2027.Commands
     /// <summary>
     /// Database → Check parameters. Lists the MH database's parameters in the open model as Ready,
     /// Missing, Other GUID or Can't add, and adds the missing ones as project parameters from Studio's
-    /// master shared parameter file, which the connection file names. Replace swaps Other GUID ones for
+    /// master shared parameter file, where Studio's Settings page says it is (step 14). Replace swaps Other GUID ones for
     /// the database's after asking, and once more for those that schedules or view filters use. Families
     /// aren't reloaded. It only reads the database.
     /// </summary>
@@ -82,8 +83,10 @@ namespace Revit.Addin._2027.Commands
                     AskToReplace,
                     AskAboutUses,
                     category => CategoryLabel(document, category));
+                ILinkDatabase database = ConnectionFiles.Open(settings);
                 var window = new CheckParametersWindow(
-                    ConnectionFiles.Open(settings), file.MasterParameterFile, localCopy, ModelParameterScan.Read(document), actions);
+                    database, () => StudioPaths.MasterParameterFile(file, settings, database.GetStudioSettings), localCopy,
+                    ModelParameterScan.Read(document), actions);
                 new WindowInteropHelper(window).Owner = application.MainWindowHandle;
                 window.ShowDialog();
 

@@ -46,6 +46,8 @@ namespace MH.RevitTools.Database.Link
             + " SELECT BauteilId, MaterialId, MaterialName, ChangedAtUtc, ChangedBy FROM revit.ObjectMaterials WHERE ProjectId = @ProjectId;"
             + " " + StampQuery;
 
+        private const string StudioSettingsQuery = "SELECT ProductFilesRoot, RevitSharedParameterFile FROM revit.StudioSettings;";
+
         private readonly ConnectionSettings _settings;
         private readonly string _connectionString;
 
@@ -84,6 +86,8 @@ namespace MH.RevitTools.Database.Link
             }
             throw new LinkDatabaseException("The project kept changing while it was being read. Try again in a moment.");
         }
+
+        public StudioSettings GetStudioSettings() => Query(StudioSettingsQuery, null, ReadStudioSettings);
 
         internal static LinkTarget ParseTarget(string text, int parameterId)
         {
@@ -156,6 +160,14 @@ namespace MH.RevitTools.Database.Link
                     reader.GetInt32(id), reader.GetInt32(number), reader.GetInt32(subNumber), TextOrNull(reader, name)));
             }
             return projects.AsReadOnly();
+        }
+
+        // The view always gives one row; none at all counts as nothing stored.
+        private static StudioSettings ReadStudioSettings(SqlDataReader reader)
+        {
+            int root = reader.GetOrdinal("ProductFilesRoot");
+            int masterFile = reader.GetOrdinal("RevitSharedParameterFile");
+            return reader.Read() ? new StudioSettings(TextOrNull(reader, root), TextOrNull(reader, masterFile)) : StudioSettings.None;
         }
 
         private static long? ReadStamp(SqlDataReader reader) =>

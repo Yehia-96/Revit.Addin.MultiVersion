@@ -14,14 +14,17 @@ namespace MH.RevitTools.Database.Link
         private readonly object _gate = new object();
         private readonly IReadOnlyList<LinkProject> _projects;
         private readonly Dictionary<int, LinkProjectData> _data = new Dictionary<int, LinkProjectData>();
+        private readonly StudioSettings _studioSettings;
 
-        public FakeLinkDatabase(IEnumerable<LinkProject> projects, IEnumerable<LinkProjectData> projectData)
+        /// <param name="studioSettings">What Studio's Settings page has stored; nothing when not given.</param>
+        public FakeLinkDatabase(IEnumerable<LinkProject> projects, IEnumerable<LinkProjectData> projectData, StudioSettings studioSettings = null)
         {
             if (projects == null)
                 throw new ArgumentNullException(nameof(projects));
             if (projectData == null)
                 throw new ArgumentNullException(nameof(projectData));
 
+            _studioSettings = studioSettings ?? StudioSettings.None;
             _projects = projects.ToList().AsReadOnly();
             foreach (LinkProjectData data in projectData)
             {
@@ -54,6 +57,8 @@ namespace MH.RevitTools.Database.Link
                 return _data.TryGetValue(projectId, out data) ? data : null;
             }
         }
+
+        public StudioSettings GetStudioSettings() => _studioSettings;
 
         /// <summary>Replaces a project's data as if it had changed in the database: its stamp moves on by one.</summary>
         public void Update(LinkProjectData data)

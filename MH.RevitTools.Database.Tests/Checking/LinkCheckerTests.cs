@@ -526,6 +526,12 @@ public sealed class LinkCheckerTests : IDisposable
             return _inner.GetProjectData(projectId);
         }
 
+        public StudioSettings GetStudioSettings()
+        {
+            FailIfAsked();
+            return _inner.GetStudioSettings();
+        }
+
         private void FailIfAsked()
         {
             Calls++;

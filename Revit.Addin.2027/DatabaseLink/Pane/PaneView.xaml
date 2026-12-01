@@ -235,336 +235,494 @@
                 </StackPanel>
             </Border>
         </DataTemplate>
+        <!-- The pane's tabs (step 13): plain words, with a blue line under the open one. -->
+        <Style x:Key="PaneTabs" TargetType="TabControl">
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Background" Value="#FFFFFF"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabControl">
+                        <DockPanel Background="{TemplateBinding Background}">
+                            <Border DockPanel.Dock="Top" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="8,2,8,0">
+                                <TabPanel IsItemsHost="True" KeyboardNavigation.TabIndex="1"/>
+                            </Border>
+                            <ContentPresenter ContentSource="SelectedContent" KeyboardNavigation.TabNavigation="Local"/>
+                        </DockPanel>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- The header's look is set on its own presenter: set on the tab, it would carry into everything the tab holds. -->
+        <Style x:Key="PaneTab" TargetType="TabItem">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Chrome" Cursor="Hand" Padding="10,8,10,6" Margin="0,0,2,-1" Background="Transparent"
+                                BorderBrush="Transparent" BorderThickness="0,0,0,2">
+                            <ContentPresenter x:Name="Header" ContentSource="Header" RecognizesAccessKey="True"
+                                              TextElement.FontSize="12.5" TextElement.Foreground="{StaticResource Muted}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#F2F4F7"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Chrome" Property="BorderBrush" Value="#1F6FEB"/>
+                                <Setter TargetName="Header" Property="TextElement.Foreground" Value="{StaticResource Strong}"/>
+                                <Setter TargetName="Header" Property="TextElement.FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Chrome" Property="Background" Value="#E8F0FE"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </UserControl.Resources>
 
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-            <RowDefinition Height="Auto"/>
-        </Grid.RowDefinitions>
+    <!-- Two tabs (step 13): Changes, the link's state and the database's changes, and Families, the families in Studio's
+         product folders, to drag into the view. -->
+    <TabControl Style="{StaticResource PaneTabs}" ItemContainerStyle="{StaticResource PaneTab}"
+                SelectedIndex="{Binding SelectedTab, Mode=TwoWay}" AutomationProperties.Name="MH Database">
+        <TabItem Header="Changes">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
 
-        <!-- The state: dot, title, the database, and when it last answered -->
-        <Border Grid.Row="0" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="14,10,8,10">
-            <StackPanel>
-                <DockPanel MinHeight="28" LastChildFill="True">
-                    <Button DockPanel.Dock="Right" Style="{StaticResource PlainButton}" Width="28" Height="28" Padding="0"
-                            Command="{Binding CheckNowCommand}" ToolTip="Check now"
-                            AutomationProperties.Name="Check for changes now"
-                            Visibility="{Binding CanCheckNow, Converter={StaticResource Visible}}">
-                        <Viewbox Width="16" Height="16">
-                            <Canvas Width="24" Height="24">
-                                <Path Data="M20,11 A8,8 0 1 0 17.66,16.66 M20,4 V11 H13" Stroke="#3F4855" StrokeThickness="2"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                            </Canvas>
-                        </Viewbox>
-                    </Button>
-                    <Ellipse Width="8" Height="8" Fill="{Binding DotColor}" Margin="0,0,8,0" VerticalAlignment="Center"/>
-                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{StaticResource Strong}"
-                               VerticalAlignment="Center" Margin="0,0,8,0"/>
-                    <TextBlock Text="{Binding Where}" FontSize="12" Foreground="{StaticResource Muted}"
-                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
-                </DockPanel>
-                <TextBlock Text="{Binding When}" Margin="16,0,0,0" Style="{StaticResource MutedText}"/>
-                <DockPanel Margin="16,2,0,0" Visibility="{Binding ShowSignedIn, Converter={StaticResource Visible}}">
-                    <Viewbox DockPanel.Dock="Left" Width="13" Height="13" Margin="0,2,6,0" VerticalAlignment="Top">
-                        <Canvas Width="24" Height="24">
-                            <Path Data="M16,8 A4,4 0 1 1 8,8 A4,4 0 1 1 16,8 Z M4,21 A8,8 0 0 1 20,21" Stroke="{StaticResource Muted}" StrokeThickness="2"
-                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                        </Canvas>
-                    </Viewbox>
-                    <TextBlock Text="{Binding SignedInText}" Style="{StaticResource MutedText}"/>
-                </DockPanel>
-            </StackPanel>
-        </Border>
-
-        <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
-            <StackPanel>
-
-                <!-- No project model -->
-                <StackPanel Margin="14,18" Visibility="{Binding ShowNoModel, Converter={StaticResource Visible}}">
-                    <TextBlock Style="{StaticResource CardTitle}" Text="No project model is active"/>
-                    <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0" FontSize="13"
-                               Text="Open a project model, or switch to one of its views: the pane then shows its link to the MH database and the database's changes."/>
-                </StackPanel>
-
-                <!-- The connection file can't be used -->
-                <StackPanel Margin="14,18" Visibility="{Binding ShowFileProblem, Converter={StaticResource Visible}}">
-                    <TextBlock Style="{StaticResource CardTitle}" Text="The connection file can't be used"/>
-                    <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0" FontSize="13"
-                               Text="It says where the MH database is, so nothing can be checked without it. Revit itself keeps working as usual."/>
-                    <Border Margin="0,14,0,0" Padding="12" CornerRadius="8" BorderThickness="1"
-                            BorderBrush="{StaticResource Line}" Background="{StaticResource Soft}">
-                        <StackPanel>
-                            <TextBlock Text="What's wrong" FontSize="12" FontWeight="SemiBold" Foreground="#3F4855"/>
-                            <TextBlock Text="{Binding FileProblem}" Margin="0,6,0,0" FontSize="12"
-                                       Foreground="{StaticResource Strong}" TextWrapping="Wrap"/>
-                        </StackPanel>
-                    </Border>
-                    <TextBlock Style="{StaticResource MutedText}" Margin="0,10,0,0" Text="The pane looks again at its next check."/>
-                </StackPanel>
-
-                <!-- Nobody signed in since Revit started -->
-                <Border Margin="14,12,14,0" Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="#A9C5F7" Background="#F5F9FF"
-                        Visibility="{Binding ShowSignIn, Converter={StaticResource Visible}}">
-                    <DockPanel>
-                        <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="8" Background="#E8F0FE" VerticalAlignment="Top" Margin="0,0,12,0">
-                            <Viewbox Width="18" Height="18">
+                <!-- The state: dot, title, the database, and when it last answered -->
+                <Border Grid.Row="0" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="14,10,8,10">
+                    <StackPanel>
+                        <DockPanel MinHeight="28" LastChildFill="True">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource PlainButton}" Width="28" Height="28" Padding="0"
+                                    Command="{Binding CheckNowCommand}" ToolTip="Check now"
+                                    AutomationProperties.Name="Check for changes now"
+                                    Visibility="{Binding CanCheckNow, Converter={StaticResource Visible}}">
+                                <Viewbox Width="16" Height="16">
+                                    <Canvas Width="24" Height="24">
+                                        <Path Data="M20,11 A8,8 0 1 0 17.66,16.66 M20,4 V11 H13" Stroke="#3F4855" StrokeThickness="2"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                    </Canvas>
+                                </Viewbox>
+                            </Button>
+                            <Ellipse Width="8" Height="8" Fill="{Binding DotColor}" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" Foreground="{StaticResource Strong}"
+                                       VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Text="{Binding Where}" FontSize="12" Foreground="{StaticResource Muted}"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                        </DockPanel>
+                        <TextBlock Text="{Binding When}" Margin="16,0,0,0" Style="{StaticResource MutedText}"/>
+                        <DockPanel Margin="16,2,0,0" Visibility="{Binding ShowSignedIn, Converter={StaticResource Visible}}">
+                            <Viewbox DockPanel.Dock="Left" Width="13" Height="13" Margin="0,2,6,0" VerticalAlignment="Top">
                                 <Canvas Width="24" Height="24">
-                                    <Path Data="M16,8 A4,4 0 1 1 8,8 A4,4 0 1 1 16,8 Z M4,21 A8,8 0 0 1 20,21" Stroke="#1F6FEB" StrokeThickness="2"
+                                    <Path Data="M16,8 A4,4 0 1 1 8,8 A4,4 0 1 1 16,8 Z M4,21 A8,8 0 0 1 20,21" Stroke="{StaticResource Muted}" StrokeThickness="2"
                                           StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
                                 </Canvas>
                             </Viewbox>
-                        </Border>
-                        <StackPanel>
-                            <TextBlock Text="{Binding SignInCardTitle}" FontWeight="SemiBold" Foreground="{StaticResource Strong}" TextWrapping="Wrap"/>
-                            <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,0" Text="{Binding SignInCardText}"/>
-                            <Button Style="{StaticResource PrimaryButton}" Margin="0,10,0,0" Content="Sign in…" Command="{Binding SignInCommand}"/>
-                        </StackPanel>
-                    </DockPanel>
-                </Border>
-
-                <!-- Not linked: two steps -->
-                <StackPanel Margin="14,18" Visibility="{Binding ShowSetup, Converter={StaticResource Visible}}">
-                    <TextBlock Style="{StaticResource CardTitle}" Text="Link this model to the MH database"/>
-                    <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0" FontSize="13"
-                               Text="The pane then shows where the model differs from the database: what changed in Studio, who changed it and when. Two steps, once per model."/>
-                    <Border Margin="0,14,0,0" Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="#A9C5F7" Background="#F5F9FF">
-                        <DockPanel>
-                            <Border DockPanel.Dock="Left" Width="22" Height="22" CornerRadius="11" Background="#1F6FEB"
-                                    VerticalAlignment="Top" Margin="0,0,12,0">
-                                <TextBlock Text="1" Foreground="#FFFFFF" FontSize="12" FontWeight="Bold"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel>
-                                <TextBlock Text="Link the model to its project" FontWeight="SemiBold" Foreground="{StaticResource Strong}"/>
-                                <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,0"
-                                           Text="The dialog suggests a project from the model's Project Number."/>
-                                <Button Style="{StaticResource PrimaryButton}" Margin="0,10,0,0" Content="Link the model…"
-                                        Command="{Binding LinkCommand}"/>
-                            </StackPanel>
+                            <TextBlock Text="{Binding SignedInText}" Style="{StaticResource MutedText}"/>
                         </DockPanel>
-                    </Border>
-                    <Border Margin="0,8,0,0" Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Line}">
-                        <DockPanel>
-                            <Border DockPanel.Dock="Left" Width="22" Height="22" CornerRadius="11" Background="#ECEEF2"
-                                    VerticalAlignment="Top" Margin="0,0,12,0">
-                                <TextBlock Text="2" Foreground="{StaticResource Muted}" FontSize="12" FontWeight="Bold"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                            </Border>
-                            <StackPanel>
-                                <TextBlock Text="Check the parameters" FontWeight="SemiBold"/>
-                                <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,0"
-                                           Text="The link fills the shared parameters of Studio's master file. It never adds parameters by itself."/>
-                                <Button Style="{StaticResource LinkButton}" Margin="-6,6,0,0" Content="Check parameters…"
-                                        Command="{Binding CheckParametersCommand}"/>
-                            </StackPanel>
-                        </DockPanel>
-                    </Border>
-                </StackPanel>
-
-                <!-- This model -->
-                <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="14,12"
-                        Visibility="{Binding ShowModel, Converter={StaticResource Visible}}">
-                    <StackPanel>
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" FontSize="12" Margin="0,-3,-6,0"
-                                    Content="Change project…" Command="{Binding LinkCommand}"/>
-                            <TextBlock Style="{StaticResource SectionTitle}" Text="THIS MODEL" VerticalAlignment="Center"/>
-                        </DockPanel>
-                        <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                            <Border Style="{StaticResource Chip}">
-                                <TextBlock Text="{Binding ProjectCode}" FontFamily="{StaticResource CodeFont}" FontSize="12"/>
-                            </Border>
-                            <TextBlock Text="{Binding ProjectName}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Strong}"
-                                       Margin="8,0,0,0" VerticalAlignment="Center"/>
-                        </StackPanel>
-                        <TextBlock Style="{StaticResource MutedText}" Margin="0,8,0,0" Text="{Binding LinkedLine}"/>
-                        <UniformGrid Columns="3" Margin="0,10,0,0" Visibility="{Binding ShowCounts, Converter={StaticResource Visible}}">
-                            <Button Style="{StaticResource CountButton}" Margin="0,0,6,0" Command="{Binding SelectLinkedCommand}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding LinkedCount}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Strong}"/>
-                                    <TextBlock Text="{Binding LinkedLabel}" FontSize="11.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Button>
-                            <Button Style="{StaticResource CountButton}" Margin="0,0,6,0" Command="{Binding SelectWithoutIdCommand}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding WithoutIdCount}" FontSize="15" FontWeight="SemiBold" Foreground="{Binding WithoutIdColor}"/>
-                                    <TextBlock Text="{Binding WithoutIdLabel}" FontSize="11.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Button>
-                            <Button Style="{StaticResource CountButton}" Command="{Binding SelectNotInProjectCommand}">
-                                <StackPanel>
-                                    <TextBlock Text="{Binding NotInProjectCount}" FontSize="15" FontWeight="SemiBold" Foreground="{Binding NotInProjectColor}"/>
-                                    <TextBlock Text="{Binding NotInProjectLabel}" FontSize="11.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
-                                </StackPanel>
-                            </Button>
-                        </UniformGrid>
                     </StackPanel>
                 </Border>
 
-                <!-- Not reachable, the project gone, or the check's own fault -->
-                <Border Margin="14,12,14,0" Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="#F3C7C1" Background="#FCEBE9"
-                        Visibility="{Binding ShowBanner, Converter={StaticResource Visible}}">
-                    <DockPanel>
-                        <Viewbox DockPanel.Dock="Left" Width="18" Height="18" Margin="0,1,10,0" VerticalAlignment="Top">
-                            <Canvas Width="24" Height="24">
-                                <Path Data="M12,3 L2,20 H22 Z M12,10 V14 M12,17.5 V17.51" Stroke="#C03A2B" StrokeThickness="2"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                            </Canvas>
-                        </Viewbox>
-                        <StackPanel>
-                            <TextBlock Text="{Binding BannerTitle}" FontWeight="SemiBold" Foreground="#8A281C" TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding BannerText}" FontSize="12" Foreground="#8A281C" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                            <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
-                                <Button Style="{StaticResource RedButton}" Content="Try again" Command="{Binding CheckNowCommand}"
-                                        Visibility="{Binding BannerCanRetry, Converter={StaticResource Visible}}"/>
-                                <Button Style="{StaticResource RedButton}" Content="Change project…" Command="{Binding LinkCommand}"
-                                        Visibility="{Binding BannerOffersLink, Converter={StaticResource Visible}}"/>
-                            </StackPanel>
+                <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Focusable="False">
+                    <StackPanel>
+
+                        <!-- No project model -->
+                        <StackPanel Margin="14,18" Visibility="{Binding ShowNoModel, Converter={StaticResource Visible}}">
+                            <TextBlock Style="{StaticResource CardTitle}" Text="No project model is active"/>
+                            <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0" FontSize="13"
+                                       Text="Open a project model, or switch to one of its views: the pane then shows its link to the MH database and the database's changes."/>
                         </StackPanel>
-                    </DockPanel>
-                </Border>
 
-                <!-- What the last Apply did -->
-                <Border Margin="14,12,14,0" Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="{Binding AppliedLine}"
-                        Background="{Binding AppliedBack}" Visibility="{Binding ShowApplied, Converter={StaticResource Visible}}">
-                    <DockPanel>
-                        <Viewbox DockPanel.Dock="Left" Width="18" Height="18" Margin="0,1,10,0" VerticalAlignment="Top">
-                            <Canvas Width="24" Height="24">
-                                <Path Data="M21,12 A9,9 0 1 1 3,12 A9,9 0 1 1 21,12 Z M8.5,12.5 L11,15 L16,10" Stroke="#1F8A4C" StrokeThickness="2"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                      Visibility="{Binding AppliedSomething, Converter={StaticResource Visible}}"/>
-                                <Path Data="M12,3 L2,20 H22 Z M12,10 V14 M12,17.5 V17.51" Stroke="#B7791F" StrokeThickness="2"
-                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
-                                      Visibility="{Binding AppliedNothing, Converter={StaticResource Visible}}"/>
-                            </Canvas>
-                        </Viewbox>
-                        <StackPanel>
-                            <TextBlock Text="{Binding AppliedTitle}" FontWeight="SemiBold" Foreground="{Binding AppliedText}" TextWrapping="Wrap"/>
-                            <TextBlock Text="{Binding AppliedDetail}" FontSize="12" Foreground="{Binding AppliedText}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                        <!-- The connection file can't be used -->
+                        <StackPanel Margin="14,18" Visibility="{Binding ShowFileProblem, Converter={StaticResource Visible}}">
+                            <TextBlock Style="{StaticResource CardTitle}" Text="The connection file can't be used"/>
+                            <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0" FontSize="13"
+                                       Text="It says where the MH database is, so nothing can be checked without it. Revit itself keeps working as usual."/>
+                            <Border Margin="0,14,0,0" Padding="12" CornerRadius="8" BorderThickness="1"
+                                    BorderBrush="{StaticResource Line}" Background="{StaticResource Soft}">
+                                <StackPanel>
+                                    <TextBlock Text="What's wrong" FontSize="12" FontWeight="SemiBold" Foreground="#3F4855"/>
+                                    <TextBlock Text="{Binding FileProblem}" Margin="0,6,0,0" FontSize="12"
+                                               Foreground="{StaticResource Strong}" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+                            <TextBlock Style="{StaticResource MutedText}" Margin="0,10,0,0" Text="The pane looks again at its next check."/>
                         </StackPanel>
-                    </DockPanel>
-                </Border>
 
-                <TextBlock Style="{StaticResource MutedText}" Margin="14,12,14,0" Text="Comparing the model with the database…"
-                           Visibility="{Binding ShowComparing, Converter={StaticResource Visible}}"/>
-
-                <!-- Up to date -->
-                <Border Margin="14,12,14,0" Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Line}"
-                        Visibility="{Binding ShowUpToDate, Converter={StaticResource Visible}}">
-                    <DockPanel>
-                        <Border DockPanel.Dock="Left" Width="24" Height="24" CornerRadius="12" Background="#E7F5EC"
-                                VerticalAlignment="Top" Margin="0,0,10,0">
-                            <Viewbox Width="14" Height="14">
-                                <Canvas Width="24" Height="24">
-                                    <Path Data="M20,6 L9,17 L4,12" Stroke="#1F8A4C" StrokeThickness="2.6"
-                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                                </Canvas>
-                            </Viewbox>
+                        <!-- Nobody signed in since Revit started -->
+                        <Border Margin="14,12,14,0" Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="#A9C5F7" Background="#F5F9FF"
+                                Visibility="{Binding ShowSignIn, Converter={StaticResource Visible}}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="8" Background="#E8F0FE" VerticalAlignment="Top" Margin="0,0,12,0">
+                                    <Viewbox Width="18" Height="18">
+                                        <Canvas Width="24" Height="24">
+                                            <Path Data="M16,8 A4,4 0 1 1 8,8 A4,4 0 1 1 16,8 Z M4,21 A8,8 0 0 1 20,21" Stroke="#1F6FEB" StrokeThickness="2"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding SignInCardTitle}" FontWeight="SemiBold" Foreground="{StaticResource Strong}" TextWrapping="Wrap"/>
+                                    <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,0" Text="{Binding SignInCardText}"/>
+                                    <Button Style="{StaticResource PrimaryButton}" Margin="0,10,0,0" Content="Sign in…" Command="{Binding SignInCommand}"/>
+                                </StackPanel>
+                            </DockPanel>
                         </Border>
-                        <StackPanel>
-                            <TextBlock Text="{Binding UpToDateTitle}" FontWeight="SemiBold" Foreground="{StaticResource Strong}"/>
-                            <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,0" Text="{Binding UpToDateText}"/>
+
+                        <!-- Not linked: two steps -->
+                        <StackPanel Margin="14,18" Visibility="{Binding ShowSetup, Converter={StaticResource Visible}}">
+                            <TextBlock Style="{StaticResource CardTitle}" Text="Link this model to the MH database"/>
+                            <TextBlock Style="{StaticResource MutedText}" Margin="0,6,0,0" FontSize="13"
+                                       Text="The pane then shows where the model differs from the database: what changed in Studio, who changed it and when. Two steps, once per model."/>
+                            <Border Margin="0,14,0,0" Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="#A9C5F7" Background="#F5F9FF">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Left" Width="22" Height="22" CornerRadius="11" Background="#1F6FEB"
+                                            VerticalAlignment="Top" Margin="0,0,12,0">
+                                        <TextBlock Text="1" Foreground="#FFFFFF" FontSize="12" FontWeight="Bold"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel>
+                                        <TextBlock Text="Link the model to its project" FontWeight="SemiBold" Foreground="{StaticResource Strong}"/>
+                                        <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,0"
+                                                   Text="The dialog suggests a project from the model's Project Number."/>
+                                        <Button Style="{StaticResource PrimaryButton}" Margin="0,10,0,0" Content="Link the model…"
+                                                Command="{Binding LinkCommand}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
+                            <Border Margin="0,8,0,0" Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Line}">
+                                <DockPanel>
+                                    <Border DockPanel.Dock="Left" Width="22" Height="22" CornerRadius="11" Background="#ECEEF2"
+                                            VerticalAlignment="Top" Margin="0,0,12,0">
+                                        <TextBlock Text="2" Foreground="{StaticResource Muted}" FontSize="12" FontWeight="Bold"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel>
+                                        <TextBlock Text="Check the parameters" FontWeight="SemiBold"/>
+                                        <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,0"
+                                                   Text="The link fills the shared parameters of Studio's master file. It never adds parameters by itself."/>
+                                        <Button Style="{StaticResource LinkButton}" Margin="-6,6,0,0" Content="Check parameters…"
+                                                Command="{Binding CheckParametersCommand}"/>
+                                    </StackPanel>
+                                </DockPanel>
+                            </Border>
                         </StackPanel>
-                    </DockPanel>
-                </Border>
 
-                <!-- The changes -->
-                <StackPanel Margin="14,12,14,0" Visibility="{Binding ShowChanges, Converter={StaticResource Visible}}">
-                    <DockPanel Margin="0,0,0,10" MinHeight="30">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Apply all" Margin="8,0,0,0"
-                                VerticalAlignment="Center" Command="{Binding ApplyAllCommand}"
-                                Visibility="{Binding CanApply, Converter={StaticResource Visible}}"
-                                ToolTip="Writes all of them into the model, in one undo step"/>
-                        <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding ChangesTitle}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-                    </DockPanel>
-                    <TextBlock Style="{StaticResource MutedText}" Text="{Binding ApplyWaitsText}" Margin="0,0,0,10"
-                               Visibility="{Binding ShowApplyWaits, Converter={StaticResource Visible}}"/>
-                    <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource ChangeGroupTemplate}" Focusable="False"/>
-                    <TextBlock Style="{StaticResource MutedText}" Text="{Binding MoreText}"
-                               Visibility="{Binding ShowMore, Converter={StaticResource Visible}}"/>
-                </StackPanel>
-
-                <!-- The project's materials the model doesn't have -->
-                <Border Margin="0,12,0,0" Padding="14,8,14,10" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
-                        Visibility="{Binding ShowMissing, Converter={StaticResource Visible}}">
-                    <StackPanel>
-                        <Button Style="{StaticResource SectionToggle}" Content="{Binding MissingTitle}" Tag="{Binding MissingOpen}"
-                                Command="{Binding ToggleMissingCommand}" ToolTip="Shows or hides the materials"/>
-                        <TextBlock Style="{StaticResource MutedText}" Text="{Binding MissingText}" Margin="0,4,0,0"/>
-                        <StackPanel Margin="0,8,0,0" Visibility="{Binding MissingOpen, Converter={StaticResource Visible}}">
-                            <ItemsControl ItemsSource="{Binding MissingItems}" Focusable="False">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate>
-                                        <DockPanel Margin="0,0,0,6">
-                                            <Border DockPanel.Dock="Left" Style="{StaticResource Chip}">
-                                                <TextBlock Text="{Binding Key}" FontFamily="{StaticResource CodeFont}" FontSize="11.5"/>
-                                            </Border>
-                                            <TextBlock Text="{Binding Name}" Foreground="{StaticResource Strong}" Margin="8,0,0,0"
-                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
-                                        </DockPanel>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                            <TextBlock Style="{StaticResource MutedText}" Text="{Binding MoreMissingText}"
-                                       Visibility="{Binding ShowMoreMissing, Converter={StaticResource Visible}}"/>
-                        </StackPanel>
-                        <Button Style="{StaticResource SecondaryButton}" Margin="0,10,0,0" HorizontalAlignment="Right" Content="Create…"
-                                Command="{Binding CreateCommand}" Visibility="{Binding CanCreate, Converter={StaticResource Visible}}"
-                                ToolTip="Asks, then creates them in the model, in one undo step"/>
-                    </StackPanel>
-                </Border>
-
-                <!-- What Apply leaves out, and why -->
-                <Border Margin="0,12,0,0" Padding="14,8,14,6" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
-                        Visibility="{Binding ShowNotApplied, Converter={StaticResource Visible}}">
-                    <StackPanel>
-                        <Button Style="{StaticResource SectionToggle}" Content="{Binding NotAppliedTitle}" Tag="{Binding NotAppliedOpen}"
-                                Command="{Binding ToggleNotAppliedCommand}" ToolTip="Shows or hides what Apply leaves out"/>
-                        <ItemsControl ItemsSource="{Binding NotAppliedItems}" Focusable="False" Margin="0,6,0,0"
-                                      Visibility="{Binding NotAppliedOpen, Converter={StaticResource Visible}}">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <DockPanel Margin="0,0,0,10">
-                                        <Viewbox DockPanel.Dock="Left" Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top">
-                                            <Canvas Width="24" Height="24">
-                                                <Path Data="{Binding Icon}" Stroke="{Binding IconColor}" StrokeThickness="2"
-                                                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
-                                            </Canvas>
-                                        </Viewbox>
+                        <!-- This model -->
+                        <Border BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1" Padding="14,12"
+                                Visibility="{Binding ShowModel, Converter={StaticResource Visible}}">
+                            <StackPanel>
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource LinkButton}" FontSize="12" Margin="0,-3,-6,0"
+                                            Content="Change project…" Command="{Binding LinkCommand}"/>
+                                    <TextBlock Style="{StaticResource SectionTitle}" Text="THIS MODEL" VerticalAlignment="Center"/>
+                                </DockPanel>
+                                <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                    <Border Style="{StaticResource Chip}">
+                                        <TextBlock Text="{Binding ProjectCode}" FontFamily="{StaticResource CodeFont}" FontSize="12"/>
+                                    </Border>
+                                    <TextBlock Text="{Binding ProjectName}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Strong}"
+                                               Margin="8,0,0,0" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource MutedText}" Margin="0,8,0,0" Text="{Binding LinkedLine}"/>
+                                <UniformGrid Columns="3" Margin="0,10,0,0" Visibility="{Binding ShowCounts, Converter={StaticResource Visible}}">
+                                    <Button Style="{StaticResource CountButton}" Margin="0,0,6,0" Command="{Binding SelectLinkedCommand}">
                                         <StackPanel>
-                                            <TextBlock Text="{Binding Title}" Foreground="{StaticResource Strong}" TextWrapping="Wrap"/>
-                                            <TextBlock Style="{StaticResource MutedText}" Text="{Binding Detail}" Margin="0,2,0,0"/>
-                                            <Button Style="{StaticResource LinkButton}" Margin="-6,2,0,0" Content="Check parameters…"
-                                                    Command="{Binding CheckParametersCommand}"
-                                                    Visibility="{Binding OffersCheckParameters, Converter={StaticResource Visible}}"/>
+                                            <TextBlock Text="{Binding LinkedCount}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource Strong}"/>
+                                            <TextBlock Text="{Binding LinkedLabel}" FontSize="11.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
                                         </StackPanel>
-                                    </DockPanel>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
+                                    </Button>
+                                    <Button Style="{StaticResource CountButton}" Margin="0,0,6,0" Command="{Binding SelectWithoutIdCommand}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding WithoutIdCount}" FontSize="15" FontWeight="SemiBold" Foreground="{Binding WithoutIdColor}"/>
+                                            <TextBlock Text="{Binding WithoutIdLabel}" FontSize="11.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Style="{StaticResource CountButton}" Command="{Binding SelectNotInProjectCommand}">
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding NotInProjectCount}" FontSize="15" FontWeight="SemiBold" Foreground="{Binding NotInProjectColor}"/>
+                                            <TextBlock Text="{Binding NotInProjectLabel}" FontSize="11.5" Foreground="{StaticResource Muted}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                    </Button>
+                                </UniformGrid>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Not reachable, the project gone, or the check's own fault -->
+                        <Border Margin="14,12,14,0" Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="#F3C7C1" Background="#FCEBE9"
+                                Visibility="{Binding ShowBanner, Converter={StaticResource Visible}}">
+                            <DockPanel>
+                                <Viewbox DockPanel.Dock="Left" Width="18" Height="18" Margin="0,1,10,0" VerticalAlignment="Top">
+                                    <Canvas Width="24" Height="24">
+                                        <Path Data="M12,3 L2,20 H22 Z M12,10 V14 M12,17.5 V17.51" Stroke="#C03A2B" StrokeThickness="2"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                    </Canvas>
+                                </Viewbox>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding BannerTitle}" FontWeight="SemiBold" Foreground="#8A281C" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding BannerText}" FontSize="12" Foreground="#8A281C" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                                    <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
+                                        <Button Style="{StaticResource RedButton}" Content="Try again" Command="{Binding CheckNowCommand}"
+                                                Visibility="{Binding BannerCanRetry, Converter={StaticResource Visible}}"/>
+                                        <Button Style="{StaticResource RedButton}" Content="Change project…" Command="{Binding LinkCommand}"
+                                                Visibility="{Binding BannerOffersLink, Converter={StaticResource Visible}}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- What the last Apply did -->
+                        <Border Margin="14,12,14,0" Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="{Binding AppliedLine}"
+                                Background="{Binding AppliedBack}" Visibility="{Binding ShowApplied, Converter={StaticResource Visible}}">
+                            <DockPanel>
+                                <Viewbox DockPanel.Dock="Left" Width="18" Height="18" Margin="0,1,10,0" VerticalAlignment="Top">
+                                    <Canvas Width="24" Height="24">
+                                        <Path Data="M21,12 A9,9 0 1 1 3,12 A9,9 0 1 1 21,12 Z M8.5,12.5 L11,15 L16,10" Stroke="#1F8A4C" StrokeThickness="2"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              Visibility="{Binding AppliedSomething, Converter={StaticResource Visible}}"/>
+                                        <Path Data="M12,3 L2,20 H22 Z M12,10 V14 M12,17.5 V17.51" Stroke="#B7791F" StrokeThickness="2"
+                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                                              Visibility="{Binding AppliedNothing, Converter={StaticResource Visible}}"/>
+                                    </Canvas>
+                                </Viewbox>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding AppliedTitle}" FontWeight="SemiBold" Foreground="{Binding AppliedText}" TextWrapping="Wrap"/>
+                                    <TextBlock Text="{Binding AppliedDetail}" FontSize="12" Foreground="{Binding AppliedText}" TextWrapping="Wrap" Margin="0,2,0,0"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <TextBlock Style="{StaticResource MutedText}" Margin="14,12,14,0" Text="Comparing the model with the database…"
+                                   Visibility="{Binding ShowComparing, Converter={StaticResource Visible}}"/>
+
+                        <!-- Up to date -->
+                        <Border Margin="14,12,14,0" Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Line}"
+                                Visibility="{Binding ShowUpToDate, Converter={StaticResource Visible}}">
+                            <DockPanel>
+                                <Border DockPanel.Dock="Left" Width="24" Height="24" CornerRadius="12" Background="#E7F5EC"
+                                        VerticalAlignment="Top" Margin="0,0,10,0">
+                                    <Viewbox Width="14" Height="14">
+                                        <Canvas Width="24" Height="24">
+                                            <Path Data="M20,6 L9,17 L4,12" Stroke="#1F8A4C" StrokeThickness="2.6"
+                                                  StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                </Border>
+                                <StackPanel>
+                                    <TextBlock Text="{Binding UpToDateTitle}" FontWeight="SemiBold" Foreground="{StaticResource Strong}"/>
+                                    <TextBlock Style="{StaticResource MutedText}" Margin="0,2,0,0" Text="{Binding UpToDateText}"/>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- The changes -->
+                        <StackPanel Margin="14,12,14,0" Visibility="{Binding ShowChanges, Converter={StaticResource Visible}}">
+                            <DockPanel Margin="0,0,0,10" MinHeight="30">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Content="Apply all" Margin="8,0,0,0"
+                                        VerticalAlignment="Center" Command="{Binding ApplyAllCommand}"
+                                        Visibility="{Binding CanApply, Converter={StaticResource Visible}}"
+                                        ToolTip="Writes all of them into the model, in one undo step"/>
+                                <TextBlock Style="{StaticResource SectionTitle}" Text="{Binding ChangesTitle}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource MutedText}" Text="{Binding ApplyWaitsText}" Margin="0,0,0,10"
+                                       Visibility="{Binding ShowApplyWaits, Converter={StaticResource Visible}}"/>
+                            <ItemsControl ItemsSource="{Binding Groups}" ItemTemplate="{StaticResource ChangeGroupTemplate}" Focusable="False"/>
+                            <TextBlock Style="{StaticResource MutedText}" Text="{Binding MoreText}"
+                                       Visibility="{Binding ShowMore, Converter={StaticResource Visible}}"/>
+                        </StackPanel>
+
+                        <!-- The project's materials the model doesn't have -->
+                        <Border Margin="0,12,0,0" Padding="14,8,14,10" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
+                                Visibility="{Binding ShowMissing, Converter={StaticResource Visible}}">
+                            <StackPanel>
+                                <Button Style="{StaticResource SectionToggle}" Content="{Binding MissingTitle}" Tag="{Binding MissingOpen}"
+                                        Command="{Binding ToggleMissingCommand}" ToolTip="Shows or hides the materials"/>
+                                <TextBlock Style="{StaticResource MutedText}" Text="{Binding MissingText}" Margin="0,4,0,0"/>
+                                <StackPanel Margin="0,8,0,0" Visibility="{Binding MissingOpen, Converter={StaticResource Visible}}">
+                                    <ItemsControl ItemsSource="{Binding MissingItems}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel Margin="0,0,0,6">
+                                                    <Border DockPanel.Dock="Left" Style="{StaticResource Chip}">
+                                                        <TextBlock Text="{Binding Key}" FontFamily="{StaticResource CodeFont}" FontSize="11.5"/>
+                                                    </Border>
+                                                    <TextBlock Text="{Binding Name}" Foreground="{StaticResource Strong}" Margin="8,0,0,0"
+                                                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Name}"/>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Style="{StaticResource MutedText}" Text="{Binding MoreMissingText}"
+                                               Visibility="{Binding ShowMoreMissing, Converter={StaticResource Visible}}"/>
+                                </StackPanel>
+                                <Button Style="{StaticResource SecondaryButton}" Margin="0,10,0,0" HorizontalAlignment="Right" Content="Create…"
+                                        Command="{Binding CreateCommand}" Visibility="{Binding CanCreate, Converter={StaticResource Visible}}"
+                                        ToolTip="Asks, then creates them in the model, in one undo step"/>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- What Apply leaves out, and why -->
+                        <Border Margin="0,12,0,0" Padding="14,8,14,6" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
+                                Visibility="{Binding ShowNotApplied, Converter={StaticResource Visible}}">
+                            <StackPanel>
+                                <Button Style="{StaticResource SectionToggle}" Content="{Binding NotAppliedTitle}" Tag="{Binding NotAppliedOpen}"
+                                        Command="{Binding ToggleNotAppliedCommand}" ToolTip="Shows or hides what Apply leaves out"/>
+                                <ItemsControl ItemsSource="{Binding NotAppliedItems}" Focusable="False" Margin="0,6,0,0"
+                                              Visibility="{Binding NotAppliedOpen, Converter={StaticResource Visible}}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,0,0,10">
+                                                <Viewbox DockPanel.Dock="Left" Width="16" Height="16" Margin="0,1,10,0" VerticalAlignment="Top">
+                                                    <Canvas Width="24" Height="24">
+                                                        <Path Data="{Binding Icon}" Stroke="{Binding IconColor}" StrokeThickness="2"
+                                                              StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"/>
+                                                    </Canvas>
+                                                </Viewbox>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" Foreground="{StaticResource Strong}" TextWrapping="Wrap"/>
+                                                    <TextBlock Style="{StaticResource MutedText}" Text="{Binding Detail}" Margin="0,2,0,0"/>
+                                                    <Button Style="{StaticResource LinkButton}" Margin="-6,2,0,0" Content="Check parameters…"
+                                                            Command="{Binding CheckParametersCommand}"
+                                                            Visibility="{Binding OffersCheckParameters, Converter={StaticResource Visible}}"/>
+                                                </StackPanel>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+
+                        <!-- Notes -->
+                        <StackPanel Margin="14,10,14,14">
+                            <TextBlock Style="{StaticResource MutedText}" Text="{Binding LastPullText}" Margin="0,0,0,8"
+                                       Visibility="{Binding ShowLastPull, Converter={StaticResource Visible}}"/>
+                        </StackPanel>
+                    </StackPanel>
+                </ScrollViewer>
+
+                <!-- How often to look -->
+                <Border Grid.Row="2" Background="{StaticResource Soft}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
+                        Padding="14,10,14,12" Visibility="{Binding ShowFooter, Converter={StaticResource Visible}}">
+                    <DockPanel>
+                        <TextBlock Text="Look for changes" FontSize="12" FontWeight="SemiBold" Foreground="#3F4855"
+                                   VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <ComboBox ItemsSource="{Binding Intervals}" SelectedItem="{Binding SelectedInterval, Mode=TwoWay}"
+                                  DisplayMemberPath="Label" Height="30" FontSize="12.5" VerticalContentAlignment="Center"
+                                  AutomationProperties.Name="Look for changes"/>
+                    </DockPanel>
+                </Border>
+            </Grid>
+        </TabItem>
+
+        <TabItem Header="Families">
+            <Grid DataContext="{Binding Families}">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+
+                <!-- Search, and Refresh -->
+                <DockPanel Grid.Row="0" Margin="14,12,14,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Margin="8,0,0,0" Content="Refresh"
+                            Command="{Binding RefreshCommand}" IsEnabled="{Binding CanRefresh}" ToolTip="Read the product folders again"/>
+                    <Grid>
+                        <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=250}" Height="28" FontSize="12.5"
+                                 VerticalContentAlignment="Center" Padding="4,0"
+                                 AutomationProperties.Name="Search companies, products and families"/>
+                        <TextBlock Text="Search companies, products, families" IsHitTestVisible="False" Margin="8,0,0,0"
+                                   VerticalAlignment="Center" FontSize="12.5" Foreground="#8C95A5"
+                                   Visibility="{Binding ShowSearchHint, Converter={StaticResource Visible}}"/>
+                    </Grid>
+                </DockPanel>
+
+                <!-- What's listed and where from, or why nothing is -->
+                <StackPanel Grid.Row="1" Margin="14,8,14,6">
+                    <TextBlock Text="{Binding SummaryText}" FontSize="12" Foreground="{StaticResource Strong}" TextWrapping="Wrap"
+                               Visibility="{Binding ShowSummary, Converter={StaticResource Visible}}"/>
+                    <TextBlock Text="{Binding RootText}" Style="{StaticResource MutedText}" TextWrapping="NoWrap"
+                               TextTrimming="CharacterEllipsis" ToolTip="{Binding RootText}"
+                               Visibility="{Binding ShowRoot, Converter={StaticResource Visible}}"/>
+                    <Border Padding="12" CornerRadius="8" BorderThickness="1" BorderBrush="{StaticResource Line}" Background="{StaticResource Soft}"
+                            Visibility="{Binding ShowProblem, Converter={StaticResource Visible}}">
+                        <StackPanel>
+                            <TextBlock Text="The families can't be listed" FontSize="12" FontWeight="SemiBold" Foreground="#3F4855"/>
+                            <TextBlock Text="{Binding ProblemText}" Margin="0,6,0,0" FontSize="12" Foreground="{StaticResource Strong}"
+                                       TextWrapping="Wrap"/>
+                            <Button Style="{StaticResource PrimaryButton}" Margin="0,10,0,0" Content="Enter the database password…"
+                                    Command="{Binding EnterPasswordCommand}"
+                                    Visibility="{Binding ShowPasswordButton, Converter={StaticResource Visible}}"/>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Company, product, and what its BIM folder holds -->
+                <!-- A long name runs out of the pane rather than into a scroll bar: its tooltip has the whole path. -->
+                <TreeView x:Name="FamilyTree" Grid.Row="2" Margin="8,0" BorderThickness="0" ItemsSource="{Binding Nodes}"
+                          ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                          VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Standard"
+                          PreviewMouseLeftButtonDown="OnFamilyPressed" PreviewMouseMove="OnFamilyMoved"
+                          PreviewMouseLeftButtonUp="OnFamilyReleased" MouseLeave="OnFamilyReleased"
+                          AutomationProperties.Name="Families">
+                    <TreeView.ItemContainerStyle>
+                        <Style TargetType="TreeViewItem">
+                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+                            <Setter Property="Padding" Value="2"/>
+                            <Setter Property="ToolTip" Value="{Binding FullPath}"/>
+                            <Setter Property="AutomationProperties.Name" Value="{Binding Name}"/>
+                        </Style>
+                    </TreeView.ItemContainerStyle>
+                    <TreeView.ItemTemplate>
+                        <HierarchicalDataTemplate ItemsSource="{Binding Children}">
+                            <StackPanel Orientation="Horizontal">
+                                <!-- A folder -->
+                                <Viewbox Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"
+                                         Visibility="{Binding IsFolder, Converter={StaticResource Visible}}">
+                                    <Canvas Width="24" Height="24">
+                                        <Path Data="M3,7 A2,2 0 0 1 5,5 H9 L11,7 H19 A2,2 0 0 1 21,9 V17 A2,2 0 0 1 19,19 H5 A2,2 0 0 1 3,17 Z"
+                                              Stroke="{StaticResource Muted}" StrokeThickness="2" StrokeLineJoin="Round"/>
+                                    </Canvas>
+                                </Viewbox>
+                                <!-- A family -->
+                                <Viewbox Width="14" Height="14" Margin="0,0,6,0" VerticalAlignment="Center"
+                                         Visibility="{Binding IsFamily, Converter={StaticResource Visible}}">
+                                    <Canvas Width="24" Height="24">
+                                        <Path Data="M12,3 L20,7.5 V16.5 L12,21 L4,16.5 V7.5 Z M4,7.5 L12,12 L20,7.5 M12,12 V21"
+                                              Stroke="#1F6FEB" StrokeThickness="2" StrokeLineJoin="Round"/>
+                                    </Canvas>
+                                </Viewbox>
+                                <TextBlock x:Name="NodeName" Text="{Binding Name}" VerticalAlignment="Center" Foreground="{StaticResource Strong}"/>
+                                <Border Style="{StaticResource Chip}" Margin="6,0,0,0" Padding="5,0"
+                                        Visibility="{Binding IsFolder, Converter={StaticResource Visible}}">
+                                    <TextBlock Text="{Binding CountText}" FontSize="11" Foreground="{StaticResource Muted}"/>
+                                </Border>
+                            </StackPanel>
+                            <HierarchicalDataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsCompany}" Value="True">
+                                    <Setter TargetName="NodeName" Property="FontWeight" Value="SemiBold"/>
+                                </DataTrigger>
+                            </HierarchicalDataTemplate.Triggers>
+                        </HierarchicalDataTemplate>
+                    </TreeView.ItemTemplate>
+                </TreeView>
+
+                <!-- How to place one, and what went wrong when it couldn't be -->
+                <Border Grid.Row="3" Background="{StaticResource Soft}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
+                        Padding="14,8,14,10">
+                    <StackPanel>
+                        <TextBlock Text="{Binding DragProblem}" FontSize="12" Foreground="#8A281C" TextWrapping="Wrap" Margin="0,0,0,6"
+                                   Visibility="{Binding ShowDragProblem, Converter={StaticResource Visible}}"/>
+                        <TextBlock Style="{StaticResource MutedText}" Text="Drag a family into the view: Revit loads it and lets you place it."/>
                     </StackPanel>
                 </Border>
-
-                <!-- Notes -->
-                <StackPanel Margin="14,10,14,14">
-                    <TextBlock Style="{StaticResource MutedText}" Text="{Binding LastPullText}" Margin="0,0,0,8"
-                               Visibility="{Binding ShowLastPull, Converter={StaticResource Visible}}"/>
-                </StackPanel>
-            </StackPanel>
-        </ScrollViewer>
-
-        <!-- How often to look -->
-        <Border Grid.Row="2" Background="{StaticResource Soft}" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
-                Padding="14,10,14,12" Visibility="{Binding ShowFooter, Converter={StaticResource Visible}}">
-            <DockPanel>
-                <TextBlock Text="Look for changes" FontSize="12" FontWeight="SemiBold" Foreground="#3F4855"
-                           VerticalAlignment="Center" Margin="0,0,10,0"/>
-                <ComboBox ItemsSource="{Binding Intervals}" SelectedItem="{Binding SelectedInterval, Mode=TwoWay}"
-                          DisplayMemberPath="Label" Height="30" FontSize="12.5" VerticalContentAlignment="Center"
-                          AutomationProperties.Name="Look for changes"/>
-            </DockPanel>
-        </Border>
-    </Grid>
+            </Grid>
+        </TabItem>
+    </TabControl>
 </UserControl>

@@ -58,8 +58,7 @@ namespace MH.RevitTools.Database.Parameters
             if (string.IsNullOrWhiteSpace(localCopy))
                 throw new ArgumentException("A local path for the copy is required.", nameof(localCopy));
             if (string.IsNullOrWhiteSpace(path))
-                return Failed(path, "The connection file doesn't say where the master shared parameter file is "
-                    + "(\"masterParameterFile\").");
+                return Failed(path, "Nothing says where the master shared parameter file is. Studio sets it on Administration → Settings.");
 
             try
             {
@@ -90,6 +89,14 @@ namespace MH.RevitTools.Database.Parameters
             {
                 return Failed(path, "You don't have permission to read the master shared parameter file " + path + ".");
             }
+        }
+
+        /// <summary>The file, unread, because where it is isn't known; <paramref name="problem"/> says why.</summary>
+        public static MasterParameterFile NotRead(string problem)
+        {
+            if (string.IsNullOrWhiteSpace(problem))
+                throw new ArgumentException("Say why it can't be read.", nameof(problem));
+            return Failed(null, problem);
         }
 
         /// <summary>Reads a shared parameter file's text. <paramref name="path"/> only names it in problems.</summary>

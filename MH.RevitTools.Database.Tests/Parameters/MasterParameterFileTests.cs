@@ -119,12 +119,25 @@ public sealed class MasterParameterFileTests : IDisposable
     [Theory]
     [InlineData(null)]
     [InlineData(" ")]
-    public void CopyAndRead_WithoutAPath_PointsAtTheConnectionFile(string path)
+    public void CopyAndRead_WithoutAPath_PointsAtStudiosSettings(string path)
     {
         MasterParameterFile file = MasterParameterFile.CopyAndRead(path, Path.Combine(_folder, "copy.txt"));
 
         Assert.False(file.IsRead);
-        Assert.Contains("\"masterParameterFile\"", file.Problem);
+        Assert.Contains("Administration → Settings", file.Problem);
         Assert.Equal("MH_Parameter.txt", file.FileName);
+    }
+
+    // Where it is wasn't found out (step 14): the problem says why, and nothing is read.
+    [Fact]
+    public void NotRead_SaysWhy()
+    {
+        MasterParameterFile file = MasterParameterFile.NotRead("Studio's settings couldn't be read.");
+
+        Assert.False(file.IsRead);
+        Assert.Equal("Studio's settings couldn't be read.", file.Problem);
+        Assert.Null(file.Path);
+        Assert.Equal("MH_Parameter.txt", file.FileName);
+        Assert.Throws<ArgumentException>(() => MasterParameterFile.NotRead(" "));
     }
 }

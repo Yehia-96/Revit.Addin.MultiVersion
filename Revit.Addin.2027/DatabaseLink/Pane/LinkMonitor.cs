@@ -9,6 +9,7 @@ using MH.RevitTools.Database.Linking;
 using MH.RevitTools.Database.SigningIn;
 using Revit.Addin._2027.Commands;
 using Revit.Addin._2027.DatabaseLink.Apply;
+using Revit.Addin._2027.DatabaseLink.Families;
 using Revit.Addin._2027.DatabaseLink.SignIn;
 using System;
 using System.Collections.Generic;
@@ -60,7 +61,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             _button = button ?? throw new ArgumentNullException(nameof(button));
             _dispatcher = dispatcher ?? throw new ArgumentNullException(nameof(dispatcher));
             _settings = CheckSettings.Load(CheckSettings.DefaultPath);
-            _view = new PaneViewModel(this);
+            _view = new PaneViewModel(this, new FamiliesViewModel(ProductFolders.Read, FamilyDrag.IntoRevit, EnterDatabasePassword, dispatcher));
             _settle = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = SettleTime };
             _settle.Tick += OnModelSettled;
             _revit = new RevitQueue(dispatcher);
@@ -126,6 +127,17 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
 
         public void CheckParameters() => _revit.Run("checking parameters", application => RunCommand(application, "Check parameters",
             (UIApplication app, ref string message) => CheckParametersCommand.Run(app, ref message)));
+
+        // The Families tab's button (step 14): Studio's settings are in the database, which needs its password, but no Studio
+        // account. Once it's entered, the tab reads again.
+        private void EnterDatabasePassword() => _revit.Run("asking for the database password", application =>
+        {
+            ConnectionFileResult file = ConnectionFiles.Read();
+            if (!file.IsLoaded)
+                Tell("Can't use the connection file", file.Problem, TaskDialogIcon.TaskDialogIconWarning);
+            else if (SignInGate.EnsurePassword(application, file) != null)
+                _view.Families?.Refresh();
+        });
 
         public void Select(IReadOnlyList<long> elementIds, bool zoom)
         {
@@ -239,6 +251,8 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
                     _outcome = null;
                 _loop.CheckNow();
                 Render();
+                // Signing in asks for the database password first, if it's missing; the Families tab may have waited for it.
+                _view.Families?.RefreshIfWaitingForPassword();
             });
 
         // Another model, or another link: check its project at once, and compare when its values are in.

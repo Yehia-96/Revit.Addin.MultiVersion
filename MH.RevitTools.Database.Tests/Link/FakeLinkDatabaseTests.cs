@@ -73,6 +73,15 @@ public sealed class FakeLinkDatabaseTests
     }
 
     [Fact]
+    public void GetStudioSettings_IsWhatItWasGiven_OrNothingStored()
+    {
+        var settings = new StudioSettings(null, @"\\server\share\MH_Parameter.txt");
+
+        Assert.Same(settings, new FakeLinkDatabase(new[] { Ulm }, Array.Empty<LinkProjectData>(), settings).GetStudioSettings());
+        Assert.Same(StudioSettings.None, new FakeLinkDatabase(new[] { Ulm }, Array.Empty<LinkProjectData>()).GetStudioSettings());
+    }
+
+    [Fact]
     public void DataForAProjectNotInTheList_IsRejected()
     {
         Assert.Throws<ArgumentException>(() => new FakeLinkDatabase(new[] { Munich }, new[] { UlmData(7, "0.3") }));

@@ -2,6 +2,7 @@ using MH.RevitTools.Database.Changes;
 using MH.RevitTools.Database.Checking;
 using MH.RevitTools.Database.Linking;
 using MH.RevitTools.Database.SigningIn;
+using Revit.Addin._2027.DatabaseLink.Families;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -50,20 +51,26 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         private const string Blue = "#1F6FEB";
         private const string Red = "#C03A2B";
 
+        /// <summary>The pane's tabs (step 13), as <see cref="SelectedTab"/> counts them.</summary>
+        public const int ChangesTab = 0, FamiliesTab = 1;
+
         private readonly IPaneActions _actions;
         private PaneSnapshot _snapshot;
         private CheckInterval _selectedInterval;
         private bool _notAppliedOpen = true;
         private bool _missingOpen;
+        private int _selectedTab = ChangesTab;
 
         // What the lists were made from. A check every minute mustn't rebuild them, or they'd flicker and lose
         // the keyboard's place.
         private ChangeReport _listedReport;
         private bool _listedCanApply;
 
-        public PaneViewModel(IPaneActions actions)
+        /// <param name="families">The Families tab; null leaves it empty, as when the pane is drawn for a test.</param>
+        public PaneViewModel(IPaneActions actions, FamiliesViewModel families = null)
         {
             _actions = actions ?? throw new ArgumentNullException(nameof(actions));
+            Families = families;
             CheckNowCommand = new RelayCommand(() => _actions.CheckNow());
             SignInCommand = new RelayCommand(() => _actions.SignIn());
             LinkCommand = new RelayCommand(() => _actions.Link());
@@ -82,6 +89,23 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
+
+        public FamiliesViewModel Families { get; }
+
+        /// <summary>The open tab, <see cref="ChangesTab"/> or <see cref="FamiliesTab"/>. The Families tab reads its folders the first time it opens.</summary>
+        public int SelectedTab
+        {
+            get => _selectedTab;
+            set
+            {
+                if (_selectedTab == value)
+                    return;
+                _selectedTab = value;
+                if (value == FamiliesTab)
+                    Families?.EnsureRead();
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedTab)));
+            }
+        }
 
         // ---- Header ----
         public string DotColor { get; private set; }

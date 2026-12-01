@@ -1,14 +1,17 @@
 using System;
+using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 using MH.RevitTools.Database.Connection;
 using MH.RevitTools.Database.Link;
+using MH.RevitTools.Database.Studio;
 
 namespace MH.RevitTools.Database.Tests.Link;
 
 /// <summary>
 /// The reader over the real revit views in the local dev MH_Database, which Studio's migrations
-/// AddRevitLink and AddRevitObjectMaterials made. Only reads. Depends on the dev data for project 1761 Ulm: objects
+/// AddRevitLink and AddRevitObjectMaterials made, and AddRevitStudioSettings (step 14). Only reads. Depends on the
+/// dev data for project 1761 Ulm: objects
 /// with Bauteil-IDs, materials, what BT-1101-01 is made of, and Studio's history of all of them.
 /// </summary>
 [Trait("Category", "LocalMhDatabase")]
@@ -158,5 +161,21 @@ public sealed class SqlLinkDatabaseLocalMhTests
             LinkMaterial own = data.Materials.SingleOrDefault(material => material.MaterialId == m.MaterialId);
             Assert.True(own == null || own.Name == m.MaterialName, m.BauteilId + ": " + m.MaterialName);
         });
+    }
+
+    // Step 14. Dev's Settings page stores neither path (2026-12-01), so both are in Studio's development share, which Studio
+    // makes at start and writes the master file into after signing in.
+    [Fact]
+    public void StudioSettings_LeadToStudiosFolderAndMasterFile()
+    {
+        StudioSettings stored = Database.GetStudioSettings();
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+
+        string root = StudioPaths.AsStudioHasIt(stored.ProductFilesRoot, StudioPaths.ProductFilesBelowShare, LocalMhDatabase.Server, localAppData);
+        string masterFile = StudioPaths.AsStudioHasIt(
+            stored.RevitSharedParameterFile, StudioPaths.MasterFileBelowShare, LocalMhDatabase.Server, localAppData);
+
+        Assert.True(Directory.Exists(root), root);
+        Assert.True(File.Exists(masterFile), masterFile);
     }
 }

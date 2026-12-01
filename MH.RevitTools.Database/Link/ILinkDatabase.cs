@@ -28,5 +28,10 @@ namespace MH.RevitTools.Database.Link
         /// Null if there is no such project.
         /// </summary>
         LinkProjectData GetProjectData(int projectId);
+
+        /// <summary>
+        /// The two paths of Studio's Settings page, as stored (step 14). No project's data: they need no Studio sign-in.
+        /// </summary>
+        StudioSettings GetStudioSettings();
     }
 }
