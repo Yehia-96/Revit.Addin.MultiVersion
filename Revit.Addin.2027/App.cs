@@ -3,12 +3,19 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.DB.Events;
 using Autodesk.Revit.UI;
 using Autodesk.Revit.UI.Events;
+using MH.RevitTools.Database.Linking;
+using MH.RevitTools.Database.SigningIn;
 using Revit.Addin._2027.Commands;
+using Revit.Addin._2027.DatabaseLink;
+using Revit.Addin._2027.DatabaseLink.Pane;
+using Revit.Addin._2027.DatabaseLink.SignIn;
 using Revit.Addin._2027.Updaters;
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Reflection;
 using System.Windows.Media.Imaging;
+using System.Windows.Threading;
 
 namespace Revit.Addin._2027
 {
@@ -26,6 +33,7 @@ namespace Revit.Addin._2027
 
             // ---------------------------------------------------------------
             // Ribbon setup. Panels are grouped by functionality:
+            //   • Database             — the live link from the MH database
             //   • Parameter Automation — seed parameter data into the model
             //   • Tabellen             — generate output tables
             //   • Functionality        — model utilities + plugin maintenance
@@ -34,12 +42,26 @@ namespace Revit.Addin._2027
 
             try { application.CreateRibbonTab(tabName); } catch { }
 
+            var panelDatabase = application.CreateRibbonPanel(tabName, "Database");
             var panelParameters = application.CreateRibbonPanel(tabName, "Parameter Automation");
             var panelTables = application.CreateRibbonPanel(tabName, "Tabellen");
             var panelFunctionality = application.CreateRibbonPanel(tabName, "Functionality");
 
             string assemblyPath = Assembly.GetExecutingAssembly().Location;
             string assemblyName = Assembly.GetExecutingAssembly().GetName().Name;
+
+            // ---- Database -------------------------------------------------
+            // Laid out like the mockup: the big Database button, then three rows: Apply changes, Check
+            // parameters, and the signed-in person. Database shows and hides the MH Database pane; it shows
+            // the active model's project number, and a dot with what the pane's check found. Apply changes
+            // applies what the pane lists. Sign in shows who is signed in (step 8). Test connection sits in the
+            // panel's slide-out, under the panel's arrow.
+            PushButton signIn;
+            PushButton database = AddDatabasePanel(panelDatabase, assemblyPath, assemblyName, out signIn);
+            _signInRow = new SignInRow(signIn, SignInGate.Session);
+            _databaseButton = new DatabaseButton(database);
+            _databaseButton.Hook(application);
+            StartDatabasePane(application);
 
             // ---- Parameter Automation -------------------------------------
             var btnAddParams = new PushButtonData(
@@ -67,18 +89,6 @@ namespace Revit.Addin._2027
                 LargeImage = LoadIcon(assemblyName, 32, "AddMaterialParametersRE.png"),
             };
             panelParameters.AddItem(btnMaterial);
-
-            var btnPopulateDb = new PushButtonData(
-                "PopulateDB",
-                "Populate DB\nParameters",
-                assemblyPath,
-                "Revit.Addin._2027.Commands.PopulateFromDbCommand")
-            {
-                ToolTip = "Füllt Elementparameter aus der MH-Datenbank (Auswahl nach Projekt).",
-                Image = LoadIcon(assemblyName, 32, "PopulateDbIcon.png"),
-                LargeImage = LoadIcon(assemblyName, 32, "PopulateDbIcon.png"),
-            };
-            panelParameters.AddItem(btnPopulateDb);
 
             // ---- Tabellen -------------------------------------------------
             var btnTable = new PushButtonData(
@@ -140,6 +150,97 @@ namespace Revit.Addin._2027
             return Result.Succeeded;
         }
 
+        private const string Commands = "Revit.Addin._2027.Commands.";
+
+        // Keeps the big Database button showing the active model's link.
+        private DatabaseButton _databaseButton;
+
+        // Keeps the Database panel's third row showing who is signed in.
+        private SignInRow _signInRow;
+
+        // Runs the MH Database pane: the check, the comparison and what the pane shows.
+        private LinkMonitor _linkMonitor;
+
+        // The MH Database pane (step 5). A pane that can't start must not take the tab down with it: the
+        // Database button then says why.
+        private void StartDatabasePane(UIControlledApplication application)
+        {
+            try
+            {
+                _linkMonitor = new LinkMonitor(_databaseButton, Dispatcher.CurrentDispatcher);
+                _linkMonitor.Hook(application);
+                DatabasePane.Register(application, new PaneView { DataContext = _linkMonitor.View });
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine("[Parameter Tools] The MH Database pane didn't start: " + ex);
+                DatabasePane.StartProblem = ex.Message;
+                if (_linkMonitor != null)
+                {
+                    _linkMonitor.Unhook(application);
+                    _linkMonitor.Dispose();
+                    _linkMonitor = null;
+                }
+            }
+        }
+
+        /// <param name="signInRow">The third row, whose text follows who is signed in.</param>
+        /// <returns>The big Database button, whose text and icon follow the active model's link.</returns>
+        private static PushButton AddDatabasePanel(RibbonPanel panel, string assemblyPath, string assemblyName, out PushButton signInRow)
+        {
+            var database = (PushButton)panel.AddItem(new PushButtonData("DatabaseLink", DatabaseButtonFace.NoModel.Text, assemblyPath, Commands + "DatabasePaneCommand")
+            {
+                ToolTip = DatabaseButtonFace.NoModel.ToolTip,
+                AvailabilityClassName = Commands + "AvailableInProject",
+                Image = LoadIcon(assemblyName, 16, "DatabaseLinkIcon.png"),
+                LargeImage = LoadIcon(assemblyName, 32, "DatabaseLinkIcon.png"),
+            });
+
+            var applyChanges = new PushButtonData("ApplyDatabaseChanges", "Apply changes", assemblyPath, Commands + "ApplyChangesCommand")
+            {
+                ToolTip = "Applies the MH database's changes to this model, after asking, in one undo step. The MH "
+                          + "Database pane lists them and can apply them one by one.",
+                AvailabilityClassName = Commands + "AvailableInProject",
+                Image = LoadIcon(assemblyName, 16, "ApplyChangesIcon.png"),
+            };
+            var checkParameters = new PushButtonData("CheckDatabaseParameters", "Check parameters", assemblyPath, Commands + "CheckParametersCommand")
+            {
+                ToolTip = "Lists the MH database's parameters in this model, adds the missing ones from the master "
+                          + "shared parameter file, and can replace those of the same name with another GUID.",
+                AvailabilityClassName = Commands + "AvailableInProject",
+                Image = LoadIcon(assemblyName, 16, "CheckParametersIcon.png"),
+                LargeImage = LoadIcon(assemblyName, 32, "CheckParametersIcon.png"),
+            };
+            var signIn = new PushButtonData("SignInDatabase", SignInFace.Nobody.Text, assemblyPath, Commands + "SignInCommand")
+            {
+                ToolTip = SignInFace.Nobody.ToolTip,
+                AvailabilityClassName = Commands + "AvailableWithoutModel",
+                Image = LoadIcon(assemblyName, 16, "SignInIcon.png"),
+            };
+            IList<RibbonItem> rows = panel.AddStackedItems(applyChanges, checkParameters, signIn);
+            signInRow = (PushButton)rows[2];
+
+            panel.AddSlideOut();
+            panel.AddItem(new PushButtonData("TestDatabaseConnection", "Test\nconnection", assemblyPath, Commands + "TestConnectionCommand")
+            {
+                ToolTip = "Checks that Revit can reach the MH database, and says which connection file it uses.",
+                AvailabilityClassName = Commands + "AvailableWithoutModel",
+                Image = LoadIcon(assemblyName, 32, "DatabaseIcon.png"),
+                LargeImage = LoadIcon(assemblyName, 32, "DatabaseIcon.png"),
+            });
+
+            // Temporary (step 7): goes once the Excel and the database give the same.
+            panel.AddItem(new PushButtonData("CompareWithExcel", "Compare\nwith Excel", assemblyPath, Commands + "CompareWithExcelCommand")
+            {
+                ToolTip = "Lists every difference between a Planungsdatenbank workbook and this model's project in the MH "
+                          + "database. It only reads. Temporary, until both give the same.",
+                AvailabilityClassName = Commands + "AvailableInProject",
+                Image = LoadIcon(assemblyName, 32, "Tables_Icon.png"),
+                LargeImage = LoadIcon(assemblyName, 32, "Tables_Icon.png"),
+            });
+            return database;
+        }
+
         /// <summary>
         /// Loads a ribbon icon from the embedded ModernIcons resources at the requested size
         /// (16/32/64). LargeImage uses 64 px and the small Image uses 32 px so both render
@@ -147,12 +248,27 @@ namespace Revit.Addin._2027
         /// </summary>
         private static BitmapImage LoadIcon(string assemblyName, int size, string fileName)
         {
-            return new BitmapImage(new Uri(
-                $"pack://application:,,,/{assemblyName};component/Icons/ModernIcons/{size}/{fileName}"));
+            try
+            {
+                return new BitmapImage(new Uri(
+                    $"pack://application:,,,/{assemblyName};component/Icons/ModernIcons/{size}/{fileName}"));
+            }
+            catch (System.IO.IOException ex)
+            {
+                // A missing icon must not take the whole Parameter Tools tab down: the button goes without it.
+                Debug.WriteLine("[Parameter Tools] No icon " + size + "/" + fileName + ": " + ex.Message);
+                return null;
+            }
         }
 
         public Result OnShutdown(UIControlledApplication application)
         {
+            if (_linkMonitor != null)
+            {
+                _linkMonitor.Unhook(application);
+                _linkMonitor.Dispose();
+            }
+            _databaseButton?.Unhook(application);
             application.DialogBoxShowing -= Application_DialogBoxShowing; // Unsubscribe from the dialog box showing event
             return Result.Succeeded;
         }
