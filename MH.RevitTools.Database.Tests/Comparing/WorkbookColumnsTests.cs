@@ -23,6 +23,18 @@ public sealed class WorkbookColumnsTests
     public void ARepeatedHeader_IsFoundUnderTheNameTheReaderGivesIt(string id, string name, string expected) =>
         Assert.Equal(expected, Columns().KeyOf(id, name));
 
+    // Since the prefixes (PARAMETER_PREFIXES.md), the reader names a parameter as the dictionary keys it.
+    [Theory]
+    [InlineData("109", "BAU-GEO-Dicke", "BAU-GEO-Dicke")]
+    [InlineData("120", "BAU-BES-Beschreibung", "BAU-BES-Beschreibung")]
+    [InlineData("320", "pri-bes-beschreibung", "PRI-BES-Beschreibung")]
+    public void AColumn_IsFoundByItsPrefixedName(string id, string name, string expected) =>
+        Assert.Equal(expected, Columns().KeyOf(id, name));
+
+    [Fact]
+    public void AnotherColumnsPrefixedName_IsntTakenForThisOne() =>
+        Assert.Equal("?-?-PRI-BES-Beschreibung", Columns().KeyOf("120", "PRI-BES-Beschreibung"));
+
     [Fact]
     public void AColumnWithAnotherColumnsId_IsntTakenForThatOther()
     {

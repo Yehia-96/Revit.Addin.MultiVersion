@@ -48,11 +48,23 @@
     <Compile Include="..\Revit.Addin.2027\Services\ParameterRun.cs" Link="ExcelImport\ParameterRun.cs" />
     <Compile Include="..\Revit.Addin.2027\Services\SharedParameterNames.cs" Link="ExcelImport\SharedParameterNames.cs" />
     <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\WorkbookFile.cs" Link="ExcelImport\WorkbookFile.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\PlanungsdatenbankLayout.cs" Link="ExcelImport\PlanungsdatenbankLayout.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\ParameterGuids.cs" Link="ExcelImport\ParameterGuids.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\ParameterList.cs" Link="ExcelImport\ParameterList.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\ParameterListRow.cs" Link="ExcelImport\ParameterListRow.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\ParameterListResult.cs" Link="ExcelImport\ParameterListResult.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\SheetColumns.cs" Link="ExcelImport\SheetColumns.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\OwnParameterFile.cs" Link="ExcelImport\OwnParameterFile.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\PreviousNames.cs" Link="ExcelImport\PreviousNames.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\PreviousParameterTexts.cs" Link="ExcelImport\PreviousParameterTexts.cs" />
     <None Include="..\Revit.Addin.2024\Services\Planungsdatenbank\*.cs" Link="ExcelImport\2024\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2024\Services\ParameterRun.cs" Link="ExcelImport\2024\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2024\Services\SharedParameterNames.cs" Link="ExcelImport\2024\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2024\Helpers\ProjectParameterBinder.cs" Link="ExcelImport\2024\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2024\Helpers\SharedParameterSeeder.cs" Link="ExcelImport\2024\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Revit.Addin.2024\Helpers\PlanungsdatenbankParameterFile.cs" Link="ExcelImport\2024\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Revit.Addin.2024\Helpers\PreviousParameters.cs" Link="ExcelImport\2024\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Revit.Addin.2024\Helpers\PreviousParameterRemoval.cs" Link="ExcelImport\2024\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2024\Helpers\SeedMaterialParameters.cs" Link="ExcelImport\2024\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2024\Commands\MaterialAutomationCommand.cs" Link="ExcelImport\2024\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2024\Helpers\SeedProjectElementsParameters.cs" Link="ExcelImport\2024\Own\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
@@ -62,6 +74,9 @@
     <None Include="..\Revit.Addin.2026\Services\SharedParameterNames.cs" Link="ExcelImport\2026\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2026\Helpers\ProjectParameterBinder.cs" Link="ExcelImport\2026\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2026\Helpers\SharedParameterSeeder.cs" Link="ExcelImport\2026\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Revit.Addin.2026\Helpers\PlanungsdatenbankParameterFile.cs" Link="ExcelImport\2026\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Revit.Addin.2026\Helpers\PreviousParameters.cs" Link="ExcelImport\2026\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Revit.Addin.2026\Helpers\PreviousParameterRemoval.cs" Link="ExcelImport\2026\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2026\Helpers\SeedMaterialParameters.cs" Link="ExcelImport\2026\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2026\Commands\MaterialAutomationCommand.cs" Link="ExcelImport\2026\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2026\Helpers\SeedProjectElementsParameters.cs" Link="ExcelImport\2026\Own\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
@@ -71,10 +86,20 @@
     <None Include="..\Revit.Addin.2027\Services\SharedParameterNames.cs" Link="ExcelImport\2027\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2027\Helpers\ProjectParameterBinder.cs" Link="ExcelImport\2027\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2027\Helpers\SharedParameterSeeder.cs" Link="ExcelImport\2027\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Revit.Addin.2027\Helpers\PlanungsdatenbankParameterFile.cs" Link="ExcelImport\2027\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Revit.Addin.2027\Helpers\PreviousParameters.cs" Link="ExcelImport\2027\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Revit.Addin.2027\Helpers\PreviousParameterRemoval.cs" Link="ExcelImport\2027\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2027\Helpers\SeedMaterialParameters.cs" Link="ExcelImport\2027\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2027\Commands\MaterialAutomationCommand.cs" Link="ExcelImport\2027\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2027\Helpers\SeedProjectElementsParameters.cs" Link="ExcelImport\2027\Own\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2027\Services\ParamMetaData.cs" Link="ExcelImport\2027\Own\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- Every source file of the three add-ins, read for their dialogs' default buttons (Dialogs\DialogDefaultButtonTests.cs) -->
+  <ItemGroup>
+    <None Include="..\Revit.Addin.2024\**\*.cs" Exclude="..\Revit.Addin.2024\bin\**;..\Revit.Addin.2024\obj\**;..\Revit.Addin.2024\.claude\**" Link="Dialogs\2024\%(RecursiveDir)%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Revit.Addin.2026\**\*.cs" Exclude="..\Revit.Addin.2026\bin\**;..\Revit.Addin.2026\obj\**" Link="Dialogs\2026\%(RecursiveDir)%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Revit.Addin.2027\**\*.cs" Exclude="..\Revit.Addin.2027\bin\**;..\Revit.Addin.2027\obj\**" Link="Dialogs\2027\%(RecursiveDir)%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- SQL scripts the LocalDB tests run in their throwaway databases -->

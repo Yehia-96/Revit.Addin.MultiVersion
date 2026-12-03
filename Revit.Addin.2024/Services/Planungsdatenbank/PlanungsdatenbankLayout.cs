@@ -32,6 +32,9 @@ namespace Revit.Addin._2024.Services.Planungsdatenbank
         {
             internal const string Objects = "Objektdatenbank";
             internal const string Materials = "Materialdatenbank";
+
+            /// <summary>One parameter per row: the parameters are made from it (PARAMETER_PREFIXES.md).</summary>
+            internal const string Parameters = "Parameterliste";
         }
 
         /// <summary>
@@ -57,6 +60,20 @@ namespace Revit.Addin._2024.Services.Planungsdatenbank
             internal const string DataType = "Datentyp";
             internal const string DataFormat = "Datenformat";
             internal const string Unit = "Einheit";
+        }
+
+        /// <summary>
+        /// The Parameterliste's titles, besides the <see cref="Labels"/>' texts, which it has as titles. The row above the titles
+        /// says which block each column is in: Parametername, Datentyp and Einheit stand in the "Datenbank" block and again
+        /// under "Revit".
+        /// </summary>
+        internal static class ListTitles
+        {
+            internal const string RevitBlock = "Revit";
+            internal const string Category = "Kategorie";
+
+            /// <summary>Each parameter's IFC Pset (PARAMETER_PREFIXES.md, "The workbook"). The manager may still retitle it.</summary>
+            internal const string Pset = "Parameterset, Pset, Bauteilliste";
         }
 
         /// <summary>Column headers read from the <c>Parametername</c> row.</summary>

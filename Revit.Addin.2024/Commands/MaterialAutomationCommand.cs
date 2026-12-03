@@ -42,18 +42,30 @@ namespace Revit.Addin._2024.Commands
                     {
                         var report = new ImportReport();
 
-                        // If you can’t/won’t modify your methods, just store the counts:
+                        // A Planungsdatenbank's parameters are in the add-in's own file, and Revit's own setting is put back
+                        // afterwards (PARAMETER_PREFIXES.md). The Material-Bauteilliste's are in the one Revit has.
+                        bool planungsdatenbank = WorkbookLoader.LoadedFormat == ExcelFormat.Planungsdatenbank;
+                        string file = planungsdatenbank ? PlanungsdatenbankParameterFile.Ready() : sharedParamPath;
+                        if (file == null) return;
+
                         var notAdded = new List<string>();
-                        report.BoundParameters = SeedMaterialParameters.BindSharedParametersToMaterials(
-                            doc, app, sharedParamPath, ExcelParser.MaterialParameterDefinitions, notAdded: notAdded);
+                        if (planungsdatenbank)
+                        {
+                            int bound;
+                            report.WrittenValues = PlanungsdatenbankParameterFile.PopulateMaterials(doc, app, file, notAdded, out bound);
+                            report.BoundParameters = bound;
+                        }
+                        else
+                        {
+                            report.BoundParameters = SeedMaterialParameters.BindSharedParametersToMaterials(
+                                doc, app, file, ExcelParser.MaterialParameterDefinitions, notAdded: notAdded);
+                            report.WrittenValues = SeedMaterialParameters.ApplyValuesByMaterialName(
+                                doc, ExcelParser.MaterialData);
+                        }
                         foreach (string problem in notAdded)
                             report.AddWarn("Not added to the materials: " + problem);
 
-                        report.WrittenValues = SeedMaterialParameters.ApplyValuesByMaterialName(
-                            doc, ExcelParser.MaterialData);
-
-                        // Optional: add any high-level notes you already know
-                        report.AddInfo($"Shared parameter file: {sharedParamPath}");
+                        report.AddInfo($"Shared parameter file: {file}");
 
                         ReportUi.ShowImportReportTaskDialog(report, "Material Population Report");
                     }

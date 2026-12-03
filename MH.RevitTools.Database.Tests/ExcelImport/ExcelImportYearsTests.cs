@@ -34,6 +34,17 @@ public sealed class ExcelImportYearsTests
     [InlineData("WorkbookFile.cs.txt")]
     [InlineData("WorkbookLoader.cs.txt")]
     [InlineData("PlanungsdatenbankParser.cs.txt")]
+    [InlineData("ParameterGuids.cs.txt")]
+    [InlineData("ParameterList.cs.txt")]
+    [InlineData("ParameterListRow.cs.txt")]
+    [InlineData("ParameterListResult.cs.txt")]
+    [InlineData("SheetColumns.cs.txt")]
+    [InlineData("OwnParameterFile.cs.txt")]
+    [InlineData("PlanungsdatenbankParameterFile.cs.txt")]
+    [InlineData("PreviousNames.cs.txt")]
+    [InlineData("PreviousParameterTexts.cs.txt")]
+    [InlineData("PreviousParameters.cs.txt")]
+    [InlineData("PreviousParameterRemoval.cs.txt")]
     public void TheFileIsAmongThem(string file) => Assert.Contains(file, Directory.GetFiles(Folder("2027")).Select(Path.GetFileName));
 
     // 2024's project lists its files.
@@ -42,6 +53,17 @@ public sealed class ExcelImportYearsTests
     [InlineData(@"Services\ParameterRun.cs")]
     [InlineData(@"Services\SharedParameterNames.cs")]
     [InlineData(@"Services\Planungsdatenbank\WorkbookFile.cs")]
+    [InlineData(@"Services\Planungsdatenbank\ParameterGuids.cs")]
+    [InlineData(@"Services\Planungsdatenbank\ParameterList.cs")]
+    [InlineData(@"Services\Planungsdatenbank\ParameterListRow.cs")]
+    [InlineData(@"Services\Planungsdatenbank\ParameterListResult.cs")]
+    [InlineData(@"Services\Planungsdatenbank\SheetColumns.cs")]
+    [InlineData(@"Services\Planungsdatenbank\OwnParameterFile.cs")]
+    [InlineData(@"Helpers\PlanungsdatenbankParameterFile.cs")]
+    [InlineData(@"Services\Planungsdatenbank\PreviousNames.cs")]
+    [InlineData(@"Services\Planungsdatenbank\PreviousParameterTexts.cs")]
+    [InlineData(@"Helpers\PreviousParameters.cs")]
+    [InlineData(@"Helpers\PreviousParameterRemoval.cs")]
     public void The2024Project_HasTheFile(string file) =>
         Assert.Contains("<Compile Include=\"" + file + "\" />", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AddinUpdate", "2024", "Revit.Addin.2024.csproj.txt")));
 

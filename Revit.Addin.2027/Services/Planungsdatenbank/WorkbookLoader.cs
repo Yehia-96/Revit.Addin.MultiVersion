@@ -44,6 +44,12 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
         /// </summary>
         internal static Dictionary<string, ParamMetaData> IdentityDefinitions { get; private set; }
 
+        /// <summary>
+        /// The names 5.3.x gave the loaded Planungsdatenbank's parameters, each with its prefixed name or names: converting a
+        /// model deletes the parameters under these (PARAMETER_PREFIXES.md, step P3). Empty for the old format, which keeps its names.
+        /// </summary>
+        internal static Dictionary<string, List<string>> PreviousNames { get; private set; }
+
         /// <summary>Problems from the last load. Always empty for the old format, which reports nothing.</summary>
         internal static List<string> Problems { get; private set; }
 
@@ -54,6 +60,7 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
         {
             LoadedFormat = ExcelFormat.Unknown;
             IdentityDefinitions = new Dictionary<string, ParamMetaData>();
+            PreviousNames = new Dictionary<string, List<string>>();
             Problems = new List<string>();
             Notes = new List<string>();
         }
@@ -107,6 +114,7 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
             {
                 PlanungsdatenbankParseResult result = PlanungsdatenbankParser.Read(path);
                 Apply(result);
+                PreviousNames = new Dictionary<string, List<string>>(result.PreviousNames, StringComparer.OrdinalIgnoreCase);
                 Problems = new List<string>(result.Problems);
                 Notes = new List<string>(result.Notes);
             }
@@ -121,6 +129,7 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
                 // Unchanged: the reader first-run loading has always used.
                 ExcelParser.NewReadExcelStructured(path);
                 IdentityDefinitions = new Dictionary<string, ParamMetaData>();
+                PreviousNames = new Dictionary<string, List<string>>();
                 Problems = new List<string>();
                 Notes = new List<string>();
             }

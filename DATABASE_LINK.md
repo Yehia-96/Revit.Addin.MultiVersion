@@ -2009,3 +2009,7 @@ Still open:
   need LocalDB passing in a normal PowerShell window ("total: 49, failed: 0, succeeded: 49"). One commit for both, as step 14 changed step 13's
   files; pushed on `database-link`. Master stays at the merge of 2026-12-01. The link isn't released: that waits for the Studio release that
   brings `revit.StudioSettings` to the office's database, besides what step 9 waits for.
+- **2026-12-02, prefixed parameter names planned** (Yehia's answers to nine questions): every Revit name becomes
+  `<Pset-ID>-<Parametergruppen-ID>-<Parametername>`, made from the Parameterliste, with new GUIDs, and the IFC gets the plain names through Psets. The
+  plan for this session, the database session and the IFC custom export is `PARAMETER_PREFIXES.md`; the link's part is its step P4. Yehia OK'd it the
+  same day (GUIDs made from the names); nothing built yet.

@@ -2,6 +2,7 @@
 using Autodesk.Revit.ApplicationServices;
 using Autodesk.Revit.DB;
 using Revit.Addin._2027.Services;
+using Revit.Addin._2027.Services.Planungsdatenbank;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -18,11 +19,13 @@ namespace Revit.Addin._2027.Helpers
     {
         // Main method to ensure parameters exist in the shared parameter file.
         // sayNothingNew: also say so when the file had all of them already.
+        // guidsFromNames: give each new one the GUID made from its name (ParameterGuids), as the Planungsdatenbank's get.
         public static void EnsureParametersExist(
             Application app,
             IEnumerable<IDictionary<string, ParamMetaData>> metaDicts,
             string spPath,
-            bool sayNothingNew = true)
+            bool sayNothingNew = true,
+            bool guidsFromNames = false)
         {
             if (!File.Exists(spPath))
                 throw new FileNotFoundException("Shared parameter file not found:", spPath);
@@ -54,7 +57,7 @@ namespace Revit.Addin._2027.Helpers
                     if (!names.Take(parameterName))
                         continue;
 
-                    if (TryCreate(spFile.Groups, parameterName, meta))
+                    if (TryCreate(spFile.Groups, parameterName, meta, guidsFromNames))
                         addedAny = true;
                     else
                         names.Refused(parameterName);
@@ -88,7 +91,7 @@ namespace Revit.Addin._2027.Helpers
         }
 
         // False when Revit refuses it.
-        private static bool TryCreate(DefinitionGroups groups, string parameterName, ParamMetaData meta)
+        private static bool TryCreate(DefinitionGroups groups, string parameterName, ParamMetaData meta, bool guidsFromNames)
         {
             string groupName = string.IsNullOrWhiteSpace(meta.GroupName)
                 ? "General"
@@ -99,11 +102,11 @@ namespace Revit.Addin._2027.Helpers
                 DefinitionGroup group = groups.get_Item(groupName) ?? groups.Create(groupName);
                 try
                 {
-                    group.Definitions.Create(OptionsFor(parameterName, meta.DataTypeRevit, meta, ""));
+                    group.Definitions.Create(OptionsFor(parameterName, meta.DataTypeRevit, meta, "", guidsFromNames));
                 }
                 catch (SEHException)
                 {
-                    group.Definitions.Create(OptionsFor(parameterName, SpecTypeId.String.Text, meta, " (fallback: text)"));
+                    group.Definitions.Create(OptionsFor(parameterName, SpecTypeId.String.Text, meta, " (fallback: text)", guidsFromNames));
                 }
                 return true;
             }
@@ -119,9 +122,9 @@ namespace Revit.Addin._2027.Helpers
         // family parameter and the project parameter created from this definition.
         // Fall back to the auto-generated text when no prefix is present.
         private static ExternalDefinitionCreationOptions OptionsFor(
-            string parameterName, ForgeTypeId dataType, ParamMetaData meta, string note)
+            string parameterName, ForgeTypeId dataType, ParamMetaData meta, string note, bool guidFromName)
         {
-            return new ExternalDefinitionCreationOptions(parameterName, dataType)
+            var options = new ExternalDefinitionCreationOptions(parameterName, dataType)
             {
                 Visible = true,
                 UserModifiable = true,
@@ -129,6 +132,9 @@ namespace Revit.Addin._2027.Helpers
                     ? $"Auto-generated on {DateTime.Now:yyyy-MM-dd}{note}"
                     : meta.Description
             };
+            // Without one, Revit makes up a GUID, and each file would have its own.
+            if (guidFromName) options.GUID = ParameterGuids.For(parameterName);
+            return options;
         }
     }
 

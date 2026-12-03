@@ -447,6 +447,17 @@
     <Compile Include="Services\Planungsdatenbank\SheetGrid.cs" />
     <Compile Include="Services\Planungsdatenbank\ExcelFormatDetector.cs" />
     <Compile Include="Services\Planungsdatenbank\PlanungsdatenbankParser.cs" />
+    <Compile Include="Services\Planungsdatenbank\ParameterGuids.cs" />
+    <Compile Include="Services\Planungsdatenbank\ParameterList.cs" />
+    <Compile Include="Services\Planungsdatenbank\ParameterListRow.cs" />
+    <Compile Include="Services\Planungsdatenbank\ParameterListResult.cs" />
+    <Compile Include="Services\Planungsdatenbank\SheetColumns.cs" />
+    <Compile Include="Services\Planungsdatenbank\OwnParameterFile.cs" />
+    <Compile Include="Helpers\PlanungsdatenbankParameterFile.cs" />
+    <Compile Include="Services\Planungsdatenbank\PreviousNames.cs" />
+    <Compile Include="Services\Planungsdatenbank\PreviousParameterTexts.cs" />
+    <Compile Include="Helpers\PreviousParameters.cs" />
+    <Compile Include="Helpers\PreviousParameterRemoval.cs" />
     <Compile Include="Services\FillPattern.cs" />
     <Compile Include="Services\ImportReport.cs" />
     <Compile Include="Services\MaterialAssignment.cs" />

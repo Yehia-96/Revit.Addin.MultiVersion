@@ -62,22 +62,14 @@ namespace Revit.Addin._2027.DatabaseLink.Compare
             foreach (KeyValuePair<string, Dictionary<string, string>> row in result.MaterialData)
             {
                 // The columns the reader makes the material of. It remarks on those it can't make one of.
-                project.Material(row.Key, Cell(row.Value, PlanungsdatenbankLayout.Headers.MaterialName),
-                    Cell(row.Value, PlanungsdatenbankLayout.Headers.MaterialGroup),
-                    Cell(row.Value, PlanungsdatenbankLayout.Headers.SurfacePattern),
-                    Cell(row.Value, PlanungsdatenbankLayout.Headers.CutPattern));
+                result.MaterialFields.TryGetValue(row.Key, out PlanungsdatenbankMaterial fields);
+                project.Material(row.Key, fields?.Name ?? "", fields?.Type ?? "", fields?.SurfacePattern ?? "", fields?.CutPattern ?? "");
                 foreach (KeyValuePair<string, string> value in row.Value)
                     project.MaterialValue(row.Key, materialKeys[value.Key], Convert(convert, result.MaterialParameterDefinitions[value.Key], value.Value));
             }
             foreach (string problem in result.Problems)
                 project.Remark(problem);
             return project.Build();
-        }
-
-        private static string Cell(Dictionary<string, string> values, string header)
-        {
-            string value;
-            return values.TryGetValue(header, out value) ? value : "";
         }
 
         // Adds the parameters, and gives each one's key by the name the Excel reader uses.

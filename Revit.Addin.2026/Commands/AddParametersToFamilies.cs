@@ -65,24 +65,14 @@ namespace Revit.Addin._2026.Commands
 
                     }
 
-                    var openTxt = new OpenFileDialog
-                    {
-                        Filter = "Text Files|*.txt",
-                        Title = "Select Shared Parameter File"
-                    };
-                    if (openTxt.ShowDialog() != DialogResult.OK)
-                    {
-                        TaskDialog.Show("Missing File", "You must select a Shared Parameter file to continue.");
-                        return Result.Cancelled;
-                    }
-                    _sharedParamPath = openTxt.FileName;
-
                     WorkbookLoader.Load(_excelFilePath);
                     // Silent on a clean load, as before; a problem in the workbook is shown.
                     if (WorkbookLoader.Problems.Count > 0)
                         TaskDialog.Show("Workbook loaded with problems", WorkbookLoader.Summary());
 
-                    // shared parameter file
+                    // The shared parameter file depends on the workbook, so it comes after it.
+                    if (!ChooseSharedParameterFile())
+                        return Result.Cancelled;
                     SeedDefinitions(app);
 
                     _firstRun = false;
@@ -91,9 +81,13 @@ namespace Revit.Addin._2026.Commands
                 {
                     bool readAgain = WorkbookLoader.ReloadIfChanged();
 
+                    // The add-in's own file may have gone since; it asks to make a new one.
+                    if (!ChooseSharedParameterFile())
+                        return Result.Cancelled;
+
                     // Read again here or by the materials command, the workbook can bring parameters the
-                    // shared-parameter file has never seen.
-                    if (!ReferenceEquals(_seeded, WorkbookLoader.Loaded))
+                    // shared-parameter file has never seen. The add-in's own file gets them every time, as it may be new.
+                    if (!ReferenceEquals(_seeded, WorkbookLoader.Loaded) || WorkbookLoader.LoadedFormat == ExcelFormat.Planungsdatenbank)
                         SeedDefinitions(app, sayNothingNew: false);
 
                     if (readAgain)
@@ -138,10 +132,10 @@ namespace Revit.Addin._2026.Commands
                         _excelFilePath = openExcel.FileName;
                         WorkbookLoader.Load(_excelFilePath);
 
-                        // Loading here could switch formats, and a Planungsdatenbank brings
-                        // parameters the shared-parameter file has never seen. Seed them now, or
+                        // Loading here could switch formats, and with them the shared parameter file, and a
+                        // workbook brings parameters the file has never seen. Seed them now, or
                         // "Add Parameters" would find no definitions for them.
-                        if (!string.IsNullOrWhiteSpace(_sharedParamPath))
+                        if (ChooseSharedParameterFile())
                             SeedDefinitions(app);
 
                         TaskDialog.Show("Info", WorkbookLoader.Summary());
@@ -150,25 +144,41 @@ namespace Revit.Addin._2026.Commands
                 // 🟢 OnAddSharedParamClicked is triggered when the user clicks the "Add Parameters" button
                 ui.OnAutoAddClicked = () =>
                 {
+                    List<string> keys = ui.SpecificSelection.SelectedKeys;
 
-                    ParameterRun run = SeedProjectElementsParameters.AddParametersToElements(
-                        doc,
-                        ExcelParser.ParameterDefinitions,
-                        ExcelParser.FamilyData,
-                        app,
-                        ui.SpecificSelection.SelectedKeys,
-                        _sharedParamPath,
-                        keyFormat);
+                    // A model set up by 5.3.x has the old names: they're deleted first, if the user wants (PARAMETER_PREFIXES.md, P3).
+                    // They went from every element and material, so then every row is written, and the materials too.
+                    bool converted = false;
+                    if (WorkbookLoader.LoadedFormat == ExcelFormat.Planungsdatenbank)
+                    {
+                        PreviousParameterRemoval.Answer answer = PreviousParameterRemoval.Offer(doc, WorkbookLoader.PreviousNames.Keys);
+                        if (answer == PreviousParameterRemoval.Answer.Cancelled)
+                            return;
+                        converted = answer == PreviousParameterRemoval.Answer.Deleted;
+                        if (converted)
+                            keys = new List<string>(selectableKeys);
+                    }
+
+                    ParameterRun run = AddParameters(doc, app, keys, keyFormat);
 
                     // With the Planungsdatenbank nothing matches until the modellers have entered
                     // the Bauteil_ID on the elements, so say where the connection comes from.
                     string noMatch = keyFormat == ExcelFormat.Planungsdatenbank
                         ? "No matching elements found.\n\nElements are matched by their \"" + ElementKey.BauteilIdParameter +
                           "\" parameter, which must hold the same ID as the Excel row (e.g. BT-1101-01). Elements that don't have " +
-                          "it yet get it under Manage > Project Parameters, from the shared parameter file."
+                          "it yet get it under Manage > Project Parameters, from the add-in's shared parameter file, " +
+                          OwnParameterFile.DefaultPath + "."
                         : "No matching elements found.";
                     TaskDialog.Show("Info", run.Message(noMatch, WorkbookLoader.LoadedDescription));
-                    didWork = run.ChangedAnything;
+                    didWork = run.ChangedAnything || converted;
+
+                    if (converted)
+                    {
+                        var notAdded = new List<string>();
+                        int bound;
+                        int written = PlanungsdatenbankParameterFile.PopulateMaterials(doc, app, _sharedParamPath, notAdded, out bound);
+                        TaskDialog.Show("Materials", PreviousParameterTexts.MaterialsWritten(written, notAdded));
+                    }
                 };
 
                 // 🟢 OnUpdateClicked is triggered when the user clicks the "Update" button
@@ -202,20 +212,64 @@ namespace Revit.Addin._2026.Commands
             }
         }
 
-        // Puts the loaded workbook's parameters into the shared parameter file, and the one elements are matched by.
+        // Puts the loaded workbook's parameters into the shared parameter file, and the one elements are matched by. A
+        // Planungsdatenbank's get the GUIDs from their names (PARAMETER_PREFIXES.md).
         private static void SeedDefinitions(RevitApp app, bool sayNothingNew = true)
         {
-            SharedParameterSeeder.EnsureParametersExist(
-                app,
-                new[]
-                {
-                    ExcelParser.ParameterDefinitions,
-                    ExcelParser.MaterialParameterDefinitions,
-                    WorkbookLoader.IdentityDefinitions
-                },
-                _sharedParamPath,
-                sayNothingNew);
+            var definitions = new[]
+            {
+                ExcelParser.ParameterDefinitions,
+                ExcelParser.MaterialParameterDefinitions,
+                WorkbookLoader.IdentityDefinitions
+            };
+            if (WorkbookLoader.LoadedFormat == ExcelFormat.Planungsdatenbank)
+                PlanungsdatenbankParameterFile.Seed(app, definitions, _sharedParamPath, sayNothingNew);
+            else
+                SharedParameterSeeder.EnsureParametersExist(app, definitions, _sharedParamPath, sayNothingNew);
             _seeded = WorkbookLoader.Loaded;
+        }
+
+        // The shared parameter file for the loaded workbook: the add-in's own for a Planungsdatenbank (PARAMETER_PREFIXES.md,
+        // decision 12), and for the Material-Bauteilliste one the user picks, as it's always been. False when the user cancels.
+        private static bool ChooseSharedParameterFile()
+        {
+            if (WorkbookLoader.LoadedFormat == ExcelFormat.Planungsdatenbank)
+            {
+                string own = PlanungsdatenbankParameterFile.Ready();
+                if (own == null) return false;
+                _sharedParamPath = own;
+                return true;
+            }
+
+            // One picked before stays, though not the add-in's own.
+            if (!string.IsNullOrWhiteSpace(_sharedParamPath) && !IsOwnFile(_sharedParamPath)) return true;
+
+            var openTxt = new OpenFileDialog
+            {
+                Filter = "Text Files|*.txt",
+                Title = "Select Shared Parameter File"
+            };
+            if (openTxt.ShowDialog() != DialogResult.OK)
+            {
+                TaskDialog.Show("Missing File", "You must select a Shared Parameter file to continue.");
+                return false;
+            }
+            _sharedParamPath = openTxt.FileName;
+            return true;
+        }
+
+        private static bool IsOwnFile(string path)
+        {
+            return string.Equals(Path.GetFullPath(path), Path.GetFullPath(OwnParameterFile.DefaultPath), StringComparison.OrdinalIgnoreCase);
+        }
+
+        // After a Planungsdatenbank's run Revit has the user's own shared parameter file again; the Material-Bauteilliste's
+        // leaves it at the one picked, as it always has, and the materials command takes that one.
+        private static ParameterRun AddParameters(Document doc, RevitApp app, List<string> keys, ExcelFormat keyFormat)
+        {
+            Func<ParameterRun> add = () => SeedProjectElementsParameters.AddParametersToElements(
+                doc, ExcelParser.ParameterDefinitions, ExcelParser.FamilyData, app, keys, _sharedParamPath, keyFormat);
+            return keyFormat == ExcelFormat.Planungsdatenbank ? PlanungsdatenbankParameterFile.Using(app, add) : add();
         }
     }
 }

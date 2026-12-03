@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using ClosedXML.Excel;
 
 namespace Revit.Addin._2027.Services.Planungsdatenbank
@@ -40,6 +41,18 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
 
         /// <summary>Material values, keyed by Material-ID.</summary>
         internal Dictionary<string, Dictionary<string, string>> MaterialData { get; private set; }
+
+        /// <summary>
+        /// Each material row's own fields by Material-ID, a row the material can't be made of too: its name, its group and its
+        /// fill patterns, read from their columns. The values in <see cref="MaterialData"/> are under the parameters' names.
+        /// </summary>
+        internal Dictionary<string, PlanungsdatenbankMaterial> MaterialFields { get; private set; }
+
+        /// <summary>
+        /// The names 5.3.x gave the columns that have a prefixed parameter now, each with the prefixed name or names: a model set
+        /// up by 5.3.x has its parameters under these, and converting it deletes them (PARAMETER_PREFIXES.md, step P3).
+        /// </summary>
+        internal Dictionary<string, List<string>> PreviousNames { get; private set; }
 
         /// <summary>
         /// Always empty for this format, and deliberately so. The old workbook marked whole
@@ -88,6 +101,8 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
             IdentityDefinitions = new Dictionary<string, ParamMetaData>(StringComparer.OrdinalIgnoreCase);
             FamilyData = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
             MaterialData = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
+            MaterialFields = new Dictionary<string, PlanungsdatenbankMaterial>(StringComparer.OrdinalIgnoreCase);
+            PreviousNames = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             ParametersToIgnore = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             Problems = new List<string>();
             Notes = new List<string>();
@@ -125,26 +140,8 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
     /// </summary>
     internal static class PlanungsdatenbankParser
     {
-        /// <summary>
-        /// Qualifies a column name with the Parameterset it belongs to, for the columns whose
-        /// short name is not unique within a sheet.
-        /// <para>
-        /// The workbook reuses short names across sets: Objektdatenbank has a
-        /// <c>Beschreibung</c> in both <c>Bauteilinformation</c> and <c>Produktinformation</c>,
-        /// and Materialdatenbank has two <c>Kategorie</c> columns and two <c>Bezeichnung</c>
-        /// columns. Revit identifies a shared parameter by name alone, so those cannot both
-        /// exist unqualified.
-        /// </para>
-        /// <para>
-        /// Both sides of a clash are qualified, not just the second one - picking a winner by
-        /// column order would be arbitrary, and whichever lost would silently disappear.
-        /// </para>
-        /// </summary>
-        internal static string QualifiedName(string columnName, string parameterSet)
-        {
-            if (string.IsNullOrWhiteSpace(parameterSet)) return columnName;
-            return columnName + " (" + parameterSet.Trim() + ")";
-        }
+        // 5.3.x named a header the sheet has twice with its Parameterset, e.g. "Beschreibung (Bauteilinformation)". Since the
+        // prefixes every parameter is named by the rule; PreviousNames works the old names out, for converting a model.
 
         /// <summary>
         /// Reads the workbook at <paramref name="path"/>.
@@ -163,8 +160,9 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
 
             using (var workbook = new XLWorkbook(path))
             {
-                ReadObjects(workbook, result, materialIdByFamilyKey);
-                ReadMaterials(workbook, result);
+                ParameterListResult list = ReadParameterList(workbook, result);
+                ReadObjects(workbook, list, result, materialIdByFamilyKey);
+                ReadMaterials(workbook, list, result);
             }
 
             ResolveElementMaterials(materialIdByFamilyKey, result);
@@ -175,6 +173,29 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
                 result.Problems.Add("No family rows were found in " + PlanungsdatenbankLayout.Sheets.Objects + ".");
 
             return result;
+        }
+
+        // --- Parameterliste ------------------------------------------------------------------
+
+        /// <summary>
+        /// The Parameterliste, which the parameters are made from (PARAMETER_PREFIXES.md). Its problems and notes go with the
+        /// workbook's. Without the sheet there are no parameters, which the problems say once.
+        /// </summary>
+        private static ParameterListResult ReadParameterList(XLWorkbook workbook, PlanungsdatenbankParseResult result)
+        {
+            if (!SheetGrid.HasSheet(workbook, PlanungsdatenbankLayout.Sheets.Parameters))
+            {
+                result.Problems.Add("This workbook has no " + PlanungsdatenbankLayout.Sheets.Parameters +
+                    " sheet, which the parameters are made from, so none is read.");
+                return new ParameterListResult(new ParameterListRow[0], new string[0], new string[0]);
+            }
+
+            SheetGrid sheet = SheetGrid.Open(workbook, PlanungsdatenbankLayout.Sheets.Parameters);
+            ParameterListResult list = ParameterList.Read(sheet.Text, sheet.LastRow, sheet.LastColumn);
+            result.Problems.AddRange(list.Problems);
+            result.Notes.AddRange(list.Notes);
+            result.Notes.Add(PlanungsdatenbankLayout.Sheets.Parameters + ": " + list.Parameters.Count + " parameters.");
+            return list;
         }
 
         // --- shared column handling -----------------------------------------------------------
@@ -225,8 +246,12 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
         }
 
         /// <summary>
-        /// Turns a sheet's header row into the parameter columns to read, with names made unique,
-        /// and registers a <see cref="ParamMetaData"/> for each.
+        /// Turns a sheet's header row into the parameter columns to read, and registers a <see cref="ParamMetaData"/> for each.
+        /// <para>
+        /// Each column is the parameter of the Parameterliste that its own Pset-ID, Parametergruppen-ID and Parametername rows
+        /// name, under its prefixed name (PARAMETER_PREFIXES.md), and it's made as the list says: data type, unit and group. A
+        /// column the list hasn't is left out, and the problems say so.
+        /// </para>
         /// <para>
         /// Both sheets share one layout, so this serves both; only the identity columns and the
         /// parameter target differ.
@@ -238,83 +263,79 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
             HashSet<int> identityColumns,
             ParamMetaData.ParamTarget target,
             Dictionary<string, ParamMetaData> definitions,
+            ParameterListResult parameterList,
             PlanungsdatenbankParseResult result)
         {
+            var prepared = new List<Column>();
+
+            // ReadParameterList has said why there's nothing to make the parameters from.
+            if (parameterList.Parameters.Count == 0) return prepared;
+
             int nameRow = sheet.RequireLabelRow(PlanungsdatenbankLayout.Labels.ParameterName);
-            int groupRow = sheet.RequireLabelRow(PlanungsdatenbankLayout.Labels.ParameterGroup);
-            int typeRow = sheet.RequireLabelRow(PlanungsdatenbankLayout.Labels.DataType);
-            int setRow = sheet.LabelRow(PlanungsdatenbankLayout.Labels.ParameterSet);
-            int unitRow = sheet.LabelRow(PlanungsdatenbankLayout.Labels.Unit);
+            int psetIdRow = sheet.RequireLabelRow(PlanungsdatenbankLayout.Labels.PsetId);
+            int groupIdRow = sheet.RequireLabelRow(PlanungsdatenbankLayout.Labels.ParameterGroupId);
             int idRow = sheet.LabelRow(
                 PlanungsdatenbankLayout.Labels.ParameterId,
                 PlanungsdatenbankLayout.Labels.ParameterIdTypo);
+            int setRow = sheet.LabelRow(PlanungsdatenbankLayout.Labels.ParameterSet);
+            int groupRow = sheet.LabelRow(PlanungsdatenbankLayout.Labels.ParameterGroup);
 
-            List<KeyValuePair<string, int>> headers = sheet.HeaderColumns(nameRow);
-            HashSet<string> duplicates = SheetGrid.DuplicateHeaders(headers);
-
-            var prepared = new List<Column>();
             var unknownTypes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             var unknownGroups = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (KeyValuePair<string, int> header in headers)
+            // The name 5.3.x gave each column, so converting a model finds its old parameter.
+            List<KeyValuePair<string, int>> headers = sheet.HeaderColumns(nameRow);
+            List<string> previousNames = PreviousNames.Of(headers.Select(header => new PreviousNames.Column(
+                header.Key,
+                setRow > 0 ? sheet.Text(setRow, header.Value) : string.Empty,
+                groupRow > 0 ? sheet.Text(groupRow, header.Value) : string.Empty,
+                identityColumns.Contains(header.Value))).ToList());
+
+            for (int i = 0; i < headers.Count; i++)
             {
+                KeyValuePair<string, int> header = headers[i];
                 if (identityColumns.Contains(header.Value)) continue;
 
-                string parameterSet = setRow > 0 ? sheet.Text(setRow, header.Value) : string.Empty;
-                string group = sheet.Text(groupRow, header.Value);
-
-                // A name reused across Parametersets is qualified on both sides, so neither is
-                // dropped and neither silently wins.
-                string name = duplicates.Contains(header.Key)
-                    ? QualifiedName(header.Key, parameterSet)
-                    : header.Key;
-
-                // Parameterset is not always enough: Materialdatenbank has two "Kategorie"
-                // columns both in the "Material" set, told apart only by their Parametergruppe
-                // (Kunststoff and Boden). Fall back to including the group for those.
-                if (definitions.ContainsKey(name) && group.Length > 0)
+                string problem;
+                ParameterListRow listed = SheetColumns.Listed(sheetName, header.Key,
+                    sheet.Text(psetIdRow, header.Value), sheet.Text(groupIdRow, header.Value), parameterList, out problem);
+                if (listed == null)
                 {
-                    name = QualifiedName(header.Key, parameterSet + " / " + group.Trim());
-                }
-
-                if (definitions.ContainsKey(name))
-                {
-                    result.Problems.Add(sheetName + ": two columns both resolve to the parameter name \"" +
-                        name + "\", so the later one was skipped. They share a Parameterset and a " +
-                        "Parametergruppe, so only renaming one in the workbook can separate them.");
+                    result.Problems.Add(problem);
                     continue;
                 }
 
-                string type = sheet.Text(typeRow, header.Value);
-                string unit = unitRow > 0 ? sheet.Text(unitRow, header.Value) : string.Empty;
+                string name = listed.RevitName;
+                if (definitions.ContainsKey(name))
+                {
+                    result.Problems.Add(sheetName + ": two columns are both \"" + name + "\", so the later one was skipped.");
+                    continue;
+                }
 
-                result.DataTypesSeen.Add(type.Length == 0 ? "(blank)" : type);
+                string type = listed.DataType;
+                string group = listed.Group;
+                result.DataTypesSeen.Add(type);
                 result.ParameterGroupsSeen.Add(group.Length == 0 ? "(blank)" : group);
-                if (!ParamMetaData.IsKnownDatatype(type)) unknownTypes.Add(type.Length == 0 ? "(blank)" : type);
+                if (!ParamMetaData.IsKnownDatatype(type)) unknownTypes.Add(type);
                 if (!ParamMetaData.IsKnownGroup(group)) unknownGroups.Add(group.Length == 0 ? "(blank)" : group);
 
                 var meta = new ParamMetaData(name, group, type);
                 meta.Target = target;
-                meta.Unit = unit;
+                meta.Unit = listed.Unit;
 
-                // Revit's parameter Description. The old format carries a prefix row for this;
-                // this workbook has none, so the stable Parameter-ID is used instead - a real
-                // identifier rather than the random placeholder the old reader falls back to.
-                if (idRow > 0) meta.Description = sheet.Text(idRow, header.Value);
+                // Revit's parameter Description: the stable Parameter-ID, the column's own, as Compare with Excel finds the
+                // column by it.
+                meta.Description = idRow > 0 ? sheet.Text(idRow, header.Value) : listed.Number;
 
-                // Material family, e.g. Beton or Metall. The old format states this in a
-                // dedicated per-column row; here the Parametergruppe row does the same job.
+                // Material family, e.g. Beton or Metall: the Parametergruppe.
                 if (target == ParamMetaData.ParamTarget.Material) meta.MaterialType = group;
 
                 definitions[name] = meta;
                 prepared.Add(new Column { Name = name, Index = header.Value });
-            }
 
-            if (duplicates.Count > 0)
-            {
-                var list = new List<string>(duplicates);
-                result.Notes.Add(sheetName + ": qualified " + duplicates.Count +
-                    " reused column name(s) with their Parameterset - " + string.Join(", ", list.ToArray()) + ".");
+                string previous = previousNames[i];
+                if (previous != null && !string.Equals(previous, name, StringComparison.OrdinalIgnoreCase))
+                    AddPreviousName(result.PreviousNames, previous, name);
             }
 
             // An unmapped datatype is the dangerous one: the parameter would be created as text
@@ -339,6 +360,7 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
 
         private static void ReadObjects(
             XLWorkbook workbook,
+            ParameterListResult list,
             PlanungsdatenbankParseResult result,
             Dictionary<string, string> materialIdByFamilyKey)
         {
@@ -361,7 +383,7 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
 
             List<Column> columns = PrepareColumns(
                 sheet, PlanungsdatenbankLayout.Sheets.Objects, identity,
-                ParamMetaData.ParamTarget.FamilyElement, result.ParameterDefinitions, result);
+                ParamMetaData.ParamTarget.FamilyElement, result.ParameterDefinitions, list, result);
 
             // Values.
             int firstDataRow = sheet.FirstDataRow();
@@ -453,7 +475,7 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
 
         // --- Materialdatenbank ----------------------------------------------------------------
 
-        private static void ReadMaterials(XLWorkbook workbook, PlanungsdatenbankParseResult result)
+        private static void ReadMaterials(XLWorkbook workbook, ParameterListResult list, PlanungsdatenbankParseResult result)
         {
             if (!SheetGrid.HasSheet(workbook, PlanungsdatenbankLayout.Sheets.Materials))
             {
@@ -472,7 +494,13 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
 
             List<Column> columns = PrepareColumns(
                 sheet, PlanungsdatenbankLayout.Sheets.Materials, identity,
-                ParamMetaData.ParamTarget.Material, result.MaterialParameterDefinitions, result);
+                ParamMetaData.ParamTarget.Material, result.MaterialParameterDefinitions, list, result);
+
+            // The material's own fields, read from their columns: the parameters' names are the prefixed ones.
+            int nameColumn = TryFindColumn(sheet, nameRow, PlanungsdatenbankLayout.Headers.MaterialName);
+            int groupColumn = TryFindColumn(sheet, nameRow, PlanungsdatenbankLayout.Headers.MaterialGroup);
+            int surfaceColumn = TryFindColumn(sheet, nameRow, PlanungsdatenbankLayout.Headers.SurfacePattern);
+            int cutColumn = TryFindColumn(sheet, nameRow, PlanungsdatenbankLayout.Headers.CutPattern);
 
             int firstDataRow = sheet.FirstDataRow();
             if (firstDataRow <= 0)
@@ -501,23 +529,29 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
                     string raw = sheet.Text(row, column.Index);
                     if (PlanungsdatenbankLayout.IsSkipped(raw)) continue;
                     values[column.Name] = raw;
-
-                    if (string.Equals(column.Name, PlanungsdatenbankLayout.Headers.SurfacePattern, StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(column.Name, PlanungsdatenbankLayout.Headers.CutPattern, StringComparison.OrdinalIgnoreCase))
-                    {
-                        patternsSeen++;
-                    }
                 }
 
                 result.MaterialData[materialId] = values;
                 rowsRead++;
 
+                var fields = new PlanungsdatenbankMaterial
+                {
+                    MaterialId = materialId,
+                    Name = Cell(sheet, row, nameColumn),
+                    Type = Cell(sheet, row, groupColumn),
+                    SurfacePattern = Cell(sheet, row, surfaceColumn),
+                    CutPattern = Cell(sheet, row, cutColumn)
+                };
+                result.MaterialFields[materialId] = fields;
+                if (fields.SurfacePattern.Length > 0) patternsSeen++;
+                if (fields.CutPattern.Length > 0) patternsSeen++;
+
                 // The material to create in Revit. It is named by Materialname, as the old format
                 // named materials from its name column; Material-ID stays the join key between
                 // the sheets. Rows without a name or group cannot become a material and are
                 // reported rather than created half-specified.
-                string name = Value(values, PlanungsdatenbankLayout.Headers.MaterialName);
-                string type = Value(values, PlanungsdatenbankLayout.Headers.MaterialGroup);
+                string name = fields.Name;
+                string type = fields.Type;
                 if (name.Length == 0)
                 {
                     result.Problems.Add("Row " + row + ": material \"" + materialId +
@@ -542,15 +576,8 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
                     continue;
                 }
 
-                result.Materials.Add(new PlanungsdatenbankMaterial
-                {
-                    MaterialId = materialId,
-                    Name = name,
-                    Type = type,
-                    // Never null - MaterialsDto calls Trim() on these unguarded.
-                    SurfacePattern = Value(values, PlanungsdatenbankLayout.Headers.SurfacePattern),
-                    CutPattern = Value(values, PlanungsdatenbankLayout.Headers.CutPattern)
-                });
+                // Its patterns are never null: MaterialsDto calls Trim() on them unguarded.
+                result.Materials.Add(fields);
             }
 
             result.Notes.Add(PlanungsdatenbankLayout.Sheets.Materials + ": " + rowsRead + " materials, " +
@@ -591,10 +618,24 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
                 result.Notes.Add("Material assignment: " + resolved + " of " + materialIdByFamilyKey.Count + " Bauteile resolved to a material.");
         }
 
-        private static string Value(Dictionary<string, string> values, string key)
+        // One old name can stand for a parameter of each sheet, e.g. Typ.
+        private static void AddPreviousName(Dictionary<string, List<string>> previousNames, string previous, string name)
         {
-            string v;
-            return values.TryGetValue(key, out v) && v != null ? v.Trim() : string.Empty;
+            List<string> names;
+            if (!previousNames.TryGetValue(previous, out names))
+            {
+                names = new List<string>();
+                previousNames.Add(previous, names);
+            }
+            if (!names.Contains(name)) names.Add(name);
+        }
+
+        // A cell's value, empty for one that's left alone or a column that isn't there.
+        private static string Cell(SheetGrid sheet, int row, int column)
+        {
+            if (column <= 0) return string.Empty;
+            string text = sheet.Text(row, column);
+            return PlanungsdatenbankLayout.IsSkipped(text) ? string.Empty : text.Trim();
         }
 
         /// <summary>True when another Material-ID already owns this name; returns that ID.</summary>
