@@ -361,6 +361,14 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
   `IDE-DAR-Oberfläche-Schnitt_ID` (listed as Allgemeines Modell). The import goes by the sheet, as before, but the link and the IFC
   go by the Kategorie, so it should name what's meant, both where both are (`Allgemeines Modell; Material`).
 - **Later:** the product families in Studio's folders, if they carry the old names. For now they're converted inside each model.
+- **Empty cells make no parameter** (found 2026-12-03, as it has been since 5.2): the import adds to an element only the parameters
+  its row has a value for, as a blank cell is left out of the row so it never blanks what a modeller typed in Revit. In that day's
+  workbook BT-1101-01 gets 20 of the Objektdatenbank's 36, the others 12 or 14, and 14 columns are empty in every row (such as
+  `BAU-GEO-Dicke`), so no element has them, nor would the IFC. Proposed to Yehia: for a Planungsdatenbank, add all 36 to every
+  matched element, empty where the cell is, still never writing a blank over a value; the Material-Bauteilliste already makes
+  every column. Open until he decides (Yehia, 2026-12-03: "keep this point open we decide on it later"), and to be brought up once
+  P4 is done ("Please do bring it up after we are done with P4"). The same day's question about a family's missing parameters was
+  a collapsed group in Family Types: they were there.
 
 ## Log
 
