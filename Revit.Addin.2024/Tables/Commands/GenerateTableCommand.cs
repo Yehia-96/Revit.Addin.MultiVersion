@@ -6,6 +6,7 @@ using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using Revit.Addin._2024.Services;
+using Revit.Addin._2024.Services.Planungsdatenbank;
 using Revit.Addin._2024.Tables.Exporters;
 using Revit.Addin._2024.Tables.Services;
 using Revit.Addin._2024.Tables.Templates;
@@ -16,8 +17,8 @@ namespace Revit.Addin._2024.Tables.Commands
     /// <summary>
     /// Ribbon entry point. Pipeline:
     ///  1. Show dialog → pick template + format.
-    ///  2. Collect elements in active view that match template, group by Bateilgruppe,
-    ///     sort by Bauteilnummer.
+    ///  2. Collect elements in active view that match template, group by Bauteilgruppe,
+    ///     a row per Bauteil_ID, sorted by it.
     ///  3. Hand <see cref="Models.TableData"/> to the chosen <see cref="ITableExporter"/>.
     /// </summary>
     [Transaction(TransactionMode.Manual)]
@@ -71,7 +72,7 @@ namespace Revit.Addin._2024.Tables.Commands
             {
                 TaskDialog.Show(template.Title,
                     $"Es wurden weder in der aktiven Ansicht noch in der Excel-Auswahl Elemente " +
-                    $"mit dem Parameter '{template.SortParameterName}' gefunden.");
+                    $"mit dem Parameter '{string.Join("' oder '", PrefixedNames.Of(template.SortParameterName))}' gefunden.");
                 return Result.Cancelled;
             }
 

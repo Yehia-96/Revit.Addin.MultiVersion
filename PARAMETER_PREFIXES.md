@@ -1,12 +1,16 @@
 # Prefixed parameter names and IFC Psets
 
-**Status (2026-12-03):** planned and OK'd by Yehia. P1 built and reviewed; P2 and P3 built, reviewed, installed in 2027 and
-walked. Nothing committed. The Pset and "database only" parts
-also wait for the manager's updated Planungsdatenbank, with the columns under "The workbook". Three sessions take part, each told
-by Yehia:
+**Status (2026-12-04):** planned and OK'd by Yehia. P1 built and reviewed; P2 and P3 built, reviewed, walked and committed
+(4cf6c0e). P2c, the IFC session's A1 and A2; P2b, the other tools' names; and P2d, Bauteil_ID in place of the Bauteilnummer in
+Hide Elements and the Einbauteile table: built, reviewed, walked on 2026-12-04 and committed. The database session's step is in
+dev since 2026-12-04 (under "What the other sessions do"), so P4 can start on Yehia's word. The Pset and "database only" parts
+also wait for the manager's updated Planungsdatenbank, with the columns under "The workbook".
+Three sessions take part, each told by Yehia:
 - this one: the add-in, its Excel import in 2024, 2026 and 2027, and the database link in 2027;
 - the database session: Studio and MH_Database;
-- the IFC custom export session (`C:\Yehia\ProjectsApps\MH.IfcCustomExport`).
+- the IFC custom export session: its source is in the `MH.IfcCustomExport.*` projects of the ProjectsApp repository
+  (`C:\Yehia\Database_parameters\VisualStudio\Database_Creator\ProjectsApp`; `C:\Yehia\ProjectsApps\MH.IfcCustomExport` holds its
+  release packages only), and its plan, its reply to this one, is `MH.IfcCustomExport.RevitAddin\Documentation\MH-PSETS.md` there.
 
 ## Why
 
@@ -119,9 +123,12 @@ The contract between the three sessions.
     a message, not a change.
 
 ### Data types and units
-- From the Revit "Datentyp" and "Einheit" columns, as the import maps them today: `[string]` text, `[integer]` integer, `[double]`
-  number (length with `[m]`), `[boolean]` yes/no, `[url]` URL, `[date]` and `[gpx]` text.
-- Today's list has only `[-]` and `[m]`.
+- From the Revit "Datentyp" and "Einheit" columns (O and P), as the import maps them today: `[string]`, `[date]` and `[gpx]` text,
+  `[integer]` integer, `[boolean]` yes/no, `[url]` URL; `[double]` number, or by its unit length (`[m]`, `[mm]`, `[cm]`), area
+  (`[m²]`, `[m2]`), volume (`[m³]`, `[m3]`) or angle (`[°]`, `[grad]`). Studio's master file maps them the same way, from I and
+  K as built (2026-12-04); the reply of that day asks it to go by O and P too (the log).
+- Today's list has only `[-]` and `[m]`, and its database columns (I and K) say the same as O and P in every row. Where they
+  differ, the row is wrong; Revit goes by O and P.
 
 ### Categories
 - Revit's German names, as the column has them today: Allgemeines Modell (90 rows) and Material (26). Each tool knows them as
@@ -198,26 +205,64 @@ twice: those are the ones to split by group.
 - It finds parameters by GUID, so it follows once Studio writes the new names and GUIDs. Nothing changes there.
 - Check parameters: on a model with old names the prefixed ones show as Missing, and the old ones match nothing. It gets the
   conversion: "N parameters have old names" → Replace.
-- Bauteil_ID counts as there by its name, whatever its GUID, and is never offered for Replace (decision 15).
-- The tests' copy of the views (`RevitViews.sql`, the stand-in tables) follows whatever Studio's migration changes.
+- Bauteil_ID counts as there by its name, whatever its GUID, and is never offered for Replace (decision 15). Until then Check
+  parameters compares it by GUID like any other: since Studio's migration gave dev's Bauteil_ID the rule's GUID (2026-12-04), a
+  dev model set up from the old master file shows its Bauteil_ID with another GUID, and Replace would delete it with its values.
+  Not to be replaced before P4.
+- A parameter goes on elements, materials or both by its categories in `revit.ParameterCategories` (Material: on materials; any
+  other: on elements), no longer by `revit.Parameters`' Target, which holds one (the database session's question 3,
+  2026-12-04). Studio keeps Target as it is until P4; it can go after.
+- The tests' copy of the views (`RevitViews.sql`, the stand-in tables) follows whatever Studio's migration changes. Studio's
+  `20261204185038_RevitViewsNeedTheRevitName` (2026-12-04) has `revit.Parameters` and `revit.ParameterCategories` take only a
+  parameter with a Revit name (`NULLIF(LTRIM(RTRIM(p.RevitName)), N'') IS NOT NULL`), its RevitName trimmed: the copy takes the
+  two filters in P4.
 - Compare with Excel compares by the prefixed names on both sides.
 
 ### Names written into the code
-They switch, from one list in each year's code:
+They switch, from one list in each year's code. For the tools of P2b that list is `PrefixedNames`: a tool reads the prefixed name
+first, then the plain one a model from the Material-Bauteilliste or 5.3.x has, and takes the first that gives a value.
 
 | Today | Prefixed | Used by |
 |---|---|---|
-| Bauteil_ID | stays `Bauteil_ID` (decision 15) | matching elements to rows (ElementKey), the link |
-| Bauteilnummer | BAU-KAT-Bauteilnummer, else Bauteilnummer | ChangeUnique, ShowByUniqueID, UpdateNewlyAdded, CleanUp. The Material-Bauteilliste's own matching keeps the plain name (decision 13). |
+| Bauteil_ID | stays `Bauteil_ID`, also read as `Bauteil-ID` (decision 15) | matching elements to rows (ElementKey), the link; since P2d Show by ID and the Einbauteile table, by it |
+| Bauteilnummer | BAU-KAT-Bauteilnummer, else Bauteilnummer | Show by ID and the Einbauteile table, for an element without a Bauteil_ID (P2d). The Material-Bauteilliste's own matching keeps the plain name (decision 13). |
 | Material-ID | IDE-KAT-Material-ID | materials |
 | Materialname, Materialgruppe | MAT-BES-Materialname, MAT-KAT-Materialgruppe | materials |
 | Oberfläche-Ansicht_ID, Oberfläche-Schnitt_ID | IDE-DAR-Oberfläche-Ansicht_ID, IDE-DAR-Oberfläche-Schnitt_ID | fill patterns |
-| Norm, Bewehrung | BAU-SPE-Norm, BAU-SPE-Bewehrung | removing Norm from families, ParameterCategoryUnassigner |
-| Bauteil, Bauteilgruppe, Teilelement, Norm, Typ, Beschreibung | BAU-KAT-…, BAU-SPE-… | the Einbauteile schedule template |
+| Bauteil, Ort | BAU-KAT-Bauteil, BAU-ORT-Ort, each else the plain name | Show by ID |
+| Bauteilgruppe, Bauteil, Teilelement | BAU-KAT-Bauteilgruppe, BAU-KAT-Bauteil, BAU-KAT-Teilelement, each else the plain name | the Einbauteile table |
+| Typ, Beschreibung, Norm | PRI-BES-Typ, PRI-BES-Beschreibung, PRI-BES-Produktnorm, each else the plain name | the Einbauteile table |
+| Norm, Bewehrung, Beton… | stay plain | the tools that remove parameters of those names (below) |
 
 The library's own (the change list, Compare with Excel) are gone through one by one when built; some are only examples in texts.
-Typ and Beschreibung are three each (BAU-SPE, PRI-BES, MAT-…): which the schedule template means is settled when it's built
-(BAU-SPE seems right for Einbauteile).
+
+**The Einbauteile table is no Revit schedule.** It's the ribbon's Tabelle erstellen, in the add-in since before 5.3: a list of the
+active view's elements, drawn as a drafting view, an Excel file or a PDF. The IFC gets Psets only (decision 7), and nothing here
+makes a Revit schedule; P2b only keeps the table working with the new names. (This plan called it "the schedule" until
+2026-12-04, which wasn't the right word.)
+
+**Typ, Beschreibung and Norm in the Einbauteile table are the product's.** BAU-SPE was proposed first and OK'd (Yehia,
+2026-12-04: "Go with your recommended"), on the belief that the product's columns weren't on the Objektdatenbank. They are, from
+PRI-BES-Produktbezeichnung to PRI-BES-Produktnorm. The workbook's one row to go by is its first, BT-1101-01 (Yehia, 2026-12-04:
+"Don't look at ET-3333-01, I added some rows randomly, only rely on the first added row, the BT-1101-01"); it has its
+Beschreibung, `bes`, in PRI-BES-Beschreibung and `-` in BAU-SPE-Beschreibung. BAU-SPE-Typ and BAU-SPE-Norm are in the
+Parameterliste (Nr 117 and 118), but no data sheet has a column for them, so the import never makes them. (An earlier version of
+this paragraph went by ET-3333-01's `[ET]` cells, a row added at random.) The plain Typ is Revit's own in German, the element's
+type, which is what the table showed until now; it stays the fallback. The walk showed BT-1101-01's Beschreibung as `bes`, and
+Yehia found everything fine (2026-12-04); another choice would be one line in `PrefixedNames`.
+
+**Populate DB Parameters** (2024 and 2026 only) reads the plain `Bauteil`, not the Bauteilnummer. It's the old prototype, deleted
+from 2027 and otherwise ignored (DATABASE_LINK.md, 2026-11-19), so it isn't changed.
+
+**The tools that remove parameters keep the plain names.** The Remove button of Add Parameters to Families takes a family's own
+`Norm` out of every family (`FamilyNormParameterHelper`), and `ParameterCategoryUnassigner` lists `Beton_Festigkeitsklasse`,
+`Beton_Mat-Nr.`, `Betonstahl_Güte`, `Betonstahl_Mat-Nr.`, `Bewehrung`, `Norm` and `a` to unbind or remove. With the prefixed names
+they would remove the import's own parameters, values and all, which they were never for. `ParameterCategoryUnassigner` runs
+nowhere anyway: its window (`ParameterRemoval`) is never opened.
+
+**Not changed, as nothing runs them:** Change Unique (on no ribbon); `UpdateNewlyAdded.ApplyChanges` and
+`CleanUp.RemoveEmptyParameters` (never called; both the Material-Bauteilliste's, by the Bauteilnummer); `ElementUpdater` (never
+registered; it looks for a `Bauteilnummer1`).
 
 ## Steps (this session)
 
@@ -229,15 +274,26 @@ start: today's has everything but the "database only" column, which comes in whe
 - **P2. The import makes prefixed parameters** (the three years, walked in 2027): from the Parameterliste, in its own shared
   parameter file, values by the prefixed names, materials too, the written-in names switched. Walk: on a model without old names,
   the import makes the prefixed parameters with the rule's GUIDs and fills them.
-- **P2b. The other tools' names** (the three years): Show by ID, Change Unique, Update newly added and Clean up look for
-  `BAU-KAT-Bauteilnummer`, then `Bauteilnummer` (Change Unique fails outright on a model with neither; it's to say so instead);
-  the Norm remover and ParameterCategoryUnassigner for the prefixed Norm and Bewehrung; the Einbauteile schedule template gets the
-  prefixed names. Split off P2 to keep it small (2026-12-02); which Typ and
-  Beschreibung the schedule means is Yehia's to say.
+- **P2b. The other tools' names** (the three years, walked in 2027): Show by ID and the Einbauteile table read the prefixed
+  names, then the plain ones ("Names written into the code"), and the table's rows added from Excel go by their Bauteilnummer.
+  The tools that remove parameters and the code nothing runs stay as they are (planned 2026-12-02 for Change Unique, Update newly
+  added, Clean up, the Norm remover and ParameterCategoryUnassigner too; dropped 2026-12-04, as above). Split off P2 to keep it
+  small (2026-12-02).
+- **P2c. The IFC export's file and dates** (the three years, walked in 2027; before P2b, Yehia 2026-12-03: "Go ahead do them
+  now"): the IFC session's A1 and A2, its questions to this session in `MH-PSETS.md` (7).
+  - A1: each time the import reads a Planungsdatenbank, it writes `%LOCALAPPDATA%\MH\RevitTools\MH IFC Psets.txt` from the
+    Parameterliste, as `MH-PSETS.md` (2 and 3) asks: Revit's format for user-defined property sets, a block per Pset and side
+    (IfcElement, or IfcMaterial for the Kategorie Material), and a line per parameter with its plain name, its IFC type and its
+    Revit name. The IFC export reads it to make its property sets; without it, it makes none.
+  - A2: a date Excel holds as a date is read as `2027-03-31`, the form an IFC date has, on a PC of any language.
+- **P2d. Bauteil_ID picks the elements** (the three years, walked in 2027; Yehia, 2026-12-04: "can you replace any feature we
+  have that uses Bauteilnummer as the unique is with Bauteil_ID?"): Hide Elements and the Einbauteile table go by the Bauteil_ID
+  where they went by the Bauteilnummer. Planned under "P2d: the plan"; built 2026-12-04 (Yehia: "Build P2d if P2c is built, do
+  1a"), as under "P2d: what's built".
 - **P3. Converting a model** (the three years, walked in 2027 on a copy of a real model): the old parameters deleted, Bauteil_ID
   left as it is, then the import fills the new ones.
-- **P4. The link** (2027, `database-link`): Check parameters converts too; the library's names; the tests' views, once Studio's
-  change is in dev.
+- **P4. The link** (2027, `database-link`): Check parameters converts too and finds Bauteil_ID by its name; a parameter's place
+  by its categories; the library's names; the tests' views, once Studio's change is in dev.
 - **P5. Release** (Yehia's): the import in the three years together, as a new version. Everyone updates before converting a model,
   as an older version would bring the old names back. The link's part goes out with the link.
 
@@ -317,16 +373,178 @@ start: today's has everything but the "database only" column, which comes in whe
 6. Add Parameters… again: the question doesn't come again.
 7. On another copy: Keep them for now adds the new ones beside the old; Cancel changes nothing.
 
+### P2c: what's built (2026-12-03)
+
+- **The IFC file** (`IfcPsetFile`): written each time the import reads a Planungsdatenbank (`WorkbookLoader`: Add Parameters to
+  Families, Automate Material Creation, and a workbook read again because it changed), as `MH-PSETS.md` (2 and 3) says:
+  - two header lines: "MH RevitTools" with its version, when, and the workbook's path and when it was saved;
+  - a block per Pset and side: IfcElement, or IfcMaterial for the Kategorie Material, both when the cell names both; the
+    elements' blocks first, each in the list's order. Pset names that differ only in case are one Pset, as Revit takes them;
+  - a line per parameter: its plain name, its IFC type, its Revit name. Types: `[string]` and `[gpx]` Text, `[integer]` Integer,
+    `[double]` Length in m, mm or cm (as the import makes them lengths) and Real without a unit, `[boolean]` Boolean, `[url]`
+    URIReference, `[date]` Date;
+  - Bauteil_ID goes in as `Bauteil_ID` even while its column N says otherwise (decision 15): the list keeps its row aside for
+    this (`ParameterListResult.Identity`), and the load still lists column N. It's the row the list took, if it took one; else
+    the row that's only wrong in column N (the first, when there are several alike). Never twice, and none when the list took
+    none for another reason;
+  - left out, and listed with the load's problems: a name its Pset already has (in any case), a Pset named `Pset_…`, a Pset
+    named `ProjectNavigation` (the IFC export's own, which its reader won't take from the file), a `[double]` in another unit
+    (none today), a tab or a line break in the name, Revit name or Pset, and a name starting with `#` or `PropertySet:`, which
+    the file would read as a note or a Pset. A parameter without a Pset is left out with a note only, as an empty Pset is how
+    one is kept out of the IFC (`MH-PSETS.md` 6);
+  - UTF-8 with its mark, CR LF; written beside the old one first, then put in its place. A Parameterliste that gives no
+    parameters leaves the file as it was, or the export would drop every Pset. One that can't be written, or a path without a
+    folder (Windows giving no `%LOCALAPPDATA%`), is a problem; the old file stays and the import goes on;
+  - one file per Windows user, whichever Revit year reads the workbook: the export gets the last Parameterliste read, a test
+    copy's too.
+- **Dates** (`WorkbookDates`, in `SheetGrid`): a cell Excel holds as a date is read as `2027-03-31`, with its time after a space
+  if it has one; it came in the PC's language (`31.03.2027 00:00:00`). Text typed in a cell stays as typed, and so does a time
+  alone (ClosedXML keeps it as a time) or a 0 in a date cell. A date a model already has in the old form would change once, at
+  the next import; none has, as no sheet has a date column.
+- **Reviewed** (2026-12-03): its fixes are in. Bauteil_ID's row as above; the `ProjectNavigation`, Revit name and
+  `PropertySet:` checks; the path without a folder; more write errors caught (`IfcPsetFile.WriteFor`, which the loader calls);
+  the time alone left as it was.
+- Checked on a copy of that day's workbook: 13 Psets with 105 properties, `Bauteil_ID` among IDentifier's. 9 rows are left out,
+  the clashes the manager's split is for: Produktinformation's Ordner and link of the DAT, CAD, BIM and FOT groups beside ZUL's,
+  and `MAT-BOD-Kategorie` beside `MAT-KUN-Kategorie`. The IFC export's own reader (`MhPsetFileReader`, compiled from its source in
+  a scratch program) reads the file with no problem. No sheet the import reads has a date column; the Produktdatenbank's one date
+  reads `2026-05-27`.
+
+**Walk** (Revit 2027, after the install):
+1. Add Parameters to Families → the Planungsdatenbank. The load's problems list 9 more rows than before, such as "… isn't in the
+   IFC: the Pset "Produktinformation" for elements has "Ordner" already …", until the manager splits those Psets.
+2. Open `%LOCALAPPDATA%\MH\RevitTools\MH IFC Psets.txt` in Notepad: the header names the workbook and when it was saved;
+   `PropertySet: IDentifier I IfcElement` has `Bauteil_ID Text Bauteil_ID` among its lines; Bauteilinformation has
+   `Dicke Length BAU-GEO-Dicke`; the two IfcMaterial blocks come last.
+3. In the IFC export's window, the Property sets tab finds the file: Create property sets is on and lists those 13 Psets. Its own
+   walk goes on from there (`MH-PSETS.md` 8).
+4. Save the workbook in Excel and run Add Parameters to Families again: the file's second line has the workbook's new time.
+
+**Walked** on 2026-12-04, with P2b's and P2d's (Yehia: "The walkthrough for P2c, P2b and P2d is done, everything works perfectly
+fine").
+
+### P2b: what's built (2026-12-04)
+
+- **One list** (`PrefixedNames`, in `Services\Planungsdatenbank` of the three years, under tests): Bauteilnummer, Bauteilgruppe,
+  Bauteil and Teilelement as BAU-KAT-…, Ort as BAU-ORT-Ort, and Typ, Beschreibung and Norm as the product's PRI-BES-Typ,
+  PRI-BES-Beschreibung and PRI-BES-Produktnorm, made by the list's own rule (`ParameterList.RevitName`). Each is read by that name
+  first, then by the plain one; the first that gives a value is taken.
+- **Hide Elements** (Show by ID): the Bauteilnummer or the Ort, whichever its first window picks, and the Bauteil it falls back on
+  for elements without one. Its windows are as they were and still offer Bauteilnummer and Ort.
+- **Tabelle erstellen, Einbauteile**: the elements it takes (those with a Bauteilnummer), their sections (Bauteilgruppe), their
+  order and the columns, by the list. Material is read by its name, as before.
+- **Its rows from Excel** ("Aus Excel hinzufügen…", `ExcelTableRows`, under tests): a Planungsdatenbank's row goes by its
+  Bauteilnummer, as the model's rows do. Before, it went by its Bauteil_ID: its Baut.-Nr. showed `ET-3333-01`, it came in beside
+  the modelled one of the same number, and leaving its number out didn't leave it out. Its values are read by the list too, so it
+  gets its section (it went under "(Ohne Gruppe)" since P2) and its cells. Two rows of one Bauteilnummer give one row, the first
+  picked, as with the model's. A Material-Bauteilliste's rows are as before. The picker still lists the rows by their keys, the
+  Bauteil_IDs, under "Bauteilnummern aus Excel" (its window is left as it is).
+- Checked on a copy of that day's workbook, every row picked: 1101 Bodenplatte under Konstruktion, 3333 "Schlitzrinne, links"
+  under Entwässerung, 6565 and 3454 under Baugrund. Typ, Beschreibung and Norm are empty for the Einbauteile, as their cells hold
+  `[ET]` until the product's values come; BT-1101-01's Beschreibung is the workbook's `bes`.
+- What isn't changed, and why: under "Names written into the code".
+- **Reviewed** (2026-12-04): nothing critical or high. Its fixes are in: Hide Elements takes a text of spaces only as no value, as
+  the table does, so an empty new parameter doesn't hide the old one's value; without a name nothing is looked up. Kept as
+  they are: two rows of one Bauteilnummer give one row, as the model's do (the table has a row per number); a row without a
+  Bauteilnummer goes by its key, as before; a model's section name isn't trimmed, as before.
+
+**Walk:** with P2d's, which changed what this one looked at (under "P2d: what's built"). Walked on 2026-12-04.
+
+### P2d: the plan (2026-12-04)
+
+Two tools on the ribbon pick elements by their Bauteilnummer. They switch to the Bauteil_ID, read as the import reads it
+(`ElementKey`: `Bauteil_ID`, or `Bauteil-ID` where typed so by hand):
+- **Hide Elements** (Show by ID): its first window offers Bauteil_ID and Ort; Bauteilnummer goes. The list has the elements'
+  Bauteil_IDs; an element without one is listed by its Bauteil name, as an element without a value is today. Its windows' words
+  and its tooltip say Bauteil_ID, or Ort, where they say Bauteilnummer; the windows are as they were otherwise.
+- **Tabelle erstellen, Einbauteile:** a row per Bauteil_ID, not per Bauteilnummer. Today two Teilelemente of one number (say
+  BT-1101-01 and BT-1101-02) give one row, the first found, and the other is missing. It takes the elements with a
+  Bauteil_ID. Rows from Excel go by their key, which is their Bauteil_ID already, so P2b's step to their Bauteilnummer goes. The
+  two pickers ("Aus Excel hinzufügen…", "Bauteilnummern wählen…") list Bauteil_IDs and say so.
+
+Already by the Bauteil_ID, so nothing to do: Add Parameters to Families and Automate Material Creation with a Planungsdatenbank,
+and the database link. Add Parameters to Families' tooltip still says "nach Bauteilnummer"; it gets "nach Bauteil-ID, bei einer
+Material-Bauteilliste nach Bauteilnummer". Not changed: the Material-Bauteilliste's own matching, as it has no Bauteil_ID column
+(decision 13), and the code nothing runs (under "Names written into the code").
+
+**Two questions for Yehia:**
+1. What the table's number column shows:
+   - a. the Bauteil_ID (BT-1101-01), titled "Bauteil-ID", the rows in its order; the column gets wider where needed, from
+     Beschreibung's width. Recommended: it's what tells the rows apart, and it holds the number.
+   - b. the Bauteilnummer (1101), titled "Baut.-Nr." as now, the rows in its order; two Teilelemente of one number show the same
+     number, each with its own Teilelement.
+2. A model set up from the Material-Bauteilliste has no Bauteil_ID:
+   - a. where an element has no Bauteil_ID, both tools take its Bauteilnummer, as before. Recommended: those models keep
+     working, as the Material-Bauteilliste stays (decision 13).
+   - b. Bauteil_ID only: such a model's table comes out empty, and Hide Elements lists its Bauteil names.
+
+**Answers** (Yehia, 2026-12-04): 1a ("do 1a"). The second wasn't answered: built as 2a, the recommended one, which keeps today's
+behaviour for those models; Bauteil_ID only would be one line in `PrefixedNames.KeyOf`. Then 2b for Hide Elements (Yehia: "Hide
+elements will use bautielnummer if we chose the Material-Bauteilliste or not? If not then always use Bauteil_ID"): it took the
+Bauteilnummer of any element without a Bauteil_ID, whatever workbook was read, so it reads the Bauteil_ID alone now. The table
+keeps 2a (Yehia, asked the same day: "Keep fallback"): an old model from the Material-Bauteilliste keeps its table, and in a model
+filled from a Planungsdatenbank an element with a Bauteilnummer has a Bauteil_ID anyway, as the import finds elements by it.
+
+### P2d: what's built (2026-12-04)
+
+Built after P2b and before its install, so one install and one walk cover P2c, P2b and P2d.
+- **The table's key** (`PrefixedNames.KeyOf`, under tests): an element's Bauteil_ID, read as `Bauteil_ID`, then `Bauteil-ID`;
+  else its Bauteilnummer (BAU-KAT-Bauteilnummer, then the plain one); trimmed. The import's `ElementKey` takes the two spellings
+  from the same list now, so the import, Hide Elements and the table read the Bauteil_ID alike.
+- **Hide Elements** (Show by ID): its first window offers Bauteil_ID and Ort. By Bauteil_ID each element is listed and matched by
+  its Bauteil_ID alone, never its Bauteilnummer, whatever workbook was read (2b, under "Answers"); by Ort by its Ort; an element
+  without one by its Bauteil name, as before. The list window's words name the one picked
+  ("Select one or more Bauteil_ID values to hide:"), and its values are in natural order (BT-201-01 before BT-1101-01). Its
+  tooltip: "nach Bauteil-ID oder Ort". Its windows are otherwise as they were.
+- **Tabelle erstellen, Einbauteile:** a row per key in a Bauteilgruppe, the key in the first column, now titled "Bauteil-ID",
+  25 mm wide (Beschreibung 120.6 mm, the table as wide as before); rows in natural order. It takes the elements with a key.
+  `ITableTemplate` has the key as `KeyOf`.
+- **Its rows from Excel** (`ExcelTableRows`, under tests): each goes by its key, a Planungsdatenbank's Bauteil_ID, a
+  Material-Bauteilliste's Bauteilnummer; the model's row of that key wins, and a key left out stays out. Two Teilelemente of one
+  Bauteilnummer are two rows (P2b's one row per number is gone).
+- **The table's window and pickers** say Bauteil-IDs where they said Bauteilnummern ("Bauteil-IDs wählen…", "Bauteil-IDs aus
+  Excel"), and Bauteilnummern while a Material-Bauteilliste is loaded; the pickers list in the table's order.
+- Add Parameters to Families' tooltip: "nach Bauteil-ID, bei einer Material-Bauteilliste nach Bauteilnummer".
+- Checked on the copy of that day's workbook, every row picked: BT-1101-01 under Konstruktion with Bauteil-ID `BT-1101-01`,
+  Bodenplatte and Beschreibung `bes`.
+- 1221 tests pass without the database; 2024 (Visual Studio's MSBuild), 2026 and 2027 compile; nothing installed yet.
+- **Reviewed** (2026-12-04): nothing critical or high. Its fix is in: Hide Elements matches a Bauteil_ID whatever its case, as the
+  import does (`bt-1101-01` is BT-1101-01). Kept as they are: a workbook that doesn't fit its model gives both kinds of key (a
+  Planungsdatenbank loaded while an element has only its Bauteilnummer: that element's row goes by its number, the Excel rows by
+  their Bauteil_IDs), and the window's words follow the loaded workbook; the "nothing found" message names the Bauteil_ID only,
+  what a new model has; an element's key is read twice, to take it and for its row; the list window's default name is unused.
+
+**Walk** (Revit 2027, after the install; the model of P2's walk). It covers P2b too; P2c's steps 2 to 4 are under "P2c: what's
+built". BT-1101-01 is the row to go by:
+1. Hover Hide Elements: its tooltip says "nach Bauteil-ID oder Ort". Click it: the first window offers Bauteil_ID and Ort, with
+   Bauteil_ID picked → OK: the list asks for "Bauteil_ID values" and has the elements' Bauteil_IDs, BT-1101-01 among them. Tick
+   BT-1101-01 → Isolate: only its elements stay. Hide Elements → Unhide All.
+2. Hide Elements → Ort → OK: the words say Ort. No element has an Ort from that workbook (`[Modeller]`), so the list has the
+   Bauteil names, Bodenplatte among them, from BAU-KAT-Bauteil. Tick Bodenplatte → Isolate: the same elements as in 1. Unhide All.
+3. Copy BT-1101-01's element in the active view and give the copy the Bauteil_ID `BT-1101-02`. Tabelle erstellen → Einbauteile,
+   Excel → Erstellen: under Konstruktion two rows, `BT-1101-01` and `BT-1101-02`, both Bodenplatte with Beschreibung `bes` (before
+   P2d one of them was missing). The first column is titled Bauteil-ID; Typ is Revit's type name, as no PRI-BES-Typ has a value.
+4. Tabelle erstellen → "Bauteil-IDs wählen…" → leave out BT-1101-02 → Erstellen: only BT-1101-01 is in the table.
+5. Tabelle erstellen → "Aus Excel hinzufügen…": the window is titled "Bauteil-IDs aus Excel" → tick BT-1101-01 → Erstellen:
+   it's in the table once. Delete the copy of step 3.
+6. If a model from the Material-Bauteilliste is at hand (not needed): Hide Elements → Bauteil_ID lists its Bauteil names, as it
+   has no Bauteil_ID; the table has a row per Bauteilnummer under the Bauteil-ID title.
+
+**Walked** on 2026-12-04, with P2c's (Yehia: "everything works perfectly fine").
+
 ### Order across the sessions
 Who starts first doesn't matter: the GUIDs come from the names, so no session waits for another. Only these follow each other:
 1. The IFC session's prompt goes out after Yehia's walk of P2 and P3, brought up to date (Yehia, 2026-12-02: "Yes update the prompt
-   so I can give it after the walk"): its Psets don't wait for the database link. The database session's goes out at P4, brought up to
-   date then (Yehia: "we finish here until P4 then you modify the prompts accordingly"), as P4 can only be walked with Studio's change
-   in dev. Both sessions plan first; their questions come back through Yehia.
+   so I can give it after the walk"): its Psets don't wait for the database link. The database session's was to go out at P4 (Yehia:
+   "we finish here until P4 then you modify the prompts accordingly"); it goes out after P2b instead, brought up to date on 2026-12-04
+   (Yehia: "continue 2a and 2b so that I can go to the dtabase session"), as P4 can only be walked with Studio's change in dev. It
+   went out on 2026-12-04, after P2d was built and installed (Yehia: "I'll now copy the prompt to the database session"). Both
+   sessions plan first; their questions come back through Yehia.
 2. The manager's workbook: the columns' titles are written in under "The workbook". Studio's Pset and "database only", the IFC's
    Psets and the add-in's "database only" wait for it.
 3. Studio's part is in dev before P4. At the office, Studio's release with the prefixed names and the new GUIDs comes before the
-   link's, so the office's database never has the old ones.
+   link's, so the office's database never has the old ones. The database session's plan agrees (2026-12-04): one step, built in
+   dev on Yehia's word, before P4. It's in dev since 2026-12-04 (its step 22, not yet committed there).
 
 ## What the other sessions do
 
@@ -338,9 +556,39 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
 - The GUIDs from the rule, in place of the random ones each database makes today. The master shared parameter file then
   has the prefixed names and these GUIDs.
 - Database only: no Revit category, so no row in `revit.Parameters`, and not in the master file.
-- Each parameter's Pset kept, and a name only once per Pset.
+- Each parameter's Pset kept, and a name only once per Pset. A row that breaks it is listed, not refused: its parameter stays (the
+  9 of 2026-12-04 until the manager's split).
 - Any change to the `revit` views is asked for as usual, under "Needs from the database" in `DATABASE_LINK.md`, once the columns are
   known. `revit.Parameters` already has Name, SetCode, GroupCode and RevitName, which converting old models needs.
+- **Its plan** (2026-12-04, planned only, to be built on Yehia's word; its reply came through Yehia). What touches the add-in:
+  - RevitName and the GUID are stored side by side, made by one C# rule, as SQL Server can't do NFC and SHA-1 reliably. The GUID
+    lock goes, and Catalog → Parameters no longer edits the Revit name.
+  - The categories become a list, one row per category. The Pset and "database only" are new columns.
+  - The master file goes by O and P, and keeps its groups (per Pset-ID and group). The add-in's own file groups by Parametergruppe;
+    a file's groups never reach a model.
+  - The doubled rows: the first Parameter-ID wins (Nr 1, Nr 59) and the second is listed, until the manager decides.
+  - Dev: backed up, migrated, every Revit name and GUID rewritten, Bauteil_ID's GUID too. Values are kept, as they hang on the
+    Parameter-ID. The test parameter "Token" has no prefix, so it stays out of Revit.
+  - `revit.ObjectValues` has an element's PRI-BES-Typ, -Beschreibung and -Produktnorm from its main product (Studio's step 18).
+    The row's own product cells are only compared, and refused without a Produkt-ID.
+  - Dates are text, `2027-03-31`, as the import writes them.
+  - Studio can later write the IFC's file beside the master file, with `MH-PSETS.md` as the contract.
+- **Built** (2026-12-04, its step 22, in dev MH_Database, not yet committed there; reported through Yehia):
+  - RevitName and its GUID by the rule, stored in `dbo.Parameters` (RevitName, SharedParameterGuid) and set by one C# rule on
+    every import and edit. The plan's test GUIDs all match. Only a parameter with a Revit category, a set and group, and a name
+    Revit takes has a Revit name; of two the rule would name alike, Studio refuses the second and its import leaves it out.
+  - Catalog → Parameters shows the Revit name read-only and asks before a save that renames a parameter in Revit (the warning
+    asked for). A column N that isn't the rule's is listed; today only Bauteil_ID's row.
+  - Migration `20261204185038_RevitViewsNeedTheRevitName`: `revit.Parameters` and `revit.ParameterCategories` take only a
+    parameter with a Revit name; `revit.ObjectValues` and `revit.MaterialValues` follow, as they join them.
+  - Dev: 116 parameters in `revit.Parameters`, all prefixed, none with a suffix, the two Material-IDs among them, Bauteil_ID with
+    the rule's GUID, Token out. Studio rewrites dev's master file when it next starts there.
+  - Data types: one type and unit per parameter, from I and K, not O and P as planned; a row whose O or P differs is listed in
+    its import's preview (none today). It would keep O and P too if Revit must go by them even then.
+  - The doubled rows: the first Parameter-ID stays, the second is listed and left out. Target stays until P4; the master file
+    keeps its groups.
+  - Waiting for the manager's workbook: the Pset (column Q), "database only", several categories in a cell, and the IFC's file
+    beside the master file.
 
 **The IFC custom export session:**
 - Models carry the prefixed names (from the Excel import, later the link), with the GUIDs from the rule.
@@ -413,3 +661,82 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
   was. 1093 tests pass; the three years compile; 2027 installed again (Revit closed). The walk starts again from P2's step 2.
 - **2026-12-03, P2 and P3 walked** (Yehia: "I walked P2 and P3, works fine"). The IFC session's prompt goes out now (Yehia: "I will
   now go to the Ifc custom export with the prompt"); the database session's still waits for P4. Next here: P2b, then P4.
+- **2026-12-03, the IFC session's reply** (`MH-PSETS.md`, OK'd by Yehia the same day and built there, waiting for its walk): its
+  questions A1 and A2 are for this session (Yehia: "Are you expecting to implement A1 and A2 after the ifc session is done? And
+  what are they?"). They became P2c, before P2b (Yehia: "Go ahead do them now"). The IFC export's walk needs P2c's file.
+- **2026-12-03, P2c built and reviewed**: the review found nothing critical or high; its fixes are in (see "P2c: what's built").
+  1168 tests pass; the three years compile; the file from that day's workbook is the same after the fixes, and the IFC export's
+  reader still reads it with no problem. Installed in 2027 the same evening (Yehia: "Revit is closed"): both add-in folders hold
+  the build. The answers to A1 and A2 for the IFC session are drafted for Yehia to pass on.
+- **2026-12-04, the 9 rows left out of the IFC** (Yehia, after the IFC session finished: the same name in another
+  Parametergruppe "is acceptable", "the ParameterListe worksheet is the source of truth"): they're no clash in Revit, only in the
+  IFC, where a property is its Pset and its plain name, so the five Ordner of Produktinformation would be one name five times
+  (decision 6). A report for the manager went to Yehia as a file ("Parameterliste - same name in one Pset.xlsx", from a copy of
+  that day's workbook, unchanged since 2026-12-03): the 3 names and their 12 rows, each row's column in the data sheets (the
+  Ordner and link in the Produktdatenbank, AA to AJ; Kategorie in the Materialdatenbank, W and Z), column Q split by group for
+  the 50 rows of Produktinformation and Material, the 9 columns on another sheet than their Kategorie, `Bauteil_ID` in column N
+  and the two rows listed twice. The 129 columns of the 10 data sheets are all in the Parameterliste, once per sheet.
+- **2026-12-04, P2b built and reviewed** (Yehia: "continue 2a and 2b so that I can go to the dtabase session", read as P2c's walk
+  and P2b; then "Go with your recommended and explain more please"), uncommitted, as under "P2b: what's built". Typ,
+  Beschreibung and Norm became the product's, not BAU-SPE's as proposed: the workbook has the product's columns on the
+  Objektdatenbank, `[ET]` on an Einbauteil's row, and no column for BAU-SPE-Typ or -Norm. The tools that remove parameters and
+  the code nothing runs are left as they are ("Names written into the code"). 1209 tests pass without the database; 2024
+  (Visual Studio's MSBuild), 2026 and 2027 compile; nothing installed yet.
+- **2026-12-04, P2d planned** (Yehia: "Why are we making schedules btw? I thought Psets were enough, also can you replace any
+  feature we have that uses Bauteilnummer as the unique is with Bauteil_ID?"). Nothing makes Revit schedules: "the schedule"
+  was this plan's word for the Einbauteile table (Tabelle erstellen), now "the table". Of the tools that run, only Hide Elements
+  and the table go by the Bauteilnummer; the import, the materials and the link go by the Bauteil_ID already. Planned as under
+  "P2d: the plan", with two questions; nothing built.
+- **2026-12-04, P2d built and reviewed** (Yehia: "1. Don't look at ET-3333-01, I added some rows randomly, only rely on the first
+  added row, the BT-1101-01 (I think) 2. Build P2d if P2c is built, do 1a"), uncommitted, as under "P2d: what's built". P2c was
+  built, so P2d went ahead with 1a: the table's first column is the Bauteil_ID. The second question wasn't answered: built as 2a,
+  an element without a Bauteil_ID goes by its Bauteilnummer; Bauteil_ID only would be one line in `PrefixedNames.KeyOf`. The
+  product's Typ, Beschreibung and Norm were checked again on BT-1101-01 alone and hold (`bes` in PRI-BES-Beschreibung, `-` in
+  BAU-SPE-Beschreibung); the P2b entry above went by ET-3333-01's `[ET]` cells. The review found nothing critical or high; Hide
+  Elements now ignores case, as the import does. 1221 tests pass without the database; 2024 (Visual Studio's MSBuild), 2026 and
+  2027 compile; nothing installed yet.
+- **2026-12-04, Hide Elements by the Bauteil_ID alone** (Yehia: "Hide elements will use bautielnummer if we chose the
+  Material-Bauteilliste or not? If not then always use Bauteil_ID"): it didn't go by the workbook read, so it doesn't take the
+  Bauteilnummer any more; the table keeps it for an element without a Bauteil_ID until Yehia says otherwise. 1223 tests pass;
+  the three years compile.
+- **2026-12-04, installed for the walk** (Yehia: "Yes revit is closed, install and give me the walks"): 2027's Debug build in both
+  add-in folders, 65 files each with their subfolders, the same in both and as the build's (the DLL says 5.3.1.0, as this
+  branch has no new version; its hash is the build's). The walk: P2c's, then P2d's, which covers P2b.
+- **2026-12-04, the table keeps its fallback, and the database prompt goes out** (Yehia: "Keep fallback I'll now copy the prompt to
+  the database session"): the table keeps 2a (under "P2d: the plan", "Answers"). The prompt's Einbauteile point went by ET-3333-01's
+  `[ET]` cells and said "schedule"; it was rewritten on BT-1101-01 first, asking whether `revit.ObjectValues` will carry an
+  element's product values (PRI-BES-Typ, -Beschreibung, -Produktnorm) for the table, and sent to Yehia again.
+- **2026-12-04, the database session's plan** (Yehia passed it on: "this is from the database sesion"). It's under "What the other
+  sessions do". Its four questions were answered in a reply for Yehia to pass on, checked on a copy of the workbook saved
+  2026-12-03:
+  1. Data types: O and P for Revit, a difference listed. I and K agree with O and P in all 116 rows. The mapping, unit spellings
+     included, is now written under "Data types and units".
+  2. The doubled rows: as Studio does now until the manager decides. The add-in reads none of their sheets. Status_ID's Nr 1 has
+     no column on any data sheet and Nr 76 is the Produktdatenbank's C; Adresse-ID's Nr 59 is the Firmendatenbank's G and Nr 63
+     the Adressen sheet's C.
+  3. Several categories: the link goes by `revit.ParameterCategories` from P4, and Target stays until then (under "The database
+     link (2027)").
+  4. The master file's groups: Studio keeps its own.
+
+  Also asked of it: a warning before an edit that changes a Revit name, and a list of what dev sends to Revit beyond today's
+  Parameterliste. Found on the way:
+  - BT-1101-01 has no Produkt-ID (Objektdatenbank AF) but `bes` in PRI-BES-Beschreibung. Studio refuses that cell; the Excel
+    import writes it.
+  - The link compares Bauteil_ID by GUID until P4 (under "The database link (2027)").
+- **2026-12-04, P2c, P2b and P2d walked** (Yehia: "The walkthrough for P2c, P2b and P2d is done, everything works perfectly fine,
+  commit and push"). The walk showed BT-1101-01's Beschreibung as the product's `bes`, so Typ, Beschreibung and Norm stay
+  PRI-BES's. 1223 tests pass without the database; 2024, 2026 and 2027 compile. Committed and pushed on `database-link` the next
+  day.
+- **2026-12-04, Studio's step in dev** (Yehia passed on the database session's report, asking: "The database session will also
+  need to include the additional columns that indicate the Psets correct?"). Built as under "What the other sessions do". On
+  Yehia's question: yes. Studio keeps each parameter's Pset and its "database only" mark; both wait for the manager's workbook,
+  as column Q still has the 9 clashes and the new column isn't there yet. If the manager fills Q, the Pset needs no new column
+  (under "The workbook"); a separate one would be read by its title, by Studio and the add-in alike. Revit has no Psets: until
+  Studio writes the IFC's file, the add-in writes it from the workbook (P2c). A reply for the database session went to Yehia.
+  Found on the way, on the copy of the workbook saved 2026-12-03 (unchanged since):
+  - Today's Parameterliste gives 114 Revit names, and dev has 116. The list has 121 Nrs: 5 without a name (Nr 2, 3, 6, 8 and
+    35), and Nr 63 and 76 the second of a doubled name. If the two more on dev are Nr 63 and 76, kept from before, a GUID would
+    be in `revit.Parameters` twice. The add-in refuses a master file that has a GUID twice ("has the GUID … twice"), and then
+    Check parameters can add none ("Needs the master shared parameter file"). The reply asks which two they are.
+  - Data types: the reply asks Studio to go by O and P for Revit too, as the add-in does, so one GUID never gets two types.
+  - The views: `RevitViews.sql` takes Studio's two filters in P4.

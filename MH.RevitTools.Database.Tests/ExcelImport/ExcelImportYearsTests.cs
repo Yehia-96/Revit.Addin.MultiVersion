@@ -45,6 +45,11 @@ public sealed class ExcelImportYearsTests
     [InlineData("PreviousParameterTexts.cs.txt")]
     [InlineData("PreviousParameters.cs.txt")]
     [InlineData("PreviousParameterRemoval.cs.txt")]
+    [InlineData("WorkbookDates.cs.txt")]
+    [InlineData("IfcPsetFile.cs.txt")]
+    [InlineData("SheetGrid.cs.txt")]
+    [InlineData("PrefixedNames.cs.txt")]
+    [InlineData("ExcelTableRows.cs.txt")]
     public void TheFileIsAmongThem(string file) => Assert.Contains(file, Directory.GetFiles(Folder("2027")).Select(Path.GetFileName));
 
     // 2024's project lists its files.
@@ -64,6 +69,10 @@ public sealed class ExcelImportYearsTests
     [InlineData(@"Services\Planungsdatenbank\PreviousParameterTexts.cs")]
     [InlineData(@"Helpers\PreviousParameters.cs")]
     [InlineData(@"Helpers\PreviousParameterRemoval.cs")]
+    [InlineData(@"Services\Planungsdatenbank\WorkbookDates.cs")]
+    [InlineData(@"Services\Planungsdatenbank\IfcPsetFile.cs")]
+    [InlineData(@"Services\Planungsdatenbank\PrefixedNames.cs")]
+    [InlineData(@"Tables\Services\ExcelTableRows.cs")]
     public void The2024Project_HasTheFile(string file) =>
         Assert.Contains("<Compile Include=\"" + file + "\" />", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AddinUpdate", "2024", "Revit.Addin.2024.csproj.txt")));
 

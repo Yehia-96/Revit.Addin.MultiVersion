@@ -71,7 +71,8 @@ namespace Revit.Addin._2027
                 "Revit.Addin._2027.Commands.AddParametersToFamilies")
             {
                 ToolTip = "Fügt den Familien/Elementen die benötigten gemeinsamen Parameter hinzu "
-                          + "und schreibt die Werte aus der Excel-Liste (nach Bauteilnummer).",
+                          + "und schreibt die Werte aus der Excel-Liste (nach Bauteil-ID, bei einer "
+                          + "Material-Bauteilliste nach Bauteilnummer).",
                 Image = LoadIcon(assemblyName, 32, "ParameterAutomationIcon.png"),
                 LargeImage = LoadIcon(assemblyName, 32, "ParameterAutomationIcon.png"),
             };
@@ -113,7 +114,7 @@ namespace Revit.Addin._2027
                 assemblyPath,
                 "Revit.Addin._2027.Commands.ShowByUniqueID")
             {
-                ToolTip = "Blendet Elemente nach Bauteilnummer ein/aus oder isoliert sie.",
+                ToolTip = "Blendet Elemente nach Bauteil-ID oder Ort ein/aus oder isoliert sie.",
                 Image = LoadIcon(assemblyName, 32, "HideElementsIcon.png"),
                 LargeImage = LoadIcon(assemblyName, 32, "HideElementsIcon.png"),
             };

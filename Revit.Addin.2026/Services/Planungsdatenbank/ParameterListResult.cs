@@ -15,16 +15,26 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
             new Dictionary<string, ParameterListRow>(StringComparer.OrdinalIgnoreCase);
 
         internal ParameterListResult(
-            IEnumerable<ParameterListRow> parameters, IEnumerable<string> problems, IEnumerable<string> notes)
+            IEnumerable<ParameterListRow> parameters, IEnumerable<string> problems, IEnumerable<string> notes,
+            ParameterListRow identity = null)
         {
             Parameters = parameters.ToList().AsReadOnly();
             Problems = problems.ToList().AsReadOnly();
             Notes = notes.ToList().AsReadOnly();
+            Identity = identity;
             foreach (ParameterListRow parameter in Parameters)
             {
                 if (!_byRevitName.ContainsKey(parameter.RevitName)) _byRevitName.Add(parameter.RevitName, parameter);
             }
         }
+
+        /// <summary>
+        /// Bauteil_ID's row, for the IFC export's file, where it's Bauteil_ID whatever the sheet's Revit column says (decision 15):
+        /// the one among <see cref="Parameters"/> when the list took it. Else, when that column is all that's wrong with its row,
+        /// that row (the first, when there are several alike); only then it isn't among them. Null when the list has none, or
+        /// left it out for anything else.
+        /// </summary>
+        internal ParameterListRow Identity { get; }
 
         /// <summary>The parameter of that Revit name, in any case; null when the list hasn't one.</summary>
         internal ParameterListRow Named(string revitName)

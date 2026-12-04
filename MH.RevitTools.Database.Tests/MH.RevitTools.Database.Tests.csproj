@@ -57,6 +57,15 @@
     <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\OwnParameterFile.cs" Link="ExcelImport\OwnParameterFile.cs" />
     <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\PreviousNames.cs" Link="ExcelImport\PreviousNames.cs" />
     <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\PreviousParameterTexts.cs" Link="ExcelImport\PreviousParameterTexts.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\WorkbookDates.cs" Link="ExcelImport\WorkbookDates.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\IfcPsetFile.cs" Link="ExcelImport\IfcPsetFile.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\PrefixedNames.cs" Link="ExcelImport\PrefixedNames.cs" />
+    <Compile Include="..\Revit.Addin.2027\Tables\Services\ExcelTableRows.cs" Link="ExcelImport\ExcelTableRows.cs" />
+    <Compile Include="..\Revit.Addin.2027\Tables\Models\TableColumn.cs" Link="ExcelImport\TableColumn.cs" />
+    <Compile Include="..\Revit.Addin.2027\Tables\Models\TableRow.cs" Link="ExcelImport\TableRow.cs" />
+    <None Include="..\Revit.Addin.2024\Tables\Services\ExcelTableRows.cs" Link="ExcelImport\2024\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Revit.Addin.2026\Tables\Services\ExcelTableRows.cs" Link="ExcelImport\2026\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\Revit.Addin.2027\Tables\Services\ExcelTableRows.cs" Link="ExcelImport\2027\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2024\Services\Planungsdatenbank\*.cs" Link="ExcelImport\2024\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2024\Services\ParameterRun.cs" Link="ExcelImport\2024\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\Revit.Addin.2024\Services\SharedParameterNames.cs" Link="ExcelImport\2024\%(Filename)%(Extension).txt" CopyToOutputDirectory="PreserveNewest" />

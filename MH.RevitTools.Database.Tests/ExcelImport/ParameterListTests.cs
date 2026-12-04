@@ -123,6 +123,74 @@ public sealed class ParameterListTests
         Assert.Contains("\"Bauteil_ID\"", problem);
     }
 
+    // The IFC export's file takes Bauteil_ID whatever column N says (decision 15; PARAMETER_PREFIXES.md, step P2c).
+    [Fact]
+    public void Read_KeepsBauteilIdsRowForTheIfc_WhenOnlyItsRevitColumnIsWrong()
+    {
+        ParameterListResult result = Sheet.Of(Status("1"), BauteilId("IDE-KAT-Bauteil_ID")).Read();
+
+        Assert.Single(result.Problems);
+        Assert.DoesNotContain(result.Parameters, p => p.Name == "Bauteil_ID");
+        Assert.NotNull(result.Identity);
+        Assert.Equal("Bauteil_ID", result.Identity.RevitName);
+        Assert.Equal("IDentifier", result.Identity.Pset);
+        Assert.Equal(8, result.Identity.SheetRow);
+    }
+
+    [Fact]
+    public void Read_GivesBauteilIdsRowAsItsIdentity_WhenItsRight()
+    {
+        ParameterListResult result = Sheet.Of(BauteilId("Bauteil_ID")).Read();
+
+        Assert.Same(Assert.Single(result.Parameters), result.Identity);
+    }
+
+    [Theory]
+    [InlineData(RevitType, "")]
+    [InlineData(RevitType, "[float]")]
+    [InlineData(Category, "Türen")]
+    public void Read_HasNoIdentity_WhenBauteilIdsRowIsWrongOtherwise(int column, string value)
+    {
+        ParameterListResult result = Sheet.Of(With(BauteilId("IDE-KAT-Bauteil_ID"), column, value)).Read();
+
+        Assert.Null(result.Identity);
+        Assert.Empty(result.Parameters);
+    }
+
+    [Fact]
+    public void Read_HasNoIdentity_WithoutBauteilId() => Assert.Null(Sheet.Of(Status("1"), Dicke).Read().Identity);
+
+    // The row the list took, not one beside it that's only wrong in column N.
+    [Fact]
+    public void Read_GivesTheBauteilIdRowTheListTook_AsItsIdentity()
+    {
+        ParameterListResult result = Sheet.Of(BauteilId("IDE-KAT-Bauteil_ID"), BauteilId("Bauteil_ID")).Read();
+
+        Assert.Same(Assert.Single(result.Parameters), result.Identity);
+        Assert.Equal(8, result.Identity.SheetRow);
+    }
+
+    [Fact]
+    public void Read_GivesTheFirstBauteilIdRow_WhenRowsAlikeHaveColumnNWrong()
+    {
+        ParameterListResult result = Sheet.Of(BauteilId("IDE-KAT-Bauteil_ID"), BauteilId("IDE-KAT-Bauteil_ID")).Read();
+
+        Assert.Empty(result.Parameters);
+        Assert.Equal(7, result.Identity.SheetRow);
+    }
+
+    // As the list takes none of two Bauteil_ID rows that differ, the IFC gets none either.
+    [Theory]
+    [InlineData("Bauteil_ID")]
+    [InlineData("IDE-KAT-Bauteil_ID")]
+    public void Read_HasNoIdentity_WhenTwoBauteilIdRowsDiffer(string revitName)
+    {
+        ParameterListResult result = Sheet.Of(BauteilId(revitName), With(BauteilId(revitName), RevitType, "[integer]")).Read();
+
+        Assert.Empty(result.Parameters);
+        Assert.Null(result.Identity);
+    }
+
     [Theory]
     [InlineData("BAU-GEO-Dicke2")]
     [InlineData("BAU-GEO-dicke")]

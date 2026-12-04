@@ -1,16 +1,17 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
-using System.Globalization;
 using System.Linq;
 using System.Windows.Forms;
+using Revit.Addin._2024.Services.Planungsdatenbank;
 
 namespace Revit.Addin._2024.Tables.UI
 {
     /// <summary>
-    /// Reusable check-list dialog for picking one or more Bauteilnummern from a supplied list.
-    /// Used both to (a) add Bauteilnummern from the loaded Excel sheet and (b) exclude
-    /// Bauteilnummern that are present in the active view. The caller provides the window
+    /// Reusable check-list dialog for picking one or more keys (Bauteil-IDs, or a
+    /// Material-Bauteilliste's Bauteilnummern) from a supplied list.
+    /// Used both to (a) add keys from the loaded Excel sheet and (b) exclude
+    /// keys that are present in the active view. The caller provides the window
     /// title and the prompt text so the same control serves both purposes.
     /// Selection is returned via <see cref="SelectedBauteilnummern"/>.
     /// </summary>
@@ -32,7 +33,8 @@ namespace Revit.Addin._2024.Tables.UI
             _allValues = (bauteilnummern ?? Enumerable.Empty<string>())
                 .Where(v => !string.IsNullOrWhiteSpace(v))
                 .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(v => v, NaturalSortComparer.Instance)
+                // The table's own order (TableDataBuilder), so the picker lists them as the table does.
+                .OrderBy(v => v, ElementKey.NaturalOrder)
                 .ToList();
 
             Text = string.IsNullOrWhiteSpace(title) ? "Bauteilnummern" : title;
@@ -213,31 +215,6 @@ namespace Revit.Addin._2024.Tables.UI
         private void UpdateCountLabel()
         {
             _countLabel.Text = $"{_list.CheckedItems.Count} ausgewählt";
-        }
-
-        /// <summary>
-        /// Sort "201" before "1001" when both are integers, fall back to ordinal otherwise.
-        /// Mirrors the comparer used in TableDataBuilder so the picker order matches the
-        /// final table order.
-        /// </summary>
-        private sealed class NaturalSortComparer : IComparer<string>
-        {
-            public static readonly NaturalSortComparer Instance = new NaturalSortComparer();
-
-            public int Compare(string x, string y)
-            {
-                if (ReferenceEquals(x, y)) return 0;
-                if (x == null) return -1;
-                if (y == null) return 1;
-
-                bool xn = long.TryParse(x, NumberStyles.Integer, CultureInfo.InvariantCulture, out var xv);
-                bool yn = long.TryParse(y, NumberStyles.Integer, CultureInfo.InvariantCulture, out var yv);
-
-                if (xn && yn) return xv.CompareTo(yv);
-                if (xn) return -1;
-                if (yn) return 1;
-                return string.Compare(x, y, StringComparison.OrdinalIgnoreCase);
-            }
         }
     }
 }

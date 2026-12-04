@@ -55,6 +55,12 @@ namespace Revit.Addin._2024.Services.Planungsdatenbank
         internal Dictionary<string, List<string>> PreviousNames { get; private set; }
 
         /// <summary>
+        /// The Parameterliste as it was read: the IFC export's property set file is written from it (PARAMETER_PREFIXES.md, step
+        /// P2c). Without parameters when the workbook has none to make.
+        /// </summary>
+        internal ParameterListResult Parameterliste { get; set; }
+
+        /// <summary>
         /// Always empty for this format, and deliberately so. The old workbook marked whole
         /// parameters as modeller-owned in a dedicated row; this one marks individual cells, and
         /// those are already excluded from <see cref="FamilyData"/>. Kept so a caller can treat
@@ -103,6 +109,7 @@ namespace Revit.Addin._2024.Services.Planungsdatenbank
             MaterialData = new Dictionary<string, Dictionary<string, string>>(StringComparer.OrdinalIgnoreCase);
             MaterialFields = new Dictionary<string, PlanungsdatenbankMaterial>(StringComparer.OrdinalIgnoreCase);
             PreviousNames = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+            Parameterliste = new ParameterListResult(new ParameterListRow[0], new string[0], new string[0]);
             ParametersToIgnore = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             Problems = new List<string>();
             Notes = new List<string>();
@@ -161,6 +168,7 @@ namespace Revit.Addin._2024.Services.Planungsdatenbank
             using (var workbook = new XLWorkbook(path))
             {
                 ParameterListResult list = ReadParameterList(workbook, result);
+                result.Parameterliste = list;
                 ReadObjects(workbook, list, result, materialIdByFamilyKey);
                 ReadMaterials(workbook, list, result);
             }

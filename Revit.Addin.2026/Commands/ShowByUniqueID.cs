@@ -3,7 +3,9 @@ using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
 using RevitSelection = Autodesk.Revit.UI.Selection.Selection;
 using Revit.Addin._2026.UI;
+using Revit.Addin._2026.Services.Planungsdatenbank;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using RevitApp = Autodesk.Revit.ApplicationServices.Application;
 using RevitView = Autodesk.Revit.DB.View;
@@ -13,7 +15,7 @@ namespace Revit.Addin._2026.Commands
 {
     // Revit works with transactions to modify the document, so we need to wrap
     // our changes in a transaction. This command allows users to filter elements
-    // by a unique ID stored in a parameter called "Bauteilnummer"
+    // by their Bauteil_ID (or by their Ort, whichever the first window picks)
     // The user can select one or more IDs, and the command will
     // hide all elements that do not match the selected IDs
     [Transaction(TransactionMode.Manual)]
@@ -72,37 +74,22 @@ namespace Revit.Addin._2026.Commands
             }
             
 
-            string parameterToHide = parametersList.SelectedParameter.ToString();
+            DecidingParameter.ParametersForHidingDecider parameterToHide = parametersList.SelectedParameter;
 
-            var values = new HashSet<string>();
+            // Case doesn't matter, as in the import: a Bauteil_ID typed in lower case is the same one
+            var values = new HashSet<string>(ElementKey.KeyComparer);
 
-            // Iterate through all elements in the collector 
-            // and ensure that the parameter "Bauteilnummer" exists, adds its value to a HashSet
+            // Iterate through all elements in the collector and add each one's value to a HashSet:
+            // its Bauteil_ID or its Ort, else its Bauteil name (see ValueOf)
             foreach (Element element in collector)
             {
-                Parameter p = element.LookupParameter(parameterToHide);
-                Parameter name = element.LookupParameter("Bauteil");
-
-                if (p != null && p.HasValue)
-                {
-                    if (p.StorageType == StorageType.Integer)
-                    {
-                        int ValueAsInt = p.AsInteger();
-                        values.Add(ValueAsInt.ToString());
-                    }
-                    else
-                        values.Add(p.AsString());
-                }
-                else if (name != null && name.HasValue)
-                {
-                    string nameValue = name.AsString();
-                    values.Add(nameValue);
-                }
-              
+                string value = ValueOf(element, parameterToHide);
+                if (value != null)
+                    values.Add(value);
             }
 
-            // Create a dialog to select the Bauteilnummer values from the UI classes
-            BauteilnummerSelection dialog = new BauteilnummerSelection(values);
+            // Create a dialog to select the values from the UI classes
+            BauteilnummerSelection dialog = new BauteilnummerSelection(values, parameterToHide.ToString());
             if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
                 return Result.Cancelled;
 
@@ -127,80 +114,58 @@ namespace Revit.Addin._2026.Commands
 
             return Result.Succeeded;
         }
+        // What the list shows for an element, and what it's matched by: by Bauteil_ID its Bauteil_ID alone, never its
+        // Bauteilnummer, whatever workbook was read (PARAMETER_PREFIXES.md, step P2d); by Ort its Ort. An element without that is
+        // listed by its Bauteil name. Each is read by its prefixed name first, then by the plain one an older model has
+        // (PrefixedNames; the Bauteil_ID as Bauteil_ID, then Bauteil-ID), and a text of spaces only is none, so an empty new
+        // parameter doesn't hide the old one's value. Null if it has none of them.
+        private static string ValueOf(Element element, DecidingParameter.ParametersForHidingDecider parameterDecider)
+        {
+            string name = parameterDecider == DecidingParameter.ParametersForHidingDecider.Ort ? "Ort" : PrefixedNames.BauteilId;
+            string value = PrefixedNames.FirstValue(name, candidate => TextOf(element, candidate))
+                ?? PrefixedNames.FirstValue("Bauteil", candidate => TextOf(element, candidate));
+            return value == null ? null : value.Trim();
+        }
+
+        // The element's parameter of that name as text; null if it hasn't one or it has no value.
+        private static string TextOf(Element element, string name)
+        {
+            Parameter parameter = element.LookupParameter(name);
+            if (parameter == null || !parameter.HasValue) return null;
+            switch (parameter.StorageType)
+            {
+                case StorageType.String: return parameter.AsString();
+                case StorageType.Integer: return parameter.AsInteger().ToString(CultureInfo.InvariantCulture);
+                default: return parameter.AsValueString();
+            }
+        }
+
         // This method retrieves all elements in the active view that do not match the selected values
-        private static IList<Element> GetElementsNotMatchingSelection(FilteredElementCollector collector, List<string> selectedValues, string parameterDecider)
+        private static IList<Element> GetElementsNotMatchingSelection(FilteredElementCollector collector, List<string> selectedValues, DecidingParameter.ParametersForHidingDecider parameterDecider)
         {
             var elementsToHide = new List<Element>();
+            var selected = new HashSet<string>(selectedValues, ElementKey.KeyComparer);
 
             foreach (var element in collector)
             {
-                var param = element.LookupParameter(parameterDecider);
-                var paramName = element.LookupParameter("Bauteil");
-                if (param == null || !param.HasValue)
-                {
-                    if (paramName != null)
-                    {
-                        if (!selectedValues.Contains(paramName.AsString()))
-                        {
-                            elementsToHide.Add(element);
-                            continue;
-                        }
-                    }
-                    else
-                        elementsToHide.Add(element);
-                    continue;
-
-                }
-
-                if (StorageType.Integer == param.StorageType)
-                {
-                    // If the parameter is an integer, convert it to string for comparison
-                    if (!selectedValues.Contains(param.AsInteger().ToString()))
-                        elementsToHide.Add(element);
-
-                }
-                else
-                {
-                    if (!selectedValues.Contains(param.AsString()))
-                        elementsToHide.Add(element);
-                }
+                string value = ValueOf(element, parameterDecider);
+                if (value == null || !selected.Contains(value))
+                    elementsToHide.Add(element);
             }
 
             return elementsToHide;
         }
 
-        private static IList<Element> GetElementsMatchingSelection(FilteredElementCollector collector, List<string> selectedValues, string parameterDecider)
+        private static IList<Element> GetElementsMatchingSelection(FilteredElementCollector collector, List<string> selectedValues, DecidingParameter.ParametersForHidingDecider parameterDecider)
         {
             var elementsToPermahide = new List<Element>();
+            var selected = new HashSet<string>(selectedValues, ElementKey.KeyComparer);
 
             foreach (var element in collector)
             {
-                var param = element.LookupParameter(parameterDecider);
-                var paramName = element.LookupParameter("Bauteil");
-                if (param == null || !param.HasValue)
-                {
-                    if (paramName != null)
-                    {
-                        if (selectedValues.Contains(paramName.AsString()))
-                        {
-                            elementsToPermahide.Add(element);
-                            continue;
-                        }
-                    }
-                    continue;
-                }
-                if (StorageType.Integer == param.StorageType)
-                {
-                    // If the parameter is an integer, convert it to string for comparison
-                    if (selectedValues.Contains(param.AsInteger().ToString()))
-                        elementsToPermahide.Add(element);
-                }
-                else
-                {
-                    if (selectedValues.Contains(param.AsString()))
-                        elementsToPermahide.Add(element);
-                }
-
+                string value = ValueOf(element, parameterDecider);
+                if (value != null && selected.Contains(value))
+                    elementsToPermahide.Add(element);
             }
             foreach (var element in elementsToPermahide)
             {

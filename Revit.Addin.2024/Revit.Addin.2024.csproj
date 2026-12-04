@@ -456,6 +456,9 @@
     <Compile Include="Helpers\PlanungsdatenbankParameterFile.cs" />
     <Compile Include="Services\Planungsdatenbank\PreviousNames.cs" />
     <Compile Include="Services\Planungsdatenbank\PreviousParameterTexts.cs" />
+    <Compile Include="Services\Planungsdatenbank\WorkbookDates.cs" />
+    <Compile Include="Services\Planungsdatenbank\IfcPsetFile.cs" />
+    <Compile Include="Services\Planungsdatenbank\PrefixedNames.cs" />
     <Compile Include="Helpers\PreviousParameters.cs" />
     <Compile Include="Helpers\PreviousParameterRemoval.cs" />
     <Compile Include="Services\FillPattern.cs" />
@@ -494,6 +497,7 @@
     <Compile Include="Tables\Templates\TableTemplateRegistry.cs" />
     <Compile Include="Tables\Services\ParameterValue.cs" />
     <Compile Include="Tables\Services\TableDataBuilder.cs" />
+    <Compile Include="Tables\Services\ExcelTableRows.cs" />
     <Compile Include="Tables\Exporters\ITableExporter.cs" />
     <Compile Include="Tables\Exporters\RevitDraftingViewExporter.cs" />
     <Compile Include="Tables\Exporters\ExcelExporter.cs" />

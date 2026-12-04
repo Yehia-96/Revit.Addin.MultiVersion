@@ -27,6 +27,12 @@ namespace Revit.Addin._2024.Services.Planungsdatenbank
 
         internal string FullPath { get; private set; }
 
+        /// <summary>When it had been saved, by the PC's clock.</summary>
+        internal DateTime Saved
+        {
+            get { return _savedUtc.ToLocalTime(); }
+        }
+
         /// <summary>E.g. "Planungsdatenbank.xlsx, saved 25.11.2026 10:48".</summary>
         internal string Description
         {

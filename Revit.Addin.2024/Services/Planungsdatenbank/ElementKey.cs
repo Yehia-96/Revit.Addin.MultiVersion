@@ -31,7 +31,8 @@ namespace Revit.Addin._2024.Services.Planungsdatenbank
         /// </summary>
         internal const string BauteilIdParameter = PlanungsdatenbankLayout.Headers.BauteilId;
 
-        private static readonly string[] BauteilIdSpellings = { BauteilIdParameter, "Bauteil-ID" };
+        // From the list Hide Elements and the Einbauteile table read it by, so all three take the same two.
+        private static readonly IReadOnlyList<string> BauteilIdSpellings = PrefixedNames.Of(BauteilIdParameter);
 
         /// <summary>Comparer for keys: an ID typed in lower case still matches.</summary>
         internal static readonly StringComparer KeyComparer = StringComparer.OrdinalIgnoreCase;

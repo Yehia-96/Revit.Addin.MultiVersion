@@ -99,16 +99,25 @@ namespace Revit.Addin._2024.Services.Planungsdatenbank
         internal static ExcelFormat Load(string path)
         {
             ExcelFormat format = ExcelFormat.Unknown;
-            WorkbookFile file = WorkbookFile.Read(path, copy => format = LoadFrom(copy));
+            ParameterListResult list = null;
+            WorkbookFile file = WorkbookFile.Read(path, copy =>
+            {
+                ParameterListResult read;
+                format = LoadFrom(copy, out read);
+                list = read;
+            });
 
             LoadedFormat = format;
             Loaded = file;
+            if (list != null) WriteIfcPsets(list, file);
             return format;
         }
 
-        private static ExcelFormat LoadFrom(string path)
+        // The Parameterliste comes out of a Planungsdatenbank only; it's null for the old format.
+        private static ExcelFormat LoadFrom(string path, out ParameterListResult list)
         {
             ExcelFormat format = ExcelFormatDetector.Detect(path);
+            list = null;
 
             if (format == ExcelFormat.Planungsdatenbank)
             {
@@ -117,6 +126,7 @@ namespace Revit.Addin._2024.Services.Planungsdatenbank
                 PreviousNames = new Dictionary<string, List<string>>(result.PreviousNames, StringComparer.OrdinalIgnoreCase);
                 Problems = new List<string>(result.Problems);
                 Notes = new List<string>(result.Notes);
+                list = result.Parameterliste;
             }
             else
             {
@@ -135,6 +145,16 @@ namespace Revit.Addin._2024.Services.Planungsdatenbank
             }
 
             return format;
+        }
+
+        /// <summary>
+        /// Writes the IFC export's property set file from the Parameterliste just read (PARAMETER_PREFIXES.md, step P2c), and adds
+        /// what it leaves out to the load's problems and notes (<see cref="IfcPsetFile.WriteFor"/>).
+        /// </summary>
+        private static void WriteIfcPsets(ParameterListResult list, WorkbookFile workbook)
+        {
+            string writer = "MH RevitTools " + typeof(WorkbookLoader).Assembly.GetName().Version;
+            IfcPsetFile.WriteFor(list, IfcPsetFile.DefaultPath, writer, DateTime.Now, workbook.FullPath, workbook.Saved, Problems, Notes);
         }
 
         /// <summary>

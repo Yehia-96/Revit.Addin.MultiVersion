@@ -60,28 +60,48 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
             if (columns == null) return new ParameterListResult(new ParameterListRow[0], problems, notes);
 
             var rows = new List<ParameterListRow>();
+            var bauteilIds = new List<ParameterListRow>();
             for (int row = columns.TitleRow + 1; row <= lastRow; row++)
             {
                 ParameterListRow parameter = columns.Read(cell, row);
                 if (parameter == null) continue;
 
-                string problem = ProblemWith(parameter);
+                string problem = ProblemWith(parameter, true);
                 if (problem == null) rows.Add(parameter);
                 else problems.Add(problem);
+
+                // Bauteil_ID keeps its plain name whatever the Revit column says (decision 15).
+                if (IsBauteilId(parameter) && ProblemWith(parameter, false) == null) bauteilIds.Add(parameter);
             }
 
-            return new ParameterListResult(OncePerName(rows, problems, notes), problems, notes);
+            List<ParameterListRow> parameters = OncePerName(rows, problems, notes);
+            return new ParameterListResult(parameters, problems, notes, IdentityOf(parameters, bauteilIds));
         }
 
-        // Null when the row keeps the rules.
-        private static string ProblemWith(ParameterListRow parameter)
+        private static bool IsBauteilId(ParameterListRow parameter)
+        {
+            return parameter.Name == PlanungsdatenbankLayout.Headers.BauteilId;
+        }
+
+        // Bauteil_ID's row for the IFC export's file: the one the list took; else, as the Revit column is all that's wrong with
+        // them, the first of the rows when they're alike. None when the list left it out for anything else, unlike rows included.
+        private static ParameterListRow IdentityOf(List<ParameterListRow> parameters, List<ParameterListRow> bauteilIds)
+        {
+            ParameterListRow taken = parameters.FirstOrDefault(IsBauteilId);
+            if (taken != null) return taken;
+
+            ParameterListRow first = bauteilIds.FirstOrDefault();
+            return first != null && bauteilIds.All(row => Alike(row, first)) ? first : null;
+        }
+
+        // Null when the row keeps the rules; the Revit column's only when withRevitName.
+        private static string ProblemWith(ParameterListRow parameter, bool withRevitName)
         {
             string where = "Parameterliste, " + parameter.Where + ": ";
-            bool isBauteilId = parameter.Name == PlanungsdatenbankLayout.Headers.BauteilId;
-            if (!isBauteilId && (parameter.PsetId.Length == 0 || parameter.GroupId.Length == 0))
+            if (!IsBauteilId(parameter) && (parameter.PsetId.Length == 0 || parameter.GroupId.Length == 0))
                 return where + "\"" + parameter.Name + "\" has no Pset-ID or Parametergruppen-ID.";
 
-            if (parameter.SheetRevitName != parameter.RevitName)
+            if (withRevitName && parameter.SheetRevitName != parameter.RevitName)
             {
                 string sheet = parameter.SheetRevitName.Length == 0
                     ? "the Revit name is missing"
