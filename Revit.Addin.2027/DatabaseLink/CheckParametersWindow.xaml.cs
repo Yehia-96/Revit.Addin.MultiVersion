@@ -15,10 +15,10 @@ namespace Revit.Addin._2027.DatabaseLink
 {
     /// <summary>
     /// Check parameters: the database's parameters set against the model's project parameters
-    /// (<see cref="ParameterCheck"/>), Add for the missing ones and Replace for those of the same name
-    /// with another GUID. The database and the master file are read in the background, so Revit never
-    /// waits on them. Add and Replace call back into the command on Revit's thread: the dialog is modal
-    /// inside it, so the model may be changed there.
+    /// (<see cref="ParameterCheck"/>), Add for the missing ones, Replace for those of the same name
+    /// with another GUID, and Delete old parameters for 5.3.x's names, in the model and in its families (P4c). The database
+    /// and the master file are read in the background, so Revit never waits on them. Add, Replace and Delete call back into
+    /// the command on Revit's thread: the dialog is modal inside it, so the model may be changed there.
     /// </summary>
     public partial class CheckParametersWindow : Window
     {
@@ -108,7 +108,7 @@ namespace Revit.Addin._2027.DatabaseLink
             {
                 _parameters = read.Result.Parameters;
                 _masterFile = read.Result.MasterFile;
-                ShowCheck(ParameterCheck.Run(_parameters, _masterFile, _model), null);
+                ShowCheck(ParameterCheck.Run(_parameters, _masterFile, _model, null, _actions.ScanFamilies()), null);
             }
             catch (Exception ex)
             {
@@ -133,7 +133,7 @@ namespace Revit.Addin._2027.DatabaseLink
                 ParameterAddResult result = WithWaitCursor(() => _actions.Add(_check.ToAdd));
                 // Done once all went in; after a partial or failed Add, the button offers what's still missing.
                 _addDone = result.Added.Count > 0 && result.Problems.Count == 0;
-                ShowCheck(ParameterCheck.Run(_parameters, _masterFile, _actions.ScanModel(), result.Added), result, "Added");
+                ShowCheckAgain(result.Added, result, "Added");
             }, "Adding failed. ");
         }
 
@@ -160,8 +160,83 @@ namespace Revit.Addin._2027.DatabaseLink
 
                 ParameterAddResult result = WithWaitCursor(() => _actions.Replace(chosen, alsoDelete));
                 result = left.Aggregate(result, (sofar, note) => sofar.WithProblem(note));
-                ShowCheck(ParameterCheck.Run(_parameters, _masterFile, _actions.ScanModel(), result.Added), result, "Replaced");
+                ShowCheckAgain(result.Added, result, "Replaced");
             }, "Replacing failed. ");
+        }
+
+        // Delete old parameters (P4c, Yehia 2026-12-05): 5.3.x's names go the way Replace's old parameters go, asked
+        // first, once more for those in use, and with the list of what else Revit deletes, Go through included. Nothing is
+        // bound in their place: Add does that afterwards. Then the families' (P4c, families too): each one opened, cleaned and
+        // loaded back. Cancel, or Go through, stops before anything goes, families included.
+        private void OnDeleteOld(object sender, RoutedEventArgs e)
+        {
+            if (_check == null || !_check.CanDeleteOld)
+                return;
+
+            WhileBusy(() =>
+            {
+                if (!_actions.ConfirmDeleteOld(_check))
+                    return;
+                ParameterDeleteResult result = new ParameterDeleteResult(null, null);
+                if (_check.ToDeleteOld.Count > 0)
+                {
+                    var left = new List<string>();
+                    IReadOnlyList<ParameterToReplace> chosen = ChooseWithUses(_check.ToDeleteOld, left);
+                    if (chosen.Count == 0)
+                        return;
+                    IReadOnlyCollection<long> alsoDelete;
+                    chosen = ChooseWithDeletions(chosen, left, out alsoDelete);
+                    if (chosen.Count == 0)
+                        return;
+
+                    result = WithWaitCursor(() => _actions.DeleteOld(chosen, alsoDelete));
+                    result = left.Aggregate(result, (sofar, note) => sofar.WithProblem(note));
+                }
+
+                result = result.Then(WithWaitCursor(DeleteOldInFamilies));
+                if (ShowCheckAgain(null, null))
+                    ShowBanner(ParameterCheckTexts.DeletedOld(result), result.Problems.Count > 0);
+            }, "Deleting failed. ");
+        }
+
+        // The families' old parameters, found again once the model's are gone: a family's copy of a deleted project parameter,
+        // the same GUID, is the family's own only now. What the model's deletion did stands, so a failure here is a problem for
+        // the banner, never the end of it.
+        private ParameterDeleteResult DeleteOldInFamilies()
+        {
+            try
+            {
+                ParameterCheck now = ParameterCheck.Run(_parameters, _masterFile, _actions.ScanModel(), null, _actions.ScanFamilies());
+                return now.OldInFamilies.Count == 0
+                    ? new ParameterDeleteResult(null, null)
+                    : _actions.DeleteOldInFamilies(now.OldInFamilies, _parameters);
+            }
+            catch (Exception ex)
+            {
+                return ParameterDeleteResult.Failed(ParameterCheckTexts.FamiliesNotCleaned(ex.Message));
+            }
+        }
+
+        // Reads the model again after Add, Replace or Delete old parameters, and shows the check. What they did stands by then,
+        // so a failed read mustn't read as theirs: the banner says the list couldn't follow, and the check is dropped, so
+        // nothing acts on one from before the change. Returns whether the new check is shown.
+        private bool ShowCheckAgain(IEnumerable<Guid> justAdded, ParameterAddResult result, string done = null)
+        {
+            ParameterCheck check;
+            try
+            {
+                check = ParameterCheck.Run(_parameters, _masterFile, _actions.ScanModel(), justAdded, _actions.ScanFamilies());
+            }
+            catch (Exception ex)
+            {
+                _check = null;
+                OldNamesBanner.Visibility = Visibility.Collapsed;
+                ReplaceButton.Visibility = Visibility.Collapsed;
+                ShowBanner(ParameterCheckTexts.NotCheckedAgain(ex.Message), true);
+                return false;
+            }
+            ShowCheck(check, result, done);
+            return true;
         }
 
         // The second question, when schedules or view filters use some of the parameters. Returns the swaps
@@ -177,7 +252,7 @@ namespace Revit.Addin._2027.DatabaseLink
 
         // The list of elements Revit deletes with some of the parameters, found by trying without changing
         // the model. Returns the swaps to go on with, and the elements Replace may delete with them; none
-        // when the user asked to see the elements in a new view instead.
+        // when the user asked to go through the elements in Revit instead.
         private IReadOnlyList<ParameterToReplace> ChooseWithDeletions(
             IReadOnlyList<ParameterToReplace> swaps, List<string> left, out IReadOnlyCollection<long> alsoDelete)
         {
@@ -187,8 +262,8 @@ namespace Revit.Addin._2027.DatabaseLink
             {
                 AlsoDeletedWindow list = AlsoDeletedWindow.Ask(this, deletions);
                 choice = list.Choice;
-                if (list.ShowRequested)
-                    ShowInNewView(deletions);
+                if (list.GoThroughRequested)
+                    GoThrough(deletions);
             }
             if (choice == ReplaceChoice.ReplaceOthers)
                 left.AddRange(ParameterCheckTexts.LeftForDeletions(deletions));
@@ -196,17 +271,12 @@ namespace Revit.Addin._2027.DatabaseLink
             return deletions.Choose(choice);
         }
 
-        // Makes the view of the elements; the dialog then closes, as Revit can only open the view after it.
-        private void ShowInNewView(ReplaceDeletions deletions)
+        // Hands the elements to the command and closes: Revit can only switch views, and be used beside the list,
+        // once this dialog has closed (step 16).
+        private void GoThrough(ReplaceDeletions deletions)
         {
-            List<long> ids = deletions.Elements.Where(element => element.CanBeShown).Select(element => element.Id).ToList();
-            string problem = WithWaitCursor(() => _actions.ShowElements(ids));
-            if (problem == null)
-            {
-                Close();
-                return;
-            }
-            ShowBanner(new[] { TextPart.Strong("No view was made. "), TextPart.Plain("Revit said: " + problem + ".") }, true);
+            _actions.GoThrough(deletions);
+            Close();
         }
 
         // While Add or Replace runs, or asks its question, nothing else in the dialog can be clicked: Revit's
@@ -278,6 +348,7 @@ namespace Revit.Addin._2027.DatabaseLink
                 ShowBanner(new[] { TextPart.Strong("Can't add parameters. "), TextPart.Plain(check.FileProblem) }, true);
             else
                 Banner.Visibility = Visibility.Collapsed;
+            ShowOldNames(check);
 
             AllTab.Content = ParameterCheckTexts.TabLabel(ParameterFilter.All, check.Count(ParameterFilter.All));
             MissingTab.Content = ParameterCheckTexts.TabLabel(ParameterFilter.Missing, check.Count(ParameterFilter.Missing));
@@ -289,6 +360,26 @@ namespace Revit.Addin._2027.DatabaseLink
             ReplaceButton.Visibility = check.ToReplace.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             ShowRows();
             UpdateAddButton();
+        }
+
+        // 5.3.x's names, the model's and its families', with Delete old parameters beside them, whatever the banner over it
+        // says: they stay until deleted.
+        private void ShowOldNames(ParameterCheck check)
+        {
+            if (!check.HasOldNames)
+            {
+                OldNamesBanner.Visibility = Visibility.Collapsed;
+                return;
+            }
+            OldNamesBanner.Visibility = Visibility.Visible;
+            OldNamesBanner.Background = DialogText.WarningBackground;
+            OldNamesBanner.BorderBrush = DialogText.WarningBorder;
+            DialogText.Show(OldNamesText, ParameterCheckTexts.OldNamesHint(check));
+            DeleteOldButton.Content = ParameterCheckTexts.DeleteOldButton(check);
+            // Not while the master file can't be read: Add couldn't put the new ones in afterwards.
+            DeleteOldButton.IsEnabled = check.CanDeleteOld;
+            string tip = ParameterCheckTexts.DeleteOldTip(check);
+            DeleteOldButton.ToolTip = tip.Length == 0 ? null : tip;
         }
 
         private void ShowRows()

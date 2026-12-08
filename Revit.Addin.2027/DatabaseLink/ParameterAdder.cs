@@ -8,11 +8,11 @@ using System.Linq;
 namespace Revit.Addin._2027.DatabaseLink
 {
     /// <summary>
-    /// Check parameters' Add and Replace: binds parameters from the local copy of Studio's master shared
-    /// parameter file, as instance parameters on their categories, in one undo step. Revit opens only
+    /// Check parameters' Add, Replace and Delete old parameters: binds parameters from the local copy of Studio's
+    /// master shared parameter file, as instance parameters on their categories, in one undo step. Revit opens only
     /// the file set in its options, so the add-in points it at the copy for the moment it reads it,
     /// then puts the user's own setting back. Families aren't reloaded. Add touches no values; Replace
-    /// deletes the old parameter's, which is why the dialog asks first.
+    /// deletes the old parameter's, and Delete old parameters 5.3.x's (P4c), which is why the dialog asks first.
     /// </summary>
     internal static class ParameterAdder
     {
@@ -45,6 +45,83 @@ namespace Revit.Addin._2027.DatabaseLink
                 definitions => ReplaceAll(application, document, definitions, toReplace, allowed));
         }
 
+        /// <summary>
+        /// Deletes the model's parameters with 5.3.x's old names, values and all (P4c). Nothing is bound in their place,
+        /// so the master file isn't needed: Add does that afterwards. Each one goes in a sub-transaction of its own, so a
+        /// refusal brings it back and the others still go; all of them are one undo step.
+        /// </summary>
+        /// <param name="alsoDelete">
+        /// The other elements Revit may delete with them: the ones the user saw listed and agreed to
+        /// (<see cref="DeletionPreview"/>). A parameter that would take anything else stays.
+        /// </param>
+        public static ParameterDeleteResult DeleteOld(
+            Document document, IReadOnlyList<ParameterToReplace> toDelete, IReadOnlyCollection<long> alsoDelete)
+        {
+            if (toDelete == null || toDelete.Count == 0)
+                return new ParameterDeleteResult(null, null);
+            if (document.IsReadOnly)
+                return ParameterDeleteResult.Failed("The model is open read-only, so nothing was changed.");
+
+            var allowed = new HashSet<long>(alsoDelete ?? Array.Empty<long>());
+            var deleted = new List<string>();
+            var problems = new List<string>();
+            using (var transaction = new Transaction(document, "Delete old MH parameters"))
+            {
+                if (transaction.Start() != TransactionStatus.Started)
+                    return ParameterDeleteResult.Failed("Revit couldn't start the change. Nothing was deleted.");
+
+                foreach (ParameterToReplace item in toDelete)
+                {
+                    string problem = DeleteOne(document, item.Old, allowed);
+                    if (problem == null)
+                        deleted.Add(item.Old.Name);
+                    else
+                        problems.Add(item.Old.Name + ": " + problem + ".");
+                }
+
+                if (deleted.Count == 0)
+                {
+                    transaction.RollBack();
+                    return new ParameterDeleteResult(deleted, problems);
+                }
+                if (transaction.Commit() != TransactionStatus.Committed)
+                    return ParameterDeleteResult.Failed("Revit undid the change; its own message said why. Nothing was deleted.");
+            }
+            return new ParameterDeleteResult(deleted, problems);
+        }
+
+        // One old parameter in a sub-transaction of its own: when anything goes wrong, rolling it back brings it back,
+        // values and all, and the others still go. Never on a stale id, and never with an element that wasn't listed.
+        private static string DeleteOne(Document document, ModelBinding old, HashSet<long> allowed)
+        {
+            string problem = CheckOld(document, old);
+            if (problem != null)
+                return problem;
+
+            using (var one = new SubTransaction(document))
+            {
+                if (one.Start() != TransactionStatus.Started)
+                    return "Revit couldn't start the deletion";
+                try
+                {
+                    problem = Delete(document, old, allowed);
+                    if (problem != null)
+                    {
+                        one.RollBack();
+                        return problem;
+                    }
+                    return one.Commit() == TransactionStatus.Committed ? null : "Revit didn't keep the deletion";
+                }
+                catch (Exception ex)
+                {
+                    // Undoes this one only; the banner names the error, and the others go on.
+                    if (one.GetStatus() == TransactionStatus.Started)
+                        one.RollBack();
+                    return "it failed unexpectedly (" + ex.Message.TrimEnd('.') + ")";
+                }
+            }
+        }
+
         // Opens the copy of the master file as Revit's shared parameter file for the time of the change.
         private static ParameterAddResult WithMasterFile(
             Application application, Document document, string masterFileCopy,
@@ -58,48 +135,18 @@ namespace Revit.Addin._2027.DatabaseLink
             string restoreProblem;
             try
             {
-                application.SharedParametersFilename = masterFileCopy;
-                DefinitionFile file = application.OpenSharedParameterFile();
-                result = file == null
+                Dictionary<Guid, ExternalDefinition> definitions = MasterFileDefinitions.Open(application, masterFileCopy);
+                result = definitions == null
                     ? ParameterAddResult.Failed("Revit couldn't open the copy of the master shared parameter file, "
                         + masterFileCopy + ". Nothing was changed.")
-                    : change(DefinitionsByGuid(file));
+                    : change(definitions);
             }
             finally
             {
-                restoreProblem = RestoreUsersFile(application, usersFile);
+                // A failure must not hide what Add did.
+                restoreProblem = MasterFileDefinitions.RestoreUsersFile(application, usersFile);
             }
             return restoreProblem == null ? result : result.WithProblem(restoreProblem);
-        }
-
-        // Puts the user's shared parameter file setting back; a failure must not hide what Add did.
-        private static string RestoreUsersFile(Application application, string usersFile)
-        {
-            try
-            {
-                application.SharedParametersFilename = usersFile ?? "";
-                return null;
-            }
-            catch (Exception ex) when (RevitErrors.IsRefusal(ex))
-            {
-                return "Revit didn't take your own shared parameter file back (" + usersFile + "): " + ex.Message
-                    + " Set it again under Manage > Shared Parameters.";
-            }
-        }
-
-        private static Dictionary<Guid, ExternalDefinition> DefinitionsByGuid(DefinitionFile file)
-        {
-            var byGuid = new Dictionary<Guid, ExternalDefinition>();
-            foreach (DefinitionGroup group in file.Groups)
-            {
-                foreach (Definition definition in group.Definitions)
-                {
-                    var external = definition as ExternalDefinition;
-                    if (external != null && !byGuid.ContainsKey(external.GUID))
-                        byGuid.Add(external.GUID, external);
-                }
-            }
-            return byGuid;
         }
 
         private static ParameterAddResult Bind(
@@ -192,7 +239,8 @@ namespace Revit.Addin._2027.DatabaseLink
                         swap.RollBack();
                         return problem;
                     }
-                    swap.Commit();
+                    if (swap.Commit() != TransactionStatus.Committed)
+                        return "Revit didn't keep the swap";
                     deleted.Add(item.Old.ElementId);
                     return null;
                 }

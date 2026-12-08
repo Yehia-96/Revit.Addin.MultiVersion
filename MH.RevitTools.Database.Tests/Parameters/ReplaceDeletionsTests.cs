@@ -144,31 +144,132 @@ public sealed class ReplaceDeletionsTests
     {
         Assert.Equal("In schedule “Wandliste”", new DeletedElement(501, 9001, null, "Element", "schedule", " Wandliste ").Note);
         Assert.Equal("In view “Ebene 0”", new DeletedElement(501, 9002, null, "Element", null, "Ebene 0").Note);
+        Assert.Equal("In sheet “A101”", new DeletedElement(501, 9002, "Text", "Text Notes", "sheet", "A101", ownerViewId: 7001).Note);
         Assert.Equal("", new DeletedElement(501, 9003, "Wand", "Walls", canBeShown: true).Note);
+        Assert.Equal("", new DeletedElement(501, 9005, "Wandliste", "Schedule", isView: true).Note);
         Assert.Equal("Not shown in any view", new DeletedElement(501, 9004, null, null).Note);
     }
 
     [Fact]
-    public void ShowInView_CountsWhatAViewCanShow_AndSaysWhenItCantShowAny()
+    public void WhatNoViewShows_SaysWhereRevitListsIt()
+    {
+        Assert.Equal("Find it under View → Filters", new DeletedElement(501, 9001, "Dicke > 30", DeletedElement.ViewFilterKind).Note);
+        Assert.Equal("Find it under View → View Templates → Manage View Templates",
+            new DeletedElement(501, 9002, "Grundriss", DeletedElement.ViewTemplateKind).Note);
+        Assert.Equal("Find it under Manage → Global Parameters", new DeletedElement(501, 9003, "Achsmaß", DeletedElement.GlobalParameterKind).Note);
+        Assert.Equal("Not shown in any view", new DeletedElement(501, 9004, "Dicke", "Parameter").Note);
+    }
+
+    [Fact]
+    public void Show_GoesBy_WhereTheElementIs()
+    {
+        DeletedElement wall = new(501, 9001, "Wand", "Walls", canBeShown: true);
+        DeletedElement tag = new(501, 9002, "Tag", "Wall Tags", "view", "Ebene 0", ownerViewId: 7001);
+        DeletedElement row = new(501, 9003, null, "Element", "schedule", "Wandliste", ownerViewId: 7002);
+        DeletedElement schedule = new(501, 9004, "Wandliste", "Schedule", isView: true);
+        DeletedElement filter = new(501, 9005, "Dicke > 30", DeletedElement.ViewFilterKind);
+        DeletedElement unopenable = new(501, 9006, "Tag", "Wall Tags", "view", "Ebene 0");
+
+        Assert.Equal(DeletedElementShow.In3DView, wall.Show);
+        Assert.Equal(DeletedElementShow.InItsView, tag.Show);
+        Assert.Equal(7001, tag.OwnerViewId);
+        Assert.Equal("view", tag.OwnerViewKind);
+        Assert.Equal("Ebene 0", tag.OwnerViewName);
+        Assert.Equal(DeletedElementShow.ItsSchedule, row.Show);
+        Assert.Equal(DeletedElementShow.Itself, schedule.Show);
+        Assert.Equal(DeletedElementShow.None, filter.Show);
+        // A view Revit can't open gives no Show, though the line under the name still says where the element is.
+        Assert.Equal(DeletedElementShow.None, unopenable.Show);
+        Assert.Equal("In view “Ebene 0”", unopenable.Note);
+    }
+
+    [Fact]
+    public void AViewIdWithoutAView_IsDropped()
+    {
+        DeletedElement element = new(501, 9001, "Wand", "Walls", ownerViewId: 7001);
+
+        Assert.Equal(0, element.OwnerViewId);
+        Assert.Equal("", element.OwnerViewKind);
+        Assert.Equal(DeletedElementShow.None, element.Show);
+    }
+
+    [Fact]
+    public void GoThrough_SaysForHowManyShowCanDoSomething()
     {
         ReplaceDeletions some = ReplaceDeletions.Found(Check.ToReplace, new[]
         {
             new DeletedElement(501, 9001, "Wand", "Walls", canBeShown: true),
-            new DeletedElement(501, 9002, null, null, "schedule", "Wandliste"),
-            new DeletedElement(502, 9003, "Decke", "Floors", canBeShown: true),
+            new DeletedElement(501, 9002, "Dicke > 30", DeletedElement.ViewFilterKind),
+            new DeletedElement(502, 9003, "Wandliste", "Schedule", isView: true),
         });
-        ReplaceDeletions all = ReplaceDeletions.Found(Check.ToReplace, new[] { new DeletedElement(501, 9001, "Wand", "Walls", canBeShown: true) });
-        ReplaceDeletions none = ReplaceDeletions.Found(Check.ToReplace, new[] { new DeletedElement(501, 9002, null, null) });
+        ReplaceDeletions all = ReplaceDeletions.Found(Check.ToReplace, new[]
+        {
+            new DeletedElement(501, 9001, "Wand", "Walls", canBeShown: true),
+            new DeletedElement(502, 9002, "Tag", "Wall Tags", "view", "Ebene 0", ownerViewId: 7001),
+        });
+        ReplaceDeletions one = ReplaceDeletions.Found(Check.ToReplace, new[] { new DeletedElement(501, 9001, "Wand", "Walls", canBeShown: true) });
+        ReplaceDeletions none = ReplaceDeletions.Found(Check.ToReplace, new[]
+        {
+            new DeletedElement(501, 9002, null, null),
+            new DeletedElement(502, 9003, "Dicke > 30", DeletedElement.ViewFilterKind),
+        });
+        ReplaceDeletions noneOfOne = ReplaceDeletions.Found(Check.ToReplace, new[] { new DeletedElement(501, 9002, null, null) });
 
-        Assert.Equal("Show 2 of 3 in a new view", ParameterCheckTexts.ShowInViewButton(some));
-        Assert.Equal("", ParameterCheckTexts.ShowInViewNote(some));
-        Assert.Equal("Show it in a new view", ParameterCheckTexts.ShowInViewButton(all));
-        Assert.Equal("Show it in a new view", ParameterCheckTexts.ShowInViewButton(none));
-        Assert.StartsWith("None of them is a model element, so a view can't show them.", ParameterCheckTexts.ShowInViewNote(none));
+        Assert.Equal("Go through them in Revit", ParameterCheckTexts.GoThroughButton(some));
+        Assert.Equal("Go through it in Revit", ParameterCheckTexts.GoThroughButton(one));
+        Assert.Equal("Keeps this list open beside Revit, with Show for 2 of the 3 elements. Check parameters closes.",
+            ParameterCheckTexts.GoThroughNote(some));
+        Assert.Equal("Keeps this list open beside Revit, with Show for each element. Check parameters closes.",
+            ParameterCheckTexts.GoThroughNote(all));
+        Assert.Equal("Keeps this list open beside Revit, with Show for the element. Check parameters closes.",
+            ParameterCheckTexts.GoThroughNote(one));
+        Assert.Equal("Keeps this list open beside Revit. No view shows these elements, so the list says where each one is. "
+            + "Check parameters closes.", ParameterCheckTexts.GoThroughNote(none));
+        Assert.Equal("Keeps this list open beside Revit. No view shows the element, so the list says where it is. "
+            + "Check parameters closes.", ParameterCheckTexts.GoThroughNote(noneOfOne));
+    }
+
+    // Delete old parameters (P4c): the old names go through the same list, which then says Delete.
+    [Fact]
+    public void TheOldNames_GoTheSameWay_AndTheListSaysDelete()
+    {
+        ModelBinding typ = Other("Typ", 601);
+        var old = new[] { typ, Other("Bauteil", 602), Other("Dicke", 603) }.Select(ParameterToReplace.DeleteOnly).ToList();
+
+        ReplaceDeletions deletions = ReplaceDeletions.Found(old, new[]
+        {
+            new DeletedElement(601, 9001, "", null),
+            new DeletedElement(601, 9002, "", null),
+        });
+
+        Assert.True(deletions.OnlyDeletes);
+        Assert.Equal(new[] { typ }, deletions.DeletingParameters);
+        Assert.Equal(old, deletions.Choose(ReplaceChoice.ReplaceAll));
+        Assert.Equal(new long[] { 9001, 9002 }, deletions.AllowedFor(ReplaceChoice.ReplaceAll));
+        Assert.Equal("Deleting “Typ” also deletes 2 elements", ParameterCheckTexts.DeletionTitle(deletions));
+        Assert.Equal("Delete 2 elements and the 3 parameters", ParameterCheckTexts.DeleteAndReplaceButton(deletions));
+        Assert.Equal("Delete only the other 2", ParameterCheckTexts.DeletionOthersButton(deletions));
+        Assert.Equal("Delete old parameters", ParameterCheckTexts.DeletionWindowTitle(deletions));
+        Assert.Equal("Nothing is deleted. To delete the old parameters, open Check parameters again.",
+            ParameterCheckTexts.GoThroughTip(deletions));
+
+        ReplaceDeletions single = ReplaceDeletions.Found(new[] { ParameterToReplace.DeleteOnly(typ) }, new[] { new DeletedElement(601, 9001, "", null) });
+        Assert.Equal("Delete 1 element and the parameter", ParameterCheckTexts.DeleteAndReplaceButton(single));
+    }
+
+    [Fact]
+    public void Replace_KeepsItsOwnWords()
+    {
+        ReplaceDeletions deletions = ReplaceDeletions.Found(Check.ToReplace, new[] { new DeletedElement(501, 9001, "", null) });
+
+        Assert.False(deletions.OnlyDeletes);
+        Assert.Equal("Replace parameters", ParameterCheckTexts.DeletionWindowTitle(deletions));
+        Assert.Equal("Nothing is deleted. To replace, open Check parameters again.", ParameterCheckTexts.GoThroughTip(deletions));
+        Assert.False(ReplaceDeletions.Found(Array.Empty<ParameterToReplace>(), Array.Empty<DeletedElement>()).OnlyDeletes);
     }
 
     private static LinkParameter Parameter(int id, string name) =>
-        new(id, Guid.NewGuid(), name, "BAU", "GEO", name, "Double", "m", LinkTarget.Object, new[] { GenericModels });
+        new(id, Guid.NewGuid(), name, "BAU", "GEO", name, "Double", "m", new[] { GenericModels });
 
     private static ModelBinding Other(string name, long id) => new(name, Guid.NewGuid(), true, new[] { GenericModels }, id);
 }

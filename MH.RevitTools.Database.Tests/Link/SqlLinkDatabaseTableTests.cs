@@ -61,10 +61,13 @@ public sealed class SqlLinkDatabaseTableTests : IClassFixture<StandInDatabaseFix
         Assert.Equal(new[] { 8, 61, 140 }, data.Parameters.Select(p => p.ParameterId).OrderBy(id => id));
 
         // A Revit category the views don't map yet: the parameter comes through without a category,
-        // so Check parameters can report it.
+        // so Check parameters can report it. Without one it counts as on elements, as before P4.
         LinkParameter wall = data.Parameters.Single(p => p.ParameterId == 8);
         Assert.Empty(wall.Categories);
-        Assert.Equal(LinkTarget.Object, wall.Target);
+        Assert.True(wall.IsOnElements);
+        Assert.False(wall.IsOnMaterials);
+        Assert.Null(wall.Code);
+        Assert.Null(wall.Pset);
 
         LinkParameter dicke = data.Parameters.Single(p => p.ParameterId == 61);
         Assert.Equal(new Guid("3f1c2a6e-8b4d-4c1e-9a7f-61d1c4e0a061"), dicke.Guid);
@@ -72,13 +75,19 @@ public sealed class SqlLinkDatabaseTableTests : IClassFixture<StandInDatabaseFix
         Assert.Equal("GEO", dicke.GroupCode);
         Assert.Equal("Double", dicke.DataType);
         Assert.Equal("m", dicke.Unit);
-        Assert.Equal(LinkTarget.Object, dicke.Target);
         Assert.Equal(new[] { "OST_GenericModel" }, dicke.Categories);
+        Assert.True(dicke.IsOnElements);
+        Assert.False(dicke.IsOnMaterials);
+        Assert.Equal("00061", dicke.Code);              // for the IFC export's file (P6)
+        Assert.Equal("Bauteilinformation", dicke.Pset); // trimmed by the view
 
         LinkParameter bezeichnung = data.Parameters.Single(p => p.ParameterId == 140);
         Assert.Null(bezeichnung.Unit);
-        Assert.Equal(LinkTarget.Material, bezeichnung.Target);
+        Assert.Equal("00140", bezeichnung.Code);
+        Assert.Null(bezeichnung.Pset);                  // a blank one is none
         Assert.Equal(new[] { "OST_Materials" }, bezeichnung.Categories);
+        Assert.True(bezeichnung.IsOnMaterials);
+        Assert.False(bezeichnung.IsOnElements);
     }
 
     [Fact]
@@ -94,13 +103,24 @@ public sealed class SqlLinkDatabaseTableTests : IClassFixture<StandInDatabaseFix
     }
 
     [Fact]
-    public void GetProjectData_GivesTheRevitName_OrThePlainNameUntilStudioHasSetOne()
+    public void GetProjectData_GivesTheRevitNameTrimmed()
     {
         LinkProjectData data = _database.GetProjectData(13);
 
-        Assert.Equal("Dicke", data.Parameters.Single(p => p.ParameterId == 61).RevitName);
-        Assert.Equal("Bezeichnung (Material)", data.Parameters.Single(p => p.ParameterId == 140).RevitName);
-        Assert.Equal("Wandstärke", data.Parameters.Single(p => p.ParameterId == 8).RevitName);
+        Assert.Equal("BAU-GEO-Dicke", data.Parameters.Single(p => p.ParameterId == 61).RevitName);
+        Assert.Equal("MAT-BES-Bezeichnung", data.Parameters.Single(p => p.ParameterId == 140).RevitName);
+        Assert.Equal("BAU-GEO-Wandstärke", data.Parameters.Single(p => p.ParameterId == 8).RevitName);
+    }
+
+    // Studio's step 22 (RevitViewsNeedTheRevitName): until a parameter has a Revit name, it isn't for Revit.
+    [Fact]
+    public void AParameterWithoutARevitName_IsLeftOut_WithItsValues()
+    {
+        LinkProjectData data = _database.GetProjectData(13);
+
+        Assert.DoesNotContain(data.Parameters, p => p.ParameterId == 9);
+        Assert.DoesNotContain(data.ObjectValues, v => v.ParameterId == 9);
+        Assert.DoesNotContain(_database.GetParameters(), p => p.ParameterId == 9);
     }
 
     [Fact]

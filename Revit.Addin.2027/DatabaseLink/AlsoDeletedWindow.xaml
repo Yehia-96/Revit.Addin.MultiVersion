@@ -39,8 +39,8 @@
             </Setter>
         </Style>
 
-        <!-- Show in a new view: greyed out when none of the elements is one a view can show. -->
-        <Style x:Key="ShowButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
+        <!-- Go through them in Revit: keeps the list open beside Revit, with Show on each element (step 16). -->
+        <Style x:Key="GoThroughButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="Height" Value="30"/>
             <Setter Property="Padding" Value="12,0"/>
             <Style.Triggers>
@@ -127,11 +127,11 @@
             </StackPanel>
         </DockPanel>
 
-        <!-- Show them in a view of their own; or why a view can't -->
+        <!-- Go through them one by one in Revit, with the list open beside it -->
         <DockPanel Grid.Row="1" Margin="24,0,24,10">
-            <Button x:Name="ShowButton" DockPanel.Dock="Right" Margin="12,0,0,0" Style="{StaticResource ShowButton}"
-                    Click="OnShow" ToolTipService.ShowOnDisabled="True"/>
-            <TextBlock x:Name="ShowNoteText" FontSize="12" Foreground="#5B6578" TextWrapping="Wrap" VerticalAlignment="Center"/>
+            <Button x:Name="GoThroughButton" DockPanel.Dock="Right" Margin="12,0,0,0" Style="{StaticResource GoThroughButton}"
+                    Click="OnGoThrough"/>
+            <TextBlock x:Name="GoThroughNoteText" FontSize="12" Foreground="#5B6578" TextWrapping="Wrap" VerticalAlignment="Center"/>
         </DockPanel>
 
         <!-- The elements -->

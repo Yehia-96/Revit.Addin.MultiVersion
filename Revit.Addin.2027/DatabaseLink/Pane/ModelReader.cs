@@ -48,7 +48,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         private static List<BuiltInCategory> ObjectCategories(LinkProjectData data)
         {
             var categories = new List<BuiltInCategory>();
-            foreach (string name in data.Parameters.Where(p => p.Target == LinkTarget.Object).SelectMany(p => p.Categories)
+            foreach (string name in data.Parameters.Where(p => p.IsOnElements).SelectMany(p => p.Categories)
                          .Distinct(StringComparer.Ordinal))
             {
                 BuiltInCategory category;

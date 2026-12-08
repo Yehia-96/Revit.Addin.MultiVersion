@@ -598,6 +598,30 @@
                             </StackPanel>
                         </Border>
 
+                        <!-- Which parameters' IFC property sets the last new file from the database changed (P6) -->
+                        <Border Margin="0,12,0,0" Padding="14,8,14,6" BorderBrush="{StaticResource Line}" BorderThickness="0,1,0,0"
+                                Visibility="{Binding ShowPsets, Converter={StaticResource Visible}}">
+                            <StackPanel>
+                                <Button Style="{StaticResource SectionToggle}" Content="{Binding PsetsTitle}" Tag="{Binding PsetsOpen}"
+                                        Command="{Binding TogglePsetsCommand}" ToolTip="Shows or hides the parameters"/>
+                                <TextBlock Style="{StaticResource MutedText}" Text="{Binding PsetsText}" Margin="0,4,0,0"/>
+                                <StackPanel Margin="0,8,0,0" Visibility="{Binding PsetsOpen, Converter={StaticResource Visible}}">
+                                    <ItemsControl ItemsSource="{Binding PsetItems}" Focusable="False">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,0,0,8">
+                                                    <TextBlock Text="{Binding Parameter}" Foreground="{StaticResource Strong}" TextWrapping="Wrap"/>
+                                                    <TextBlock Style="{StaticResource MutedText}" Text="{Binding Detail}" Margin="0,2,0,0"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Style="{StaticResource MutedText}" Text="{Binding MorePsetsText}" Margin="0,0,0,4"
+                                               Visibility="{Binding ShowMorePsets, Converter={StaticResource Visible}}"/>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+
                         <!-- Notes -->
                         <StackPanel Margin="14,10,14,14">
                             <TextBlock Style="{StaticResource MutedText}" Text="{Binding LastPullText}" Margin="0,0,0,8"

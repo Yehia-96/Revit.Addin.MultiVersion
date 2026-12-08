@@ -67,10 +67,17 @@ namespace Revit.Addin._2024.Services.Planungsdatenbank
 
         internal Guid Guid { get; }
 
-        /// <summary>For messages, e.g. "row 82 (Nr 76)".</summary>
+        /// <summary>
+        /// For messages, e.g. "row 82 (Nr 76)"; "Nr 00076" for a row from elsewhere than a sheet, such as the MH database's, which
+        /// has no sheet row (0).
+        /// </summary>
         internal string Where
         {
-            get { return "row " + SheetRow + (Number.Length > 0 ? " (Nr " + Number + ")" : string.Empty); }
+            get
+            {
+                if (SheetRow <= 0) return Number.Length > 0 ? "Nr " + Number : "without a Nr";
+                return "row " + SheetRow + (Number.Length > 0 ? " (Nr " + Number + ")" : string.Empty);
+            }
         }
 
         private static string Clean(string text)

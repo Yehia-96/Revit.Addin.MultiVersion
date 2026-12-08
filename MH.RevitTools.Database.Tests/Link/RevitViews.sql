@@ -4,7 +4,9 @@
 -- AddRevitLink.ViewBatches), which is their one source; the last one, revit.ObjectMaterials, since
 -- 2026-11-24 in AddRevitObjectMaterials (its View), revit.MaterialValues since 2026-11-25 in
 -- AddRevitMaterialFields (its View), and revit.StudioSettings since 2026-12-01 in
--- AddRevitStudioSettings (step 14). This copy lets the add-in's tests build the
+-- AddRevitStudioSettings (step 14). revit.Parameters and revit.ParameterCategories are as
+-- RevitViewsNeedTheRevitName has them (Studio's step 22, 2026-12-04), revit.Parameters with the Code and Pset of
+-- AddParameterPset (2026-12-05, for the IFC export's file: PARAMETER_PREFIXES.md, P6). This copy lets the add-in's tests build the
 -- same views on stand-in tables with known rows (Link/StandInTables.sql). When a migration changes a
 -- view, change it here the same way. The tests over dev MH_Database read the real views instead.
 --
@@ -25,32 +27,38 @@ CREATE OR ALTER VIEW revit.Projects AS
 SELECT ProjectId, ProjectNumber, ProjectSubNumber, Name
 FROM dbo.Projects;
 GO
--- The dictionary's parameters that go to Revit: those with a RevitCategory. Guid is the parameter's
--- GUID in the master shared parameter file. RevitName is the name Revit shows, which Studio settles
--- (suffixed where plain names clash on one category); until it has, the plain name.
+-- The dictionary's parameters that go to Revit: those with a RevitCategory and a RevitName. Guid is the
+-- parameter's GUID in the master shared parameter file. RevitName is the name Revit shows: its set, group
+-- and name, e.g. BAU-GEO-Dicke, and Bauteil_ID as it is. Target is Studio's; the add-in no longer reads it,
+-- as a parameter goes where revit.ParameterCategories says (PARAMETER_PREFIXES.md, P4).
 CREATE OR ALTER VIEW revit.Parameters AS
 SELECT p.ParameterId,
        p.SharedParameterGuid AS Guid,
-       COALESCE(NULLIF(LTRIM(RTRIM(p.RevitName)), N''), p.Name) AS RevitName,
+       LTRIM(RTRIM(p.RevitName)) AS RevitName,
        s.Code AS SetCode,
        g.Code AS GroupCode,
        p.Name,
        p.DataType,
        NULLIF(LTRIM(RTRIM(p.Unit)), N'') AS Unit,
-       CASE WHEN LTRIM(RTRIM(p.RevitCategory)) = N'Material' THEN N'Material' ELSE N'Object' END AS Target
+       CASE WHEN LTRIM(RTRIM(p.RevitCategory)) = N'Material' THEN N'Material' ELSE N'Object' END AS Target,
+       NULLIF(LTRIM(RTRIM(p.Code)), N'') AS Code,
+       NULLIF(LTRIM(RTRIM(p.Pset)), N'') AS Pset
 FROM dbo.Parameters p
 LEFT JOIN dbo.ParameterSets s ON s.ParameterSetId = p.ParameterSetId
 LEFT JOIN dbo.ParameterGroups g ON g.ParameterGroupId = p.ParameterGroupId
-WHERE NULLIF(LTRIM(RTRIM(p.RevitCategory)), N'') IS NOT NULL;
+WHERE NULLIF(LTRIM(RTRIM(p.RevitCategory)), N'') IS NOT NULL
+  AND NULLIF(LTRIM(RTRIM(p.RevitName)), N'') IS NOT NULL;
 GO
 -- Revit's own category names, so nothing depends on Revit's language. One line per category the
 -- dictionary uses; a parameter whose category isn't listed gets no row, and the add-in reports it.
+-- Only parameters with a RevitName, as in revit.Parameters.
 CREATE OR ALTER VIEW revit.ParameterCategories AS
 SELECT p.ParameterId, c.Category
 FROM dbo.Parameters p
 JOIN (VALUES (N'Allgemeines Modell', N'OST_GenericModel'),
              (N'Material', N'OST_Materials')) AS c (RevitCategory, Category)
-    ON c.RevitCategory = LTRIM(RTRIM(p.RevitCategory));
+    ON c.RevitCategory = LTRIM(RTRIM(p.RevitCategory))
+WHERE NULLIF(LTRIM(RTRIM(p.RevitName)), N'') IS NOT NULL;
 GO
 -- One value of one parameter on one object of a project, keyed by the object's Bauteil-ID: Studio's
 -- BauteilIds.Format from the object's catalog entry (category code, Bauteilnummer in four digits,

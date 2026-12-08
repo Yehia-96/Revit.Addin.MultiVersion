@@ -18,7 +18,8 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
     /// the IFC shows, its IFC type and its name in Revit. The export makes its MH property sets from it.
     /// <para>
     /// There's one per Windows user, whichever Revit year reads the workbook: the last Parameterliste read is what the export
-    /// gets, a test copy's too.
+    /// gets, a test copy's too. The 2027 database link writes a second one beside it from the MH database, by the same rules
+    /// (PARAMETER_PREFIXES.md, P6): the export reads the one its Property sets tab has ticked.
     /// </para>
     /// </summary>
     internal sealed class IfcPsetFile
@@ -74,6 +75,21 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
         /// <param name="workbookSaved">When the workbook had been saved, in local time.</param>
         internal static IfcPsetFile From(ParameterListResult list, string writer, DateTime written, string workbook, DateTime workbookSaved)
         {
+            return From(list, writer, written,
+                workbook + " (last changed " + Minute(workbookSaved) + "), sheet " + PlanungsdatenbankLayout.Sheets.Parameters,
+                PlanungsdatenbankLayout.Sheets.Parameters);
+        }
+
+        /// <summary>
+        /// The file for a list from elsewhere than a workbook, by the same rules: the 2027 database link makes one from the MH
+        /// database (PARAMETER_PREFIXES.md, P6).
+        /// </summary>
+        /// <param name="writer">E.g. "MH RevitTools 5.4.0.0".</param>
+        /// <param name="written">Now, in local time.</param>
+        /// <param name="from">What the second line names after "# from ": where the list comes from, and when it was read.</param>
+        /// <param name="source">What each of <see cref="Problems"/> starts with, as "Parameterliste" does for a workbook's.</param>
+        internal static IfcPsetFile From(ParameterListResult list, string writer, DateTime written, string from, string source)
+        {
             if (list == null) throw new ArgumentNullException("list");
 
             var problems = new List<string>();
@@ -91,7 +107,7 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
                 string problem = ProblemWith(parameter, out type);
                 if (problem != null)
                 {
-                    problems.Add(LeftOut(parameter) + problem);
+                    problems.Add(LeftOut(source, parameter) + problem);
                     continue;
                 }
 
@@ -111,7 +127,7 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
                         block.Lines.Add(new Line(parameter, type));
                         continue;
                     }
-                    problems.Add(LeftOut(parameter) + "the Pset \"" + block.Name + "\" for " + (side == Elements ? "elements" : "materials") +
+                    problems.Add(LeftOut(source, parameter) + "the Pset \"" + block.Name + "\" for " + (side == Elements ? "elements" : "materials") +
                         " has \"" + already.Parameter.Name + "\" already (\"" + already.Parameter.RevitName + "\", " +
                         already.Parameter.Where + ").");
                 }
@@ -123,7 +139,7 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
                 notes.Add("IFC property sets: " + withoutPset.Count + " parameter(s) have no Pset, so they aren't in the IFC: " +
                     string.Join(", ", withoutPset) + ".");
             }
-            return new IfcPsetFile(TextOf(blocks, writer, written, workbook, workbookSaved), problems, notes);
+            return new IfcPsetFile(TextOf(blocks, writer, written, from), problems, notes);
         }
 
         /// <summary>
@@ -178,8 +194,8 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
             }
         }
 
-        // Null when it's written; else why not. The one that was there stays.
-        private string WhyNotWritten(string path)
+        /// <summary>Writes it at <paramref name="path"/>: null when it's written; else why not. The one that was there stays.</summary>
+        internal string WhyNotWritten(string path)
         {
             try
             {
@@ -260,12 +276,11 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
             return sides;
         }
 
-        private static string TextOf(List<Block> blocks, string writer, DateTime written, string workbook, DateTime workbookSaved)
+        private static string TextOf(List<Block> blocks, string writer, DateTime written, string from)
         {
             var text = new StringBuilder();
             text.Append("# MH IFC property sets, written by ").Append(writer).Append(" on ").Append(Minute(written)).Append(NewLine);
-            text.Append("# from ").Append(workbook).Append(" (last changed ").Append(Minute(workbookSaved)).Append("), sheet ")
-                .Append(PlanungsdatenbankLayout.Sheets.Parameters).Append(NewLine);
+            text.Append("# from ").Append(from).Append(NewLine);
 
             // The elements' first, then the materials', each in the list's order.
             foreach (Block block in blocks.Where(each => each.Side == Elements).Concat(blocks.Where(each => each.Side == Materials)))
@@ -281,12 +296,13 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
         }
 
         // "Parameterliste, row 31 (Nr 25): "PRI-DAT-Ordner" isn't in the IFC: "
-        private static string LeftOut(ParameterListRow parameter)
+        private static string LeftOut(string source, ParameterListRow parameter)
         {
-            return "Parameterliste, " + parameter.Where + ": \"" + parameter.RevitName + "\" isn't in the IFC: ";
+            return source + ", " + parameter.Where + ": \"" + parameter.RevitName + "\" isn't in the IFC: ";
         }
 
-        private static string Minute(DateTime time)
+        /// <summary>A time as the file's first lines give it, e.g. 2026-12-03 14:05.</summary>
+        internal static string Minute(DateTime time)
         {
             return time.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture);
         }

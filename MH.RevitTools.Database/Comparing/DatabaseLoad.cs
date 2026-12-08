@@ -26,8 +26,9 @@ namespace MH.RevitTools.Database.Comparing
             foreach (LinkParameter parameter in data.Parameters)
             {
                 byId[parameter.ParameterId] = parameter;
+                // Of materials when it goes on materials only: an object's value for it is a copy of what it's made of.
                 project.Parameter(new LoadedParameter(KeyOf(parameter), parameter.RevitName, kindOf(parameter.DataType, parameter.Unit),
-                    parameter.Target == LinkTarget.Material));
+                    !parameter.IsOnElements));
             }
 
             foreach (LinkObjectValue value in data.ObjectValues)
@@ -35,7 +36,7 @@ namespace MH.RevitTools.Database.Comparing
                 project.Object(value.BauteilId);
                 LinkParameter parameter;
                 // Not the copies of what it's made of, which the link leaves out too.
-                if (byId.TryGetValue(value.ParameterId, out parameter) && parameter.Target == LinkTarget.Object && !Placeholders.IsPlaceholder(value.Value))
+                if (byId.TryGetValue(value.ParameterId, out parameter) && parameter.IsOnElements && !Placeholders.IsPlaceholder(value.Value))
                     project.ObjectValue(value.BauteilId, KeyOf(parameter), convert(parameter.DataType, parameter.Unit, value.Value));
             }
             foreach (LinkObjectMaterial material in data.ObjectMaterials)

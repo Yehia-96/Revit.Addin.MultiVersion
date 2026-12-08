@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using MH.RevitTools.Database.Changes;
 using MH.RevitTools.Database.Link;
@@ -83,19 +84,19 @@ public sealed class ApplyPlanTests
     public void WhatMustNeverBeWritten_IsNeverPlanned_EvenIfItWereListed()
     {
         // The dictionary changed after the list was made: the same parameters now identify the element, belong to
-        // materials, or have no GUID.
+        // materials only, or have no GUID.
         LinkProjectData data = Data();
         ChangeReport listed = Listed(data);
-        LinkParameter Changed(LinkParameter p, string name, Guid guid, LinkTarget target) =>
-            new(p.ParameterId, guid, name, p.SetCode, p.GroupCode, name, p.DataType, p.Unit, target, p.Categories);
+        LinkParameter Changed(LinkParameter p, string name, Guid guid, IEnumerable<string> categories) =>
+            new(p.ParameterId, guid, name, p.SetCode, p.GroupCode, name, p.DataType, p.Unit, categories);
         LinkProjectData With(LinkParameter guete, LinkParameter dicke) => new(
             data.ProjectId, 2, new[] { guete, dicke }, data.ObjectValues, data.Materials, data.MaterialValues, data.ObjectMaterials);
 
         ApplyPlan plan = ApplyPlan.For(With(
-            Changed(UlmData.Guete, "Bauteil_ID", UlmData.Guete.Guid, LinkTarget.Object),
-            Changed(UlmData.Dicke, "Dicke", Guid.Empty, LinkTarget.Object)), listed.Groups);
+            Changed(UlmData.Guete, "Bauteil_ID", UlmData.Guete.Guid, UlmData.Guete.Categories),
+            Changed(UlmData.Dicke, "Dicke", Guid.Empty, UlmData.Dicke.Categories)), listed.Groups);
         ApplyPlan ofMaterials = ApplyPlan.For(With(
-            Changed(UlmData.Guete, "Betonstahl Güte", UlmData.Guete.Guid, LinkTarget.Material), UlmData.Dicke), listed.Groups);
+            Changed(UlmData.Guete, "Betonstahl Güte", UlmData.Guete.Guid, new[] { LinkParameter.MaterialsCategory }), UlmData.Dicke), listed.Groups);
 
         Assert.True(plan.IsEmpty);
         Assert.Equal("Dicke", Assert.Single(Assert.Single(ofMaterials.Objects).Values).Parameter.RevitName);

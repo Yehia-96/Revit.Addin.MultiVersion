@@ -23,9 +23,10 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
     /// Runs the MH Database pane: follows the active model through the Database button, checks its project on
     /// the <see cref="CheckLoop"/>'s thread, compares the model with the database's values inside Revit whenever
     /// either changes, shows the result in the pane and as the button's dot (step 5), applies the changes the user
-    /// asks for (step 6) and creates the project's materials the model doesn't have (step 10). The database is read only
-    /// while someone is signed in to it (step 8). Only Apply and Create change the model; nothing ever changes the
-    /// database. Everything but the check runs on Revit's main thread.
+    /// asks for (step 6) and creates the project's materials the model doesn't have (step 10). After each full read it writes
+    /// the IFC export's property sets from the database (<see cref="DatabaseIfcPsets"/>, PARAMETER_PREFIXES.md, P6). The
+    /// database is read only while someone is signed in to it (step 8). Only Apply and Create change the model; nothing ever
+    /// changes the database. Everything but the check and that file runs on Revit's main thread.
     /// </summary>
     internal sealed class LinkMonitor : IPaneActions, IDisposable
     {
@@ -54,6 +55,12 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         private DateTime _appliedAtUtc;
         private LinkCondition _buttonCondition = LinkCondition.Checking;
         private int _buttonChanges;
+
+        // The data version the IFC property sets were last written for; the check's thread's alone.
+        private long _psetsVersion = -1;
+
+        // The parameters whose IFC property set the last new file changed, for the pane; the main thread's.
+        private IfcPsetChanges _psetChanges;
 
         /// <summary>Create on Revit's main thread, in OnStartup: it makes the pane's external event.</summary>
         public LinkMonitor(DatabaseButton button, Dispatcher dispatcher)
@@ -428,7 +435,47 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
 
         // ---- The check (from its thread, moved to the main thread) ----
 
-        private void OnChecked(CheckOutcome outcome) => Post("taking a check", () => Take(outcome));
+        private void OnChecked(CheckOutcome outcome)
+        {
+            Post("taking a check", () => Take(outcome));
+            WriteIfcPsets(outcome);
+        }
+
+        // The IFC export's property sets from the database (PARAMETER_PREFIXES.md, P6), on the check's thread, after the pane
+        // has the check: a file of the add-in's own, never the model. Only after the database itself was read, once for each
+        // read; a pull kept from an earlier session isn't one. A file that couldn't be written, as when the export has it open,
+        // is tried again at the next check. Which parameters' property sets a new file changed, the pane lists; everything else
+        // is for the trace, as the kept pull's problems are: the pane goes on.
+        private void WriteIfcPsets(CheckOutcome outcome)
+        {
+            if (outcome.Data == null || outcome.DataFromCache || outcome.DataVersion == _psetsVersion)
+                return;
+            bool tryAgain = false;
+            IReadOnlyList<IfcPsetChange> changes = null;
+            try
+            {
+                DateTime read = (outcome.DataReadAtUtc ?? outcome.CheckedAtUtc).ToLocalTime();
+                string writer = "MH RevitTools " + typeof(LinkMonitor).Assembly.GetName().Version;
+                foreach (string line in DatabaseIfcPsets.WriteFor(outcome.Data.Parameters, DatabaseIfcPsets.DefaultPath, writer,
+                    DateTime.Now, outcome.Where, read, out tryAgain, out changes))
+                    Trace.WriteLine("[Parameter Tools] " + line);
+            }
+            catch (Exception ex)
+            {
+                Trace.WriteLine("[Parameter Tools] The IFC property sets from the MH database weren't written: " + ex);
+            }
+            if (!tryAgain)
+                _psetsVersion = outcome.DataVersion;
+            if (changes != null && changes.Count > 0)
+            {
+                var shown = new IfcPsetChanges(changes, DateTime.UtcNow);
+                Post("showing the IFC property sets' changes", () =>
+                {
+                    _psetChanges = shown;
+                    Render();
+                });
+            }
+        }
 
         private void OnCheckFailed(int projectId, Exception fault)
         {
@@ -482,7 +529,8 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         {
             SignedInPerson person = SignInGate.Session.Person;
             var snapshot = new PaneSnapshot(_document != null, _link, person == null ? null : person.Name, _outcome,
-                _compareFault ?? _checkFault, _report, _isReadOnlyFile, _applied, _appliedAtUtc, _settings.Interval, DateTime.UtcNow, TimeZoneInfo.Local);
+                _compareFault ?? _checkFault, _report, _isReadOnlyFile, _applied, _appliedAtUtc, _settings.Interval, DateTime.UtcNow, TimeZoneInfo.Local,
+                _psetChanges);
             _view.Show(snapshot);
 
             LinkCondition condition = snapshot.Condition;

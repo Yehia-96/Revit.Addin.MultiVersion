@@ -59,12 +59,14 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         private CheckInterval _selectedInterval;
         private bool _notAppliedOpen = true;
         private bool _missingOpen;
+        private bool _psetsOpen = true;
         private int _selectedTab = ChangesTab;
 
         // What the lists were made from. A check every minute mustn't rebuild them, or they'd flicker and lose
         // the keyboard's place.
         private ChangeReport _listedReport;
         private bool _listedCanApply;
+        private IfcPsetChanges _listedPsets;
 
         /// <param name="families">The Families tab; null leaves it empty, as when the pane is drawn for a test.</param>
         public PaneViewModel(IPaneActions actions, FamiliesViewModel families = null)
@@ -81,10 +83,12 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             ApplyAllCommand = new RelayCommand(ApplyAll);
             ToggleNotAppliedCommand = new RelayCommand(() => Toggle(ref _notAppliedOpen));
             ToggleMissingCommand = new RelayCommand(() => Toggle(ref _missingOpen));
+            TogglePsetsCommand = new RelayCommand(() => Toggle(ref _psetsOpen));
             CreateCommand = new RelayCommand(() => _actions.CreateMaterials());
             Groups = new ChangeGroupView[0];
             MissingItems = new MissingMaterialView[0];
             NotAppliedItems = new NotAppliedView[0];
+            PsetItems = new IfcPsetChange[0];
             Show(new PaneSnapshot(false, null, null, null, null, null, false, null, DateTime.MinValue, null, DateTime.UtcNow, TimeZoneInfo.Local));
         }
 
@@ -187,6 +191,15 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         public bool NotAppliedOpen => _notAppliedOpen;
         public IReadOnlyList<NotAppliedView> NotAppliedItems { get; private set; }
 
+        // ---- The IFC export's property sets: which parameters' sets the last new file from the database changed (P6) ----
+        public bool ShowPsets { get; private set; }
+        public string PsetsTitle { get; private set; }
+        public string PsetsText { get; private set; }
+        public bool PsetsOpen => _psetsOpen;
+        public IReadOnlyList<IfcPsetChange> PsetItems { get; private set; }
+        public bool ShowMorePsets { get; private set; }
+        public string MorePsetsText { get; private set; }
+
         // ---- Notes ----
         public bool ShowLastPull { get; private set; }
         public string LastPullText { get; private set; }
@@ -217,6 +230,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         public ICommand ApplyAllCommand { get; }
         public ICommand ToggleNotAppliedCommand { get; }
         public ICommand ToggleMissingCommand { get; }
+        public ICommand TogglePsetsCommand { get; }
         public ICommand CreateCommand { get; }
 
         /// <summary>The snapshot shown now.</summary>
@@ -236,6 +250,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
                 ShowUnlinked();
             else
                 ShowLinked(snapshot);
+            ShowPsetChangesOf(snapshot);
 
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
         }
@@ -244,12 +259,13 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         {
             CanCheckNow = ShowNoModel = ShowFileProblem = ShowSignIn = ShowSetup = ShowModel = ShowCounts = false;
             ShowBanner = BannerCanRetry = BannerOffersLink = ShowComparing = ShowUpToDate = ShowChanges = ShowMore = false;
-            ShowLastPull = ShowFooter = false;
+            ShowLastPull = ShowFooter = ShowPsets = ShowMorePsets = false;
             CanApply = ShowApplyWaits = ShowApplied = AppliedSomething = ShowNotApplied = ShowMissing = CanCreate = ShowMoreMissing = false;
             Where = When = FileProblem = SignInCardText = ProjectCode = ProjectName = LinkedLine = "";
             LinkedCount = LinkedLabel = WithoutIdCount = NotInProjectCount = "";
             BannerTitle = BannerText = UpToDateTitle = UpToDateText = ChangesTitle = MoreText = LastPullText = "";
             ApplyWaitsText = AppliedTitle = AppliedDetail = NotAppliedTitle = MissingTitle = MissingText = MoreMissingText = "";
+            PsetsTitle = PsetsText = MorePsetsText = "";
             WithoutIdColor = NotInProjectColor = "#0F1B2D";
         }
 
@@ -418,6 +434,26 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
                 MissingItems = report.MissingMaterials.Take(MaxRows).Select(material => new MissingMaterialView(material)).ToList();
             ShowMoreMissing = count > MissingItems.Count;
             MoreMissingText = ShowMoreMissing ? "… and " + Number(count - MissingItems.Count) + " more. Create… makes them too." : "";
+        }
+
+        // Whichever state the link is in, until the next file that changes any: the file is this computer's. A new list opens
+        // again, as it's news.
+        private void ShowPsetChangesOf(PaneSnapshot snapshot)
+        {
+            IfcPsetChanges psets = snapshot.PsetChanges;
+            if (psets == null)
+                return;
+            if (!ReferenceEquals(psets, _listedPsets))
+            {
+                _listedPsets = psets;
+                _psetsOpen = true;
+                PsetItems = psets.Changes.Take(MaxRows).ToList();
+            }
+            ShowPsets = true;
+            PsetsTitle = psets.Title.ToUpperInvariant();
+            PsetsText = psets.Text(snapshot.NowUtc, snapshot.TimeZone);
+            ShowMorePsets = psets.Changes.Count > PsetItems.Count;
+            MorePsetsText = ShowMorePsets ? "… and " + Number(psets.Changes.Count - PsetItems.Count) + " more." : "";
         }
 
         private void ShowCountsOf(ChangeReport report)

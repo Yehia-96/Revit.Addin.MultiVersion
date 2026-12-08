@@ -31,8 +31,10 @@ namespace MH.RevitTools.Database.Link
 
         private const string CategoriesQuery = "SELECT ParameterId, Category FROM revit.ParameterCategories;";
 
+        // No Target: where a parameter goes comes from its categories (PARAMETER_PREFIXES.md, P4), so Studio may drop it. Code
+        // and Pset for the IFC export's file (P6; Studio's 20261205104219_AddParameterPset).
         private const string ParametersQuery =
-            "SELECT ParameterId, Guid, RevitName, SetCode, GroupCode, Name, DataType, Unit, Target FROM revit.Parameters;";
+            "SELECT ParameterId, Guid, RevitName, SetCode, GroupCode, Name, DataType, Unit, Code, Pset FROM revit.Parameters;";
 
         // One batch, so the dictionary and the project's rows come in one round trip. The stamp is read
         // first and last: if it moved, something changed half-way and the read is repeated.
@@ -88,16 +90,6 @@ namespace MH.RevitTools.Database.Link
         }
 
         public StudioSettings GetStudioSettings() => Query(StudioSettingsQuery, null, ReadStudioSettings);
-
-        internal static LinkTarget ParseTarget(string text, int parameterId)
-        {
-            if (string.Equals(text, "Object", StringComparison.OrdinalIgnoreCase))
-                return LinkTarget.Object;
-            if (string.Equals(text, "Material", StringComparison.OrdinalIgnoreCase))
-                return LinkTarget.Material;
-            throw new LinkDatabaseException("Parameter " + parameterId + " has the Target \"" + text
-                + "\". This add-in knows only Object and Material.");
-        }
 
         private static bool IsDeadlockVictim(LinkDatabaseException error) =>
             error.InnerException is SqlException sql && sql.Number == DeadlockVictim;
@@ -239,7 +231,8 @@ namespace MH.RevitTools.Database.Link
             int name = reader.GetOrdinal("Name");
             int dataType = reader.GetOrdinal("DataType");
             int unit = reader.GetOrdinal("Unit");
-            int target = reader.GetOrdinal("Target");
+            int code = reader.GetOrdinal("Code");
+            int pset = reader.GetOrdinal("Pset");
 
             var parameters = new List<LinkParameter>();
             while (reader.Read())
@@ -256,8 +249,9 @@ namespace MH.RevitTools.Database.Link
                     TextOrNull(reader, name),
                     TextOrNull(reader, dataType),
                     TextOrNull(reader, unit),
-                    ParseTarget(TextOrNull(reader, target), parameterId),
-                    parameterCategories));
+                    parameterCategories,
+                    TextOrNull(reader, code),
+                    TextOrNull(reader, pset)));
             }
             return parameters;
         }

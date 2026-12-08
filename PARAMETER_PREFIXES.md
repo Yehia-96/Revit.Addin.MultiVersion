@@ -125,8 +125,8 @@ The contract between the three sessions.
 ### Data types and units
 - From the Revit "Datentyp" and "Einheit" columns (O and P), as the import maps them today: `[string]`, `[date]` and `[gpx]` text,
   `[integer]` integer, `[boolean]` yes/no, `[url]` URL; `[double]` number, or by its unit length (`[m]`, `[mm]`, `[cm]`), area
-  (`[m²]`, `[m2]`), volume (`[m³]`, `[m3]`) or angle (`[°]`, `[grad]`). Studio's master file maps them the same way, from I and
-  K as built (2026-12-04); the reply of that day asks it to go by O and P too (the log).
+  (`[m²]`, `[m2]`), volume (`[m³]`, `[m3]`) or angle (`[°]`, `[grad]`). Studio's master file maps them the same way, from O and P
+  since 2026-12-05, and leaves a row out where O is empty or unknown, as the import does.
 - Today's list has only `[-]` and `[m]`, and its database columns (I and K) say the same as O and P in every row. Where they
   differ, the row is wrong; Revit goes by O and P.
 
@@ -199,24 +199,37 @@ twice: those are the ones to split by group.
 - It asks first, naming what it deletes, and says to import all rows once afterwards so every value comes back.
 - Only the Planungsdatenbank import offers it, so a model on the Material-Bauteilliste isn't touched.
 - In a workshared model it needs every element it changes; it says which ones others hold.
-- The link's Check parameters uses the same code.
+- The link's Check parameters doesn't convert: it points to the import (Yehia, 2026-12-05). Since P4c it can delete the model's
+  old parameters, and the families' too (Yehia, 2026-12-05: "Please make it so it deletes also family parameters"); then its Add
+  puts the new ones in and Apply fills them where the database has the elements.
 
 ### The database link (2027)
 - It finds parameters by GUID, so it follows once Studio writes the new names and GUIDs. Nothing changes there.
-- Check parameters: on a model with old names the prefixed ones show as Missing, and the old ones match nothing. It gets the
-  conversion: "N parameters have old names" → Replace.
-- Bauteil_ID counts as there by its name, whatever its GUID, and is never offered for Replace (decision 15). Until then Check
-  parameters compares it by GUID like any other: since Studio's migration gave dev's Bauteil_ID the rule's GUID (2026-12-04), a
-  dev model set up from the old master file shows its Bauteil_ID with another GUID, and Replace would delete it with its values.
-  Not to be replaced before P4.
+- Check parameters: on a model with old names the prefixed ones show as Missing, and the old ones match nothing. It doesn't
+  convert (Yehia, 2026-12-05: "Then add the hint and leave the import to excel"): a hint over the list names the old names it
+  finds and points to the Excel import. Built in P4. A button beside the hint deletes them, the way Replace deletes its old ones
+  (Yehia, 2026-12-05: "it jsut needs to know that Typ is an old parameter"), and then the families' (Yehia, 2026-12-05: "Please
+  make it so it deletes also family parameters"). Built in P4c.
+- Bauteil_ID counts as there by its name, whatever its GUID, and is never offered for Replace (decision 15). Built in P4. Before
+  it, Check parameters compared it by GUID like any other: since Studio's migration gave dev's Bauteil_ID the rule's GUID
+  (2026-12-04), a dev model set up from the old master file showed its Bauteil_ID with another GUID, and Replace would have
+  deleted it with its values.
 - A parameter goes on elements, materials or both by its categories in `revit.ParameterCategories` (Material: on materials; any
   other: on elements), no longer by `revit.Parameters`' Target, which holds one (the database session's question 3,
-  2026-12-04). Studio keeps Target as it is until P4; it can go after.
+  2026-12-04). Built in P4; Studio can drop Target once P4 is installed (`DATABASE_LINK.md`, "Needs from the database", item 9).
 - The tests' copy of the views (`RevitViews.sql`, the stand-in tables) follows whatever Studio's migration changes. Studio's
   `20261204185038_RevitViewsNeedTheRevitName` (2026-12-04) has `revit.Parameters` and `revit.ParameterCategories` take only a
-  parameter with a Revit name (`NULLIF(LTRIM(RTRIM(p.RevitName)), N'') IS NOT NULL`), its RevitName trimmed: the copy takes the
-  two filters in P4.
+  parameter with a Revit name (`NULLIF(LTRIM(RTRIM(p.RevitName)), N'') IS NOT NULL`), its RevitName trimmed: the copy has
+  both since P4.
 - Compare with Excel compares by the prefixed names on both sides.
+- **The IFC's Pset file from the database** (Yehia, 2026-12-05: "we will use the Psets in the excel currently avaloibale and we will
+  want the link to apply that change so that the ifc session can read from it in the future"). Studio has the Pset in
+  `revit.Parameters` since 2026-12-05. Yehia wants the IFC export to choose the source (2026-12-05: "there should be two
+  checkboxes, one is always ticked, one of the checkboxes selects the Pset creation from excel and the other selects the Pset
+  creation from the database"), and asked whether the link or the IFC export should make the database's Psets. Recommended: the
+  link, with the import's writer (P2c), into a file of its own, `MH IFC Psets (database).txt` beside the import's
+  `MH IFC Psets.txt`; the export only chooses which file to read, and needs no database connection. Step P6, built on 2026-12-05
+  (Yehia: "Build both now"), as under "P6: what's built".
 
 ### Names written into the code
 They switch, from one list in each year's code. For the tools of P2b that list is `PrefixedNames`: a tool reads the prefixed name
@@ -292,8 +305,21 @@ start: today's has everything but the "database only" column, which comes in whe
   1a"), as under "P2d: what's built".
 - **P3. Converting a model** (the three years, walked in 2027 on a copy of a real model): the old parameters deleted, Bauteil_ID
   left as it is, then the import fills the new ones.
-- **P4. The link** (2027, `database-link`): Check parameters converts too and finds Bauteil_ID by its name; a parameter's place
-  by its categories; the library's names; the tests' views, once Studio's change is in dev.
+- **P4. The link** (2027, `database-link`): Check parameters points to the import where a model has old names, and finds
+  Bauteil_ID by its name; a parameter's place by its categories; the library's names; the tests' views, once Studio's change is
+  in dev. Built on 2026-12-05 (Yehia: "Proceed with P4."), as under "P4: what's built". Converting stays with the Excel import
+  (Yehia, 2026-12-05).
+- **P4c. The link deletes the old names** (2027, `database-link`): Check parameters deletes the model's project parameters with
+  5.3.x's names through Replace's steps, step 16's list included, so step 16 can be walked on a real model. Built on 2026-12-05
+  (Yehia: "Yes, build it"), as under "P4c: what's built". The families' too, built the same day (Yehia: "Build both now"), as
+  under "P4c: families too".
+- **P6. The link writes the IFC's file** (2027, once `revit.Parameters` has the Pset in dev; asked of the database session on
+  2026-12-05, `DATABASE_LINK.md`, "Needs from the database", item 10): with the writer the import uses (`IfcPsetFile`), from the
+  database's parameters, their categories and Psets, at each full read of the database, and only when the file would change.
+  Planned and built on Yehia's word once the column is in dev. The column is in dev since 2026-12-05, with the Parameter-ID as
+  `Code`: the rows are read in `Code` order, the sheet's, so a clash keeps the same row as the Excel's file. The file is
+  `MH IFC Psets (database).txt`, and the IFC export gets a tick box per source (the prompt of 2026-12-05). Built on 2026-12-05
+  (Yehia: "Build both now"), as under "P6: what's built".
 - **P5. Release** (Yehia's): the import in the three years together, as a new version. Everyone updates before converting a model,
   as an older version would bring the old names back. The link's part goes out with the link.
 
@@ -532,6 +558,270 @@ built". BT-1101-01 is the row to go by:
 
 **Walked** on 2026-12-04, with P2c's (Yehia: "everything works perfectly fine").
 
+### P4: what's built (2026-12-05)
+
+Built on Yehia's word ("Proceed with P4."), in the 2027 link and its library. Converting stays with the Excel import (Yehia,
+2026-12-05: "Then add the hint and leave the import to excel"): Check parameters points to it.
+- **A parameter's place by its categories** (`LinkParameter`, under tests): on materials where `revit.ParameterCategories` names
+  OST_Materials, on elements where it names any other category, on both where it names both. One without a category the add-in
+  knows counts as on elements, as before, and Check parameters says why it can't be added. `revit.Parameters`' Target is no
+  longer read. The change list, Apply, Compare with Excel and the pane's elements go by it; the values of a parameter on both
+  are listed on elements and on materials.
+- **The last pull kept on the PC** has a new layout (version 4, without Target): an older one is ignored, so the pane reads the
+  database again once after the install.
+- **Bauteil_ID by its name in Check parameters** (`ParameterCheck`, under tests; decision 15). Where the model has a parameter
+  called exactly `Bauteil_ID` or `Bauteil-ID` on the category (the names the pane and the import read), shared or not and
+  whatever its GUID, its row is Ready: "Found by its name; Bauteil_ID is never replaced." Replace never counts it. Where the
+  model has its own only on other categories, nothing is added beside it: "The model's own Bauteil_ID isn't on this category:
+  add the category to it in Manage → Project Parameters." With the database's GUID, or with none in the model, it's checked like
+  any other. The dialog's subtitle says so: "The link finds each parameter by its GUID from the master shared parameter file,
+  MH_Parameter.txt (date), and Bauteil_ID by its name."
+- **A hint where the model still has 5.3.x's names** (`ParameterCheck.OldNames`, `ParameterCheckTexts.OldNamesHint`, under
+  tests; added 2026-12-05). A model's shared parameter counts as an old name when neither its GUID nor its name is one of the
+  database's, and its name, or its name without the brackets at the end ("Beschreibung (Bauteilinformation)"), is a database
+  parameter's plain name; Bauteil_ID never counts. Then the banner over the list says, for example: "This model still has 5.3.x's
+  names. “Beschreibung (Bauteilinformation)” and “Dicke” are old names of database parameters. Convert the model first with Add
+  Parameters to Families and the Planungsdatenbank: it removes them and fills the new ones. Add here would put the new ones beside
+  them." It names three at most, then "and N more". A problem with the master file is said first, and after Add or Replace the
+  banner says what was done.
+- **The library's names:** nothing to switch. The change list and Compare with Excel go by the dictionary's name and set, not by
+  the Revit name, so the prefixes don't touch them; a stale example in a comment is updated.
+- **The tests' views** (`RevitViews.sql`, the stand-in tables): `revit.Parameters` and `revit.ParameterCategories` as Studio's
+  `RevitViewsNeedTheRevitName` has them, Target included, as Studio's still has it. The stand-in parameters have prefixed names,
+  one with spaces around it, and one has none, so it's left out with its values.
+- Dev's tests (LocalDB, so Yehia runs them in a normal window) also check that each Revit name is the set, group and name, but
+  Bauteil_ID's.
+- 1233 tests pass without the database; 2024 (Visual Studio's MSBuild), 2026 and 2027 compile. With the hint, 1235. Installed on
+  2026-12-05 with DATABASE_LINK.md's steps 15 and 16 (Yehia: "Yes revit is closed"); not walked yet.
+- **Reviewed** (2026-12-05): nothing critical or high. Its fixes are in: a model's parameter counts as its Bauteil_ID only under
+  exactly the names the pane and the import read (`bauteil_id` doesn't), and the database's Bauteil_ID is known by its name
+  even with spaces around it, as missing it would offer the model's for Replace. Kept as they are: a parameter without a known
+  category counts as on elements, as before; where a model has both spellings on different categories, the note names one of
+  them; the values of a parameter on both are compared on both sides in Compare with Excel, as they are in the database.
+
+**Walk** (Revit 2027, after the install, on dev; the model of P2's walk, linked to 1761-01 Ulm). BT-1101-01 is the row to go by:
+1. Open the Database pane: it reads the database (once anew, as the kept pull is of the older layout). BT-1101-01 and the
+   materials list their changes as before.
+2. Database → Check parameters: the subtitle ends "…, and Bauteil_ID by its name." The names are the prefixed ones. Bauteil_ID
+   is Ready; where the model's has another GUID than the database's, its note says "Found by its name; Bauteil_ID is never
+   replaced.", and the Replace button doesn't count it.
+3. The six names under "Open" (`REV-DAR-…`, `BAU-SPE-Betonstahl Mat.-ID`, `ADR-KAT-Adresse-ID`, `STA-KAT-Status_ID`) are Missing,
+   as expected until the sheet changes: leave them, don't Add.
+4. Compare with Excel, with the workbook of P2's walk: it opens and compares as before.
+5. If you have a model that wasn't converted yet (one 5.3.x imported into, linked): Check parameters shows the hint over the list,
+   naming a few of its old names, such as “Dicke”. Don't Add there; the import converts it.
+
+### P4c: what's built (2026-12-05)
+
+Built on Yehia's word ("Yes, build it"), in the 2027 link and its library. He asked for it: "the database link doesnt need to know
+if typ is either PRI-BES-Typ or MAT-SON-Typ, it jsut needs to know that Typ is an old parameter, becuase it doesnt have the prefix
+and happens to be in our parameters list, then offers it for deletion". It deletes and doesn't convert, so the decision above
+stands: the new parameters come from Add, their values from Apply.
+- **What counts as old:** the hint's names (`ParameterCheck.OldNames`, as under P4). Each goes the way Replace's old parameter goes,
+  with nothing bound in its place (`ParameterCheck.ToDeleteOld`, `ParameterToReplace.DeleteOnly`, under tests).
+- **The button** "Delete 15 old parameters…" sits beside the hint, only while there is one. The hint now reads: "This model still
+  has 5.3.x's names. “Bauteil”, “Bauteilgruppe”, “Bauteilnummer” and 12 more are old names of database parameters. Delete them
+  first: here, then Add the new ones and apply their values in the Database pane; or with Add Parameters to Families and the
+  Planungsdatenbank, which also removes them from families and fills the new ones. Add alone would put the new ones beside them."
+  (Since the families, below, it says where they are, and the import "also makes and fills the new ones".)
+- **The first question** (Revit's dialog, Keep as the default): "Delete 15 old parameters?", naming them (15 at most; all of them
+  under the details when there are more). It says their values go in every element and on every category; to check that none is
+  someone else's; that Add puts the new ones in and Apply fills them for the elements the database has; that old parameters inside
+  families stay; and that Undo puts everything back. Delete them / Keep them. (Since the families, below, it lists them too and
+  says how they go and come back.)
+- **Then Replace's steps, in their delete words:** where schedules or view filters use some, "Delete 2 parameters that 2 schedules
+  and a view filter use?", with Delete all 15 / Delete only the other 13 / Keep them. Where Revit would delete other elements with
+  some, the list "Delete old parameters": "Deleting 3 parameters also deletes 6 elements", with Delete 6 elements and the 15
+  parameters / Delete only the other 12 / Go through them in Revit / Cancel. Go through them in Revit opens step 16's window,
+  "Elements that would go with the old parameters", and its 3D view "MH Delete old parameters - elements it would delete"; nothing
+  is deleted then.
+- **In Revit** (`ParameterAdder.DeleteOld`): one transaction, "Delete old MH parameters", so one Undo, with a sub-transaction for each
+  parameter. One that changed since the check, or that would take an element that wasn't listed, stays; the others still go.
+- **Afterwards** the check runs again: the prefixed parameters are Missing, the hint is gone (or names what's left), and the banner
+  says "Deleted 15 old parameters. Add puts the new ones in, where they're missing; then apply their values in the Database pane.",
+  or "Deleted 13 old parameters, not all." with the reasons (three at most, then "And N more.").
+- Step 16's window says "Nothing was deleted." and, for a row whose element went, "… isn't in the model any more: it was deleted
+  since the list opened.", for Replace and for this alike.
+- 1276 tests pass without the database; 2024 (Visual Studio's MSBuild), 2026 and 2027 compile. Drawn off screen: the dialog with 15
+  old names, after deleting all of them and all but two, with the master file unreadable and after a failed read of the model; both
+  lists in their delete words. Installed on 2026-12-06, with the families, their guard and P6.
+- **Reviewed** (2026-12-05): nothing critical or high. Its fixes are in: the button is greyed out while the master file can't be
+  read, as Add couldn't put the new ones in afterwards, and its tip says so; Revit's answer to each parameter's commit is checked,
+  for Replace's swaps too; and where the model can't be read again after Add, Replace or a deletion, the banner says the list
+  couldn't follow, never that the change failed. Kept as it is: a colleague's shared parameter with a database parameter's plain
+  name, such as "Typ", counts as old too, by Yehia's rule; the first question names each one to check, and Undo brings them back.
+
+**Walk** (Revit 2027, after the install, on a copy of a model 5.3.x imported into, such as the one of the screenshot, linked;
+deleting takes values):
+1. Database → Check parameters: the hint over the list ends "…Add alone would put the new ones beside them.", with **Delete 15 old
+   parameters…** beside it.
+2. Click it: "Delete 15 old parameters?" names them. **Keep them** changes nothing.
+3. Click it again, **Delete them.** Where schedules or view filters use some, the next question names them, in delete words; where
+   Revit would delete other elements with some, the list "Delete old parameters" opens. If neither comes, the model has none of
+   either, and step 16 can't be walked on it.
+4. In the list, **Go through them in Revit:** step 16's walk (`DATABASE_LINK.md`, step 16), in "Elements that would go with the old
+   parameters". Nothing is deleted. Then open Check parameters again.
+5. Delete: the banner says what was deleted, the hint is gone, and the prefixed parameters are Missing. Undo (Ctrl+Z) brings all of
+   them back with their values, as the one step "Delete old MH parameters"; then redo it.
+6. **Add**, then Apply in the Database pane: BT-1101-01's new parameters get their values.
+7. The families: walked under "P4c: families too", as they go too since then.
+
+### P4c: families too (built 2026-12-05)
+
+Yehia, 2026-12-05: "Please make it so it deletes also family parameters, values can always be replaced because we have the data
+either in the excel or database." Planned the same day; built on his word ("Build both now"), in the 2027 link and its library.
+- **Found** as the Excel import finds them (P3, `PreviousParameters`; here `FamilyParameterScan`): a loadable family's own shared
+  parameters, seen on a placed instance that has a Bauteil_ID, as only those families got 5.3.x's parameters. A manufacturer's
+  family that never got a Bauteil_ID keeps its own "Typ", whose values are in neither the Excel nor the database. In-place and
+  system families have no family to clean. The same rule for an old name as the model's (`ParameterCheck.OldInFamilies`, under
+  tests). A family's parameter with the GUID of one the model has as a project parameter is the model's: it's left out at first,
+  and found again once the model's has gone.
+- **Shown:** the hint says where they are, "…are old names of database parameters, in the model and in 6 families." ("in a
+  family"; "in 6 families" when the model's are gone), and ends "…or with Add Parameters to Families and the Planungsdatenbank,
+  which also makes and fills the new ones. Add alone would put the new ones beside them." The button counts all of them, "Delete
+  33 old parameters…".
+- **The first question** lists the model's under "In the model:", then each family on a line under "In 6 families:", e.g.
+  "• Konsole: “Breite”, “Dicke”, “Hersteller” and 2 more" (10 families at most; then all of them under the details). It says:
+  "Each family is opened, cleaned and loaded back, keeping the project's type values; one that has one of the model's old
+  parameters too loses it as well. Undo puts the model's back in one step, and each family's in one of its own. Schedules and
+  view filters are asked about for the model's, not the families': check those afterwards." One family's one parameter: "Delete
+  “Typ” from the family “Schalungsanker”?"
+- **Deleted** in two parts. The model's first, through Replace's questions and step 16's list as before: Keep them, Cancel or
+  Go through them in Revit stops it all, families included. Then the model and its families are read again, and each family
+  with old parameters is opened, cleaned (one step, "Remove old MH parameters"), loaded back keeping the project's type values,
+  and closed without saving a file (`FamilyParameterCleaner`). A family that fails is named and keeps them, e.g. "Ankerschiene
+  HTA: it couldn't be loaded back, so it keeps its old parameters.", and the others still go.
+- **Undo:** the model's part is one step, "Delete old MH parameters"; each family's loading back is one of its own, as with the
+  import (P3).
+- **The banner:** "Deleted 15 old parameters from the model and 19 from 6 families." ("…from a family", "…from 3 families" when
+  the model had none), then what didn't go, as before.
+- **Time:** each family is opened and loaded back, a few seconds each; the cursor waits.
+- 1302 tests pass without the database (with P6's); 2024 (Visual Studio's MSBuild), 2026 and 2027 compile. Drawn off screen: the
+  dialog with the model's and six families' old names, after deleting all of them, after one family failed and the model kept
+  two, with only families left, and with one family. Installed on 2026-12-06, with the guard (below).
+- **Reviewed** (2026-12-05, with P6): nothing critical. Its fixes are in: a family that fails in any other way is named too, and
+  the others still go; one that won't close after loading back still counts; the question says that schedules and view filters
+  are asked about for the model's only (above). Kept as it is, and put to Yehia: a family's parameter is old by its name, as the
+  model's are by his rule, so a manufacturer's family that got a Bauteil_ID loses a "Länge" of its own too, values the Excel and
+  the database don't have. The question names each family's, Keep is the default, and Undo brings it back. The import's
+  converting (P3) does the same with the workbook's names. Also kept: the families are read again at each check of the dialog,
+  which only a very large model would notice.
+- **The guard** (2026-12-06; Yehia: "I want you to add a guard but don't skip those parameters, the guard should instead simply
+  rename the family parameter and retain the value", then "Pleas just make it rename it to the parameter name with prefix"): an
+  old parameter the family uses itself isn't removed, as its formulas and dimensions would go with it. Uses
+  (`FamilyParameterUses`): it has a formula, it's named in another one's formula (as a whole name, any case: `FormulaText`, under
+  tests), it labels a dimension or an array or reports one, or a nested family's, a material's or a visibility parameter is
+  linked to it. It becomes the database's parameter of its name, prefix and all: "Länge" and "Länge (Abmessungen)" become
+  "PRI-ABM-Länge", shared, with the database's GUID from the master file's copy, as Add would put it in (`OldParameterTarget`,
+  under tests; its whole name first, as a database name may have brackets of its own). Where the database has several of that
+  name, the family's category decides; one on materials only is left out, and so is Bauteil_ID. Revit's ReplaceParameter swaps it in place, instance or type as it was, and carries its formulas,
+  dimensions and links over. Its values in the model are read by the old GUID before the family is loaded back, each instance's
+  for an instance parameter and each type's for a type parameter (`KeptParameterValues`), and put back by the database's GUID
+  after it, in the family's one Undo step ("Remove old MH parameters: Konsole"); also over a value Apply had given the model's
+  own already, so the pane then shows where it differs from the database. One the family works out itself, by a formula or a
+  dimension, is left to it. If a value can't be put back, as on an element someone else has in a workshared model, the whole
+  family is undone and named, e.g. "Konsole: Revit refused the value of “Länge” on the element with id 123456 (…), so it keeps
+  its old parameters." Check parameters and the IFC export take it for the database's parameter, not an old one.
+- **When it stays** as it is, named, while the family's other old ones still go: "Konsole: “Länge” stays: the family uses it,
+  and …" with "…the family has “PRI-ABM-Länge” already." (Revit takes no second parameter of one name or GUID in a family, such
+  as when the import put the new one in), "…“PRI-ABM-Länge” holds another kind of value (Number, not Length)." (a formula or a
+  dimension needs the same kind), "…the model has “PRI-ABM-Länge” as an instance parameter, the family as a type one." (Revit
+  takes the model's for the family's elements, so the kept values would have nowhere to go), "…the database has several of that
+  name, none of them on the family's category: …", "…“PRI-ABM-Länge” isn't in the master shared parameter file yet.", "…Revit
+  couldn't open the copy of the master shared parameter file." or "…Revit refused to rename it (…)." Closed worksets are only
+  named when nothing else stands in the way. Revit's shared parameter file is the copy from the first family that needs it, read
+  afresh for each, then the user's own again (`MasterFileDefinitions`, Add's own way).
+- **Closed worksets:** their elements can't be read, so while any is closed an instance parameter the family uses stays as it
+  is: "Konsole: “Länge” stays: the family uses it, and the values of elements in closed worksets couldn't be kept. Open all
+  worksets, then delete again." Type parameters and the family's other old ones still go.
+- **Groups:** a value put back on an element in a group with copies elsewhere may be refused by Revit; then the family is undone
+  and named with Revit's reason, as above.
+- **Its texts:** the question adds "Where a family uses one itself, in a formula, a dimension or a nested element, it's renamed
+  instead, to the database's name with its prefix, and keeps its values." ("Where the family uses it itself" for one family and
+  one parameter), and with families only it ends "Undo puts the family back." or "Undo puts each family back in a step of its
+  own." The banner: "Deleted 3 old parameters from 2 families. Renamed 1 that its family uses, keeping its values: “Länge” to
+  “PRI-ABM-Länge” in Anker. Add puts the new ones in, …" (three named, then "and N more").
+- **Not seen:** a family nested as shared in another is cleaned on its own, so a host family's link to its old parameter goes.
+- **First built** (2026-12-06) as the family's own "Länge Familie", no longer shared; changed the same day on Yehia's word above.
+  That one was reviewed (nothing critical; its fixes are in: closed worksets and reporting parameters, a name in a formula found
+  as a whole name, plainer problem texts) and installed in 2027 with P4, the hint, steps 15 and 16, P4c and P6.
+- With the database's name: 1335 tests pass without the database; 2027 compiles (2024 and 2026 have neither the link nor its
+  library). Left to the walk: whether Revit's swap carries another parameter's formula over to the new name, dashes and all, as
+  its docs say. If it doesn't, Revit refuses and the parameter stays, named, with nothing lost. Not installed, walked or
+  committed.
+- **Reviewed** (2026-12-06): nothing critical. Its fixes are in: the model's binding of the other kind (above), the whole name
+  before the plain part, the master file read afresh for each family, and closed worksets named last. Kept as they are: a value
+  Revit works out itself, by a formula, isn't put back, as it comes out the same; a family with only renamed parameters isn't
+  in "from N families", which counts deletions, and the banner names it with its renamed one; loading a family back has no
+  handler of its own for Revit's messages, as with the import (P3), so a message Revit shows then is for the walk to note.
+
+**Walk** (Revit 2027, after the install, on a copy of a model 5.3.x imported into, linked; deleting takes values):
+1. Database → Check parameters: the hint ends its first sentence "…in the model and in N families.", and the button counts both.
+2. Click it: the question lists the model's, then each family with its old names. **Keep them** changes nothing.
+3. **Delete them**, through the questions as in P4c's walk. The cursor waits while the families are opened and loaded back.
+4. The banner says how many went from the model and from how many families; the hint is gone. Edit one of the families: its old
+   parameters are gone, and its types kept their values in the model.
+5. Undo (Ctrl+Z) takes back one family at a time, then the model's in one step.
+6. Add, then Apply in the Database pane, as in P4c's walk.
+7. The guard. Beforehand, in one family with an old parameter of a length, such as "Länge": use it in another parameter's
+   formula (the case to see), and if you like label a dimension with it too; load the family back, keeping the values. Then
+   Delete old parameters: the banner says "Renamed 1 that its family uses, keeping its values: “Länge” to “PRI-ABM-Länge” in …".
+   Edit the family: "PRI-ABM-Länge" is a shared parameter, and the formula (and the dimension) uses it. In the model, each
+   instance or type shows under "PRI-ABM-Länge" the value it had under "Länge", Check parameters doesn't count it as old, and the
+   pane shows where it differs from the database. One Ctrl+Z puts the family back as it was.
+
+### P6: what's built (2026-12-05)
+
+Built on Yehia's word ("Build both now"), in the 2027 link and its library, with Studio's `AddParameterPset` in dev.
+- **The file:** `%LOCALAPPDATA%\MH\RevitTools\MH IFC Psets (database).txt`, beside the import's `MH IFC Psets.txt`, written by the
+  import's own writer (`IfcPsetFile`, shared source), so both follow P2c's rules: a block per Pset and side, a line per
+  parameter. Its second line says where from: "# from the MH database CADSQL · MH_Database (read 2026-12-05 14:02)".
+- **From the database's parameters** (`DatabaseIfcPsets`, under tests): each as the sheet's row would be, in Parameter-ID
+  (`Code`) order, so of two that clash the same one stays as in the Excel's file. Its categories give the side (OST_Materials:
+  IfcMaterial; any other: IfcElement; both: both), and Coordinates is the sheet's [gpx], text. Left out and said, as the Excel's
+  are, with the Parameter-ID ("MH database, Nr 00040: …"): a parameter whose Revit name isn't its set, group and name, and one
+  with a Pset but no category the views know.
+- **When:** the Database pane writes it each time it reads the database anew (not from the pull kept on the PC), on its own
+  thread once the pane has the news, and only when the property sets would change: the first lines' dates don't count. A
+  database that gives no parameters, none with a Pset, or none that can go into the IFC leaves the file as it is, as the export
+  would drop every property set it had from it. A file that can't be written, as when the export has it open, is tried again at
+  the next check. What it did and what it left out go to the add-in's trace, as the pane's other background notes do.
+- **The pull kept on the PC** has a new layout (version 5, with each parameter's Code and Pset): an older one is ignored, so the
+  pane reads the database again once after the install.
+- **Release:** the link now reads `Code` and `Pset` from `revit.Parameters`, so Studio's `20261205104219_AddParameterPset` has to
+  be on CADSQL before the link's release.
+- **The IFC export** reads the file its Property sets tab has ticked: the IFC session's part (the prompt of 2026-12-05). Until it
+  has the tick boxes, it reads the Excel's only.
+- Dev's tests (LocalDB, so Yehia runs them in a normal window) check that the views give Code and Pset trimmed, and that dev's
+  parameters have a five-digit Parameter-ID and most of them a Pset.
+- 1302 tests pass without the database; 2024 (Visual Studio's MSBuild), 2026 and 2027 compile. Installed on 2026-12-06, with the
+  families' guard.
+- **Reviewed** (2026-12-05, with the families): its fixes are in, the three last points under "When" above.
+- **Which property sets changed** (2026-12-06; Yehia: "a section that gives feedback of the Pset, if the Pset has changed for
+  some parameters, it states them"): when the pane writes the file anew, it compares it with the one before (`IfcPsetChanges`,
+  under tests) and lists, in a section of its own at the bottom of the Changes tab, each parameter by its Revit name whose
+  property set changed: "Bauteilinformation → Geometrie", "now in Geometrie" (it wasn't in the file), or "no longer in a
+  property set (was in Bauteilinformation)". Its title is "IFC property sets changed · N parameters", with "Written to “MH IFC
+  Psets (database).txt” today 14:32." under it; it opens by itself, its title closes it, and it stays until a new file changes
+  any again, or Revit closes. Only the property sets count: a type, the order or the first lines don't, and a parameter on
+  elements and materials counts once. Nothing on the first file (there was none before), nor when it couldn't be written. The
+  trace has the same lines. Reviewed: nothing important (kept as meant: a later file that changes no set leaves the list as it
+  was; a renamed parameter shows twice, "now in" and "no longer in"). 1347 tests pass; 2027 compiles, nothing deployed: Yehia
+  builds and installs it ("I'll build and install"). Not walked or committed.
+
+**Walk** (Revit 2027, after the install, on dev):
+1. Open the Database pane on a linked model, so it reads the database: `%LOCALAPPDATA%\MH\RevitTools\MH IFC Psets
+   (database).txt` is there, its second line "# from the MH database … (read …)".
+2. Put it beside `MH IFC Psets.txt` from an import of a workbook of the same day: below the first two lines they're the same,
+   but for the six names under "Open".
+3. Close and open the pane again: the file's "Date modified" stays, as nothing changed.
+4. Once the IFC session has its tick boxes: tick the database's, export, and the MH property sets are there as with the Excel's.
+5. Which property sets changed: in Studio (dev), give one parameter another Pset, and one without a Pset a Pset; then Check now
+   in the pane. At the bottom of the Changes tab, "IFC PROPERTY SETS CHANGED · 2 PARAMETERS" lists them ("A → B" and "now in
+   B") with "Written to … today HH:MM". Its title closes and opens it. Check now again: the section stays as it is, and so does
+   the file's "Date modified". Take the Pset back off the second one: the section now says "no longer in a property set (was in
+   B)" for it.
+
 ### Order across the sessions
 Who starts first doesn't matter: the GUIDs come from the names, so no session waits for another. Only these follow each other:
 1. The IFC session's prompt goes out after Yehia's walk of P2 and P3, brought up to date (Yehia, 2026-12-02: "Yes update the prompt
@@ -544,7 +834,8 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
    Psets and the add-in's "database only" wait for it.
 3. Studio's part is in dev before P4. At the office, Studio's release with the prefixed names and the new GUIDs comes before the
    link's, so the office's database never has the old ones. The database session's plan agrees (2026-12-04): one step, built in
-   dev on Yehia's word, before P4. It's in dev since 2026-12-04 (its step 22, not yet committed there).
+   dev on Yehia's word, before P4. It's in dev since 2026-12-04 (its step 22, committed and pushed on 2026-12-05, ProjectsApp
+   2c50f22).
 
 ## What the other sessions do
 
@@ -573,22 +864,30 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
     The row's own product cells are only compared, and refused without a Produkt-ID.
   - Dates are text, `2027-03-31`, as the import writes them.
   - Studio can later write the IFC's file beside the master file, with `MH-PSETS.md` as the contract.
-- **Built** (2026-12-04, its step 22, in dev MH_Database, not yet committed there; reported through Yehia):
+- **Built** (2026-12-04, its step 22, in dev MH_Database; committed and pushed on 2026-12-05, ProjectsApp 2c50f22; reported
+  through Yehia):
   - RevitName and its GUID by the rule, stored in `dbo.Parameters` (RevitName, SharedParameterGuid) and set by one C# rule on
     every import and edit. The plan's test GUIDs all match. Only a parameter with a Revit category, a set and group, and a name
     Revit takes has a Revit name; of two the rule would name alike, Studio refuses the second and its import leaves it out.
   - Catalog → Parameters shows the Revit name read-only and asks before a save that renames a parameter in Revit (the warning
-    asked for). A column N that isn't the rule's is listed; today only Bauteil_ID's row.
+    asked for, given whether the parameter has values or not). A column N that isn't the rule's is listed; today only Bauteil_ID's row.
   - Migration `20261204185038_RevitViewsNeedTheRevitName`: `revit.Parameters` and `revit.ParameterCategories` take only a
     parameter with a Revit name; `revit.ObjectValues` and `revit.MaterialValues` follow, as they join them.
   - Dev: 116 parameters in `revit.Parameters`, all prefixed, none with a suffix, the two Material-IDs among them, Bauteil_ID with
-    the rule's GUID, Token out. Studio rewrites dev's master file when it next starts there.
-  - Data types: one type and unit per parameter, from I and K, not O and P as planned; a row whose O or P differs is listed in
-    its import's preview (none today). It would keep O and P too if Revit must go by them even then.
-  - The doubled rows: the first Parameter-ID stays, the second is listed and left out. Target stays until P4; the master file
-    keeps its groups.
+    the rule's GUID, Token out (deleted from dev on 2026-12-05). Studio rewrites dev's master file when it next starts there. Each Revit name and GUID is there
+    once, as in `dbo.Parameters` (a unique index on the GUID) and in the master file's 116 PARAM lines (checked 2026-12-05).
+    Six of the 116 have names the sheet no longer gives (under "Open").
+  - Data types: one type and unit per parameter, first from I and K; from O and P since 2026-12-05 (the reply), read as the
+    add-in reads them: an empty or unknown O leaves the row out, never I instead; an empty P or `[-]` is no unit. A difference
+    from I or K is listed in its import's preview ("the Revit one is used"), and so is an empty P where K has a unit ("… so
+    there is none"); none today. Its import of today's sheet gives 110 parameters, as before.
+  - The doubled rows: the first Parameter-ID stays, the second is listed and left out. Target stays until P4 is installed
+    (`DATABASE_LINK.md`, "Needs from the database", item 9); the master file keeps its groups.
   - Waiting for the manager's workbook: the Pset (column Q), "database only", several categories in a cell, and the IFC's file
     beside the master file.
+- **Asked on 2026-12-05** (the prompt through Yehia): store column Q as each parameter's Pset as the sheet has it today, list a
+  row that breaks the rules under "Psets" and keep it, and send it as `revit.Parameters.Pset`, for P6. Studio needn't write the
+  IFC's file: the link does. "Database only" and several categories in a cell still wait for the manager.
 
 **The IFC custom export session:**
 - Models carry the prefixed names (from the Excel import, later the link), with the GUIDs from the rule.
@@ -598,6 +897,21 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
 - It proposes where material parameters go: the material's property sets or the element's.
 - The mapping comes from the Parameterliste now and the database later; it says what it needs, e.g. a file in Revit's user-defined
   property set format, which Studio could write next to the master file.
+- **Built: two sources (its I8; reported through Yehia on 2026-12-06):** installed in his Revit 2026 and 2027, not committed. Its
+  `MH-PSETS.md` has the texts, section 1 "Two sources: the Excel or the MH database" and section 8 "Two sources (I8)".
+  - The choice is kept with the model's copy of the property sets: an optional source in the copy's JSON, none meaning the Excel.
+    The tick shows the copy's source, else the Excel; a tick alone changes nothing. Create and Update read the ticked file and
+    record its source.
+  - It shows the file's path and its header, and uses our missing-file text word for word. "This model's property sets came from
+    the Excel (Planungsdatenbank). Update from the file to take those of the MH database instead: …"; "Made on 2026-12-05 10:30
+    from the MH database"; the message title "Property sets now from the MH database".
+  - The bar compares with the file of the copy's own source, and the report names the source.
+  - One change to our list: its old-names check reads the ticked source's file only while the model has no copy; after that, the
+    copy's names.
+  - Its question, whether the link converts old names too, as its line says "A model set up from the Planungsdatenbank gets
+    converted by its import.": not as the import does, answered in the reply (scratchpad `prompts\ifc-reply-2026-12-06.md`,
+    corrected for the guard's prefixed names). The link deletes them (P4c), and Add and Apply put in and fill the new ones; one
+    a family uses itself becomes the database's parameter, which their check takes for one, not an old name.
 
 ## Open
 
@@ -608,6 +922,19 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
   `PRJ-KAT-Projektunternummer`, `IDE-DAR-Darstellung-ID`, `REV-DAR-Bezeichnung`, `IDE-DAR-Oberfläche-Ansicht_ID` and
   `IDE-DAR-Oberfläche-Schnitt_ID` (listed as Allgemeines Modell). The import goes by the sheet, as before, but the link and the IFC
   go by the Kategorie, so it should name what's meant, both where both are (`Allgemeines Modell; Material`).
+- **Six names differ between dev and the sheet** (the database session, 2026-12-05). The sheet puts these IDs in the IDentifier
+  Pset; dev has them under its earlier names:
+  - Nr 81, 83 and 84 are `IDE-DAR-Darstellung-ID`, `IDE-DAR-Oberfläche-Ansicht_ID` and `IDE-DAR-Oberfläche-Schnitt_ID` in the
+    sheet, `REV-DAR-…` on dev; Nr 114 is `IDE-SPE-Betonstahl Mat.-ID`, on dev `BAU-SPE-Betonstahl Mat.-ID`. Studio's matrix of
+    Pset-ID and Parametergruppen-ID doesn't allow IDE with DAR or SPE, so its import leaves these four out (110 parameters, where
+    the add-in takes 114).
+  - Nr 63 and 76 repeat Nr 59's and Nr 1's names in the sheet (the doubled rows); dev keeps them as `ADR-KAT-Adresse-ID` and
+    `STA-KAT-Status_ID`.
+  - So the link shows the six as missing on a model set up from the sheet, and the link and the import make two parameters for
+    one column. None of the six has a value on dev; 00114 sends one built value (an object's Betonstahl, Studio's step 17).
+  - Studio won't allow IDE with DAR or SPE as exceptions (Yehia, 2026-12-05, through the database session), so the sheet has to
+    change: Yehia takes the rows to the manager, with the report made for it on 2026-12-05. Best settled before the import's
+    release (P5), as models carry the sheet's names after it. The add-in reads the sheet, so it has nothing to change.
 - **Later:** the product families in Studio's folders, if they carry the old names. For now they're converted inside each model.
 - **Empty cells make no parameter** (found 2026-12-03, as it has been since 5.2): the import adds to an element only the parameters
   its row has a value for, as a blank cell is left out of the row so it never blanks what a modeller typed in Revit. In that day's
@@ -740,3 +1067,76 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
     Check parameters can add none ("Needs the master shared parameter file"). The reply asks which two they are.
   - Data types: the reply asks Studio to go by O and P for Revit too, as the add-in does, so one GUID never gets two types.
   - The views: `RevitViews.sql` takes Studio's two filters in P4.
+- **2026-12-05, the database session's answer** (Yehia passed it on). 1. Studio takes the Revit types from O and P now, read as
+  the add-in reads them (checked: `ParameterList` also leaves a row out whose O is empty or unknown). 2. Not two extra: dev has
+  six names the sheet doesn't give and the sheet four that dev doesn't (116 − 6 + 4 = 114), under "Open". No GUID is doubled:
+  each Revit name and GUID is once in `revit.Parameters`, `dbo.Parameters` and the master file, so the guess above was wrong.
+  Checked on the copy of the workbook: the six rows are as it says, all `[integer]` or `[string]`, Allgemeines Modell, in
+  IDentifier. 3. The Pset and "database only" wait for the manager's workbook, agreed.
+- **2026-12-05, the six names go to the manager** (Yehia: "For now leave this point open until I discusss with the manager but
+  give me a .md pointing at the conflicted rows and the parameters that make this issue with a small description. Proceed with
+  P4."). The .md went to Yehia. The database session's final report replaced its earlier note: step 22 is committed and pushed
+  (ProjectsApp 2c50f22); an empty P where K has a unit is listed too; "Token" is deleted from dev; and Studio won't allow IDE
+  with DAR or SPE as exceptions (Yehia), who takes the rows to the manager. So the sheet has to change (under "Open"); the .md
+  says so now.
+- **2026-12-05, P4 built** (Yehia: "Proceed with P4."), as under "P4: what's built", but for converting in Check parameters,
+  asked under "Open". 1233 tests pass without the database; 2024, 2026 and 2027 compile; nothing installed yet. Studio can drop
+  Target once P4 is installed (`DATABASE_LINK.md`, "Needs from the database", item 9).
+- **2026-12-05, converting stays with the Excel import.** Yehia asked whether the link should convert old names for now and lose
+  the feature once the office uses the link. Recommended not to: the link can't tell 5.3.x's old names, as the import works them
+  out from the workbook's columns and the sets' full names, which the database doesn't send; and converting deletes values the
+  database may not have. Yehia: "Then add the hint and leave the import to excel." Built: the hint, as under "P4: what's built".
+  1235 tests pass without the database; 2024, 2026 and 2027 compile; nothing installed yet.
+- **2026-12-05, Psets from today's column Q** (Yehia: "we will use the Psets in the excel currently avaloibale and we will want the
+  link to apply that change so that the ifc session can read from it in the future, if the manager changes the column, this will
+  be an easy fix correct?"). The prompt for the database session asks for `revit.Parameters.Pset` (above); the link's part is P6.
+  Answered: new values in the column need no change anywhere, only a new import in Studio (and the Excel import reads them at
+  once); a new title or another column changes the one title each import looks for.
+- **2026-12-05, P4's walk, point 5 seen.** On a model 5.3.x imported into, Check parameters shows the hint: “Bauteil”,
+  “Bauteilgruppe”, “Bauteilnummer” and 12 more (Yehia's screenshot: "This message appears, which indicates that therere old
+  parameters and they are being detected"). He asked whether a conflict keeps Replace away. It doesn't: Replace only swaps a
+  parameter of exactly a database parameter's name, and old names are the import's to convert, as decided above. Points 1 to 4
+  aren't reported yet.
+- **2026-12-05, P4c: the link deletes the old names.** Yehia: "How about this, the database link doesnt need to know if typ is
+  either PRI-BES-Typ or MAT-SON-Typ, it jsut needs to know that Typ is an old parameter, becuase it doesnt have the prefix and
+  happens to be in our parameters list, then offers it for deletion, same applies for any old parameter...and so we can make the
+  link delete old parameters and go through the same window and logic as step 16 so we can test step 16?" Planned: a button
+  beside the hint; the model's own project parameters only (families stay the import's); Replace's questions and step 16's list
+  in delete words; then Add and Apply. Yehia: "Yes, build it". Built and reviewed as under "P4c: what's built": 1276 tests pass
+  without the database; 2024, 2026 and 2027 compile; not installed yet.
+- **2026-12-05, the Psets are in the database** (the database session's report, through Yehia): `DATABASE_LINK.md`'s item 10 is
+  built, in dev, walked by Yehia, committed and pushed (ProjectsApp 3da2724, `20261205104219_AddParameterPset`):
+  `dbo.Parameters.Pset`, and `revit.Parameters` gives `Pset` and the Parameter-ID as `Code`, to be read `ORDER BY Code`. On dev
+  110 of the 116 rows have one; Studio's preview lists the same 9 clashes as P2c's file. Studio doesn't check two of our rules
+  (a `[double]` in a unit the IFC has no type for; a name starting with `#` or `PropertySet:`), which changes nothing on today's
+  sheet. Studio doesn't write a Pset file, and the Pset is read-only there for now.
+- **2026-12-05, who makes the database's Psets.** Yehia: "the Pset creation from the database link, should the link do it or the
+  ifc custom export session? If it's the custom export session I need you to create a prompt to inform the session about this
+  and that it should add the database link as an option, so that in the Pset tab in the IFC navigator window there should be two
+  checkboxes, one is always ticked, one of the checkboxes selects the Pset creation from excel and the other selects the Pset
+  creation from the database". Recommended the link, as under "The database link (2027)". The tick boxes are the IFC session's
+  either way, so a prompt for it is drafted on that basis (scratchpad `prompts\ifc-psets-from-database-2026-12-05.md`), reading
+  "one is always ticked" as exactly one at a time, Excel until someone picks the database.
+- **2026-12-05, families too.** Yehia: "Please make it so it deletes also family parameters, values can always be replaced
+  because we have the data either in the excel or database." Planned as under "P4c: families too"; waiting for his OK.
+- **2026-12-05, both built.** Yehia asked "What's P6?" (answered: the link writes the IFC's Pset file from the database), then:
+  "Build both now". Built: the families as under "P4c: families too", P6 as under "P6: what's built". Reviewed, and its fixes
+  in; 1302 tests pass without the database; 2024, 2026 and 2027 compile; the dialog drawn off screen with families. Not
+  installed, walked or committed. Put to Yehia: a manufacturer's family with a Bauteil_ID loses its own parameters of a
+  database name too.
+- **2026-12-06, the guard.** On the review's point that a family's old parameter can be in its own formulas or dimensions, Yehia:
+  "Yes revit is closed and I want you to add a guard but don't skip those parameters, the guard should instead simply rename the
+  family parameter and retain the value". Built as under "P4c: families too": renamed "… Familie" (not "(Familie)", as Revit's
+  formulas don't read brackets), its values put back in the family's Undo step. Reviewed, and its fixes in; 1328 tests pass;
+  2024, 2026 and 2027 compile. Installed in 2027 with everything since P4 (58 files in each add-in folder). Not walked or
+  committed.
+- **2026-12-06, the IFC session's two sources (I8).** Its report came through Yehia, as under "What the other sessions do". Its
+  question, whether the link converts old names too, is answered in the reply drafted for it.
+- **2026-12-06, the guard with the database's names.** Yehia: "Pleas just make it rename it to the parameter name with prefix".
+  A family's used old parameter now becomes the database's (“Länge” to “PRI-ABM-Länge”), shared with its GUID from the master
+  file's copy, instead of "Länge Familie"; its values are put back by that GUID. Built as under "P4c: families too"; reviewed,
+  and its fixes in; 1335 tests pass; 2027 compiles. The IFC reply corrected to match. Not installed, walked or committed.
+- **2026-12-06, the property sets' changes in the pane.** Yehia: "I'll build and install, a very small thing that needs to be
+  added, a section that gives feedback of the Pset, if the Pset has changed for some parameters, it states them..you get it?"
+  Built as under "P6: what's built" ("Which property sets changed", walk step 5); reviewed, nothing important; 1347 tests
+  pass; 2027 compiles, nothing deployed, as Yehia builds and installs it himself. Not walked or committed.

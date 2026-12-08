@@ -6,11 +6,14 @@ using System.Linq;
 namespace MH.RevitTools.Database.Link
 {
     /// <summary>
-    /// One dictionary parameter that goes to Revit. In Revit the add-in finds it by
-    /// <see cref="Guid"/>, never by name.
+    /// One dictionary parameter that goes to Revit. In Revit the add-in finds it by <see cref="Guid"/>, never by name;
+    /// only Bauteil_ID goes by its name (PARAMETER_PREFIXES.md, decision 15).
     /// </summary>
     public sealed class LinkParameter
     {
+        /// <summary>Revit's category of materials, as <c>revit.ParameterCategories</c> names it.</summary>
+        public const string MaterialsCategory = "OST_Materials";
+
         public LinkParameter(
             int parameterId,
             Guid guid,
@@ -20,8 +23,9 @@ namespace MH.RevitTools.Database.Link
             string name,
             string dataType,
             string unit,
-            LinkTarget target,
-            IEnumerable<string> categories)
+            IEnumerable<string> categories,
+            string code = null,
+            string pset = null)
         {
             ParameterId = parameterId;
             Guid = guid;
@@ -30,9 +34,13 @@ namespace MH.RevitTools.Database.Link
             GroupCode = groupCode ?? "";
             Name = name ?? "";
             DataType = dataType ?? "";
-            Unit = string.IsNullOrWhiteSpace(unit) ? null : unit.Trim();
-            Target = target;
+            Unit = TrimmedOrNull(unit);
             Categories = new ReadOnlyCollection<string>((categories ?? Enumerable.Empty<string>()).ToList());
+            Code = TrimmedOrNull(code);
+            Pset = TrimmedOrNull(pset);
+            IsOnMaterials = Categories.Contains(MaterialsCategory, StringComparer.Ordinal);
+            IsOnElements = Categories.Count == 0
+                || Categories.Any(category => !string.Equals(category, MaterialsCategory, StringComparison.Ordinal));
         }
 
         public int ParameterId { get; }
@@ -44,8 +52,7 @@ namespace MH.RevitTools.Database.Link
         public Guid Guid { get; }
 
         /// <summary>
-        /// The name Revit shows, e.g. "Dicke", with a suffix only where plain names clash on one category,
-        /// e.g. "Beschreibung (Bauteilinformation)". The plain name until Studio has settled one.
+        /// The name Revit shows: its set, group and name, e.g. BAU-GEO-Dicke, and Bauteil_ID as it is (PARAMETER_PREFIXES.md).
         /// </summary>
         public string RevitName { get; }
 
@@ -62,9 +69,33 @@ namespace MH.RevitTools.Database.Link
         /// <summary>Spelled like the Excel's Einheit (m, cm, mm, m2, m3, grad); null when there is none.</summary>
         public string Unit { get; }
 
-        public LinkTarget Target { get; }
-
         /// <summary>The Revit categories it goes on, as BuiltInCategory names such as OST_GenericModel.</summary>
         public IReadOnlyList<string> Categories { get; }
+
+        /// <summary>On materials: <see cref="MaterialsCategory"/> is among its categories.</summary>
+        public bool IsOnMaterials { get; }
+
+        /// <summary>
+        /// On elements: it has a category other than materials, or none the views know, as everything but a material's
+        /// parameter went on elements before (Check parameters says why it can't be added then).
+        /// </summary>
+        public bool IsOnElements { get; }
+
+        /// <summary>
+        /// The Parameterliste's Parameter-ID, its Nr, five digits such as 00025: the sheet's order, which the IFC export's file
+        /// keeps (PARAMETER_PREFIXES.md, P6). Null when Studio has none.
+        /// </summary>
+        public string Code { get; }
+
+        /// <summary>
+        /// The IFC property set it goes into, the Parameterliste's column Q as Studio keeps it; null for none, as then it isn't in
+        /// the IFC (P6).
+        /// </summary>
+        public string Pset { get; }
+
+        /// <summary>Whether it goes on elements or on materials, as <paramref name="target"/> asks; a parameter may go on both.</summary>
+        public bool GoesOn(LinkTarget target) => target == LinkTarget.Material ? IsOnMaterials : IsOnElements;
+
+        private static string TrimmedOrNull(string text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
     }
 }

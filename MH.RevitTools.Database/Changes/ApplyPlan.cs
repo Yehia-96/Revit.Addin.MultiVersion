@@ -147,7 +147,7 @@ namespace MH.RevitTools.Database.Changes
         // ChangeFinder never lists these. Checked here too, as this is the last step before the model.
         internal static bool MayWrite(LinkParameter parameter, string value, bool isMaterial) =>
             parameter.Guid != Guid.Empty
-            && parameter.Target == (isMaterial ? LinkTarget.Material : LinkTarget.Object)
+            && parameter.GoesOn(isMaterial ? LinkTarget.Material : LinkTarget.Object)
             && !ChangeFinder.IsIdentity(parameter)
             && !Placeholders.IsPlaceholder(value);
 

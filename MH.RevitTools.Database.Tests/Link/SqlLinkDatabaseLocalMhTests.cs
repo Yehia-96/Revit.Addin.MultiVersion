@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using MH.RevitTools.Database.Changes;
 using MH.RevitTools.Database.Connection;
 using MH.RevitTools.Database.Link;
 using MH.RevitTools.Database.Studio;
@@ -60,6 +61,29 @@ public sealed class SqlLinkDatabaseLocalMhTests
         Assert.Empty(clashes);
     }
 
+    // Studio's step 22 (2026-12-04): a Revit name is the set, group and name, but Bauteil_ID's, which stays as it is.
+    [Fact]
+    public void RevitNames_AreSetGroupAndName_ButBauteilIds()
+    {
+        LinkProjectData data = Database.GetProjectData(Ulm.ProjectId);
+
+        Assert.Equal("Bauteil_ID", Assert.Single(data.Parameters, ChangeFinder.IsIdentity).RevitName);
+        Assert.All(data.Parameters.Where(p => !ChangeFinder.IsIdentity(p)), p => Assert.Equal(
+            (p.SetCode + "-" + p.GroupCode + "-" + p.Name.Trim()).Normalize(), p.RevitName.Normalize()));
+    }
+
+    // Studio's AddParameterPset (2026-12-05): the Parameterliste's Parameter-ID, five digits, and its IFC Pset, for the IFC
+    // export's file (PARAMETER_PREFIXES.md, P6). Most parameters have one; a few have none, as in the sheet.
+    [Fact]
+    public void Parameters_HaveTheSheetsParameterId_AndMostAPset()
+    {
+        LinkProjectData data = Database.GetProjectData(Ulm.ProjectId);
+
+        Assert.All(data.Parameters.Where(p => p.Code != null), p => Assert.Matches("^[0-9]{5}$", p.Code));
+        Assert.Contains(data.Parameters, p => p.Code != null && p.Pset != null);
+        Assert.All(data.Parameters.Where(p => p.Pset != null), p => Assert.Equal(p.Pset.Trim(), p.Pset));
+    }
+
     [Fact]
     public void GetParameters_IsTheDictionary_EachOnARevitCategory()
     {
@@ -89,8 +113,9 @@ public sealed class SqlLinkDatabaseLocalMhTests
 
         LinkParameter dicke = data.Parameters.Single(p => p.SetCode == "BAU" && p.GroupCode == "GEO" && p.Name == "Dicke");
         Assert.Equal("m", dicke.Unit);
-        Assert.Equal(LinkTarget.Object, dicke.Target);
         Assert.Equal(new[] { "OST_GenericModel" }, dicke.Categories);
+        Assert.True(dicke.IsOnElements);
+        Assert.False(dicke.IsOnMaterials);
         Assert.Equal("[Modeller]", data.ObjectValues.Single(v => v.BauteilId == "BT-1101-01" && v.ParameterId == dicke.ParameterId).Value);
     }
 
@@ -129,7 +154,7 @@ public sealed class SqlLinkDatabaseLocalMhTests
         string Value(LinkMaterial material, string setCode, string groupCode, string name)
         {
             LinkParameter parameter = data.Parameters.Single(p => p.SetCode == setCode && p.GroupCode == groupCode && p.Name == name);
-            Assert.Equal(LinkTarget.Material, parameter.Target);
+            Assert.True(parameter.IsOnMaterials);
             return data.MaterialValues.Single(v => v.MaterialId == material.MaterialId && v.ParameterId == parameter.ParameterId).Value;
         }
 

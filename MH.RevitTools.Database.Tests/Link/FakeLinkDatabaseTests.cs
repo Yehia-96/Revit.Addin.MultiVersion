@@ -11,7 +11,7 @@ public sealed class FakeLinkDatabaseTests
     private static LinkProjectData UlmData(long stamp, string thickness) => new(
         13,
         stamp,
-        new[] { new LinkParameter(61, Guid.NewGuid(), "Dicke", "BAU", "GEO", "Dicke", "Double", "m", LinkTarget.Object, new[] { "OST_GenericModel" }) },
+        new[] { new LinkParameter(61, Guid.NewGuid(), "Dicke", "BAU", "GEO", "Dicke", "Double", "m", new[] { "OST_GenericModel" }) },
         new[] { new LinkObjectValue("BT-1101-01", 61, thickness, null, null) },
         Array.Empty<LinkMaterial>(),
         Array.Empty<LinkMaterialValue>(),

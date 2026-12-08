@@ -7,7 +7,8 @@ namespace MH.RevitTools.Database.Parameters
     /// <summary>
     /// What else Revit deletes together with the model's parameters Replace would delete. Revit can't
     /// delete some parameters on their own, so Replace lists those elements by name and deletes them only
-    /// once the user agrees (Yehia, 2026-11-22); it never deletes one it didn't list. Immutable.
+    /// once the user agrees (Yehia, 2026-11-22); it never deletes one it didn't list. Deleting the old
+    /// names goes the same way (P4c). Immutable.
     /// </summary>
     public sealed class ReplaceDeletions
     {
@@ -24,6 +25,7 @@ namespace MH.RevitTools.Database.Parameters
             DeletingParameters = Swaps.OldParameters(Deleting);
             OtherParameters = Swaps.OldParameters(Others);
             Elements = EachOnce(toReplace, found);
+            OnlyDeletes = Swaps.OnlyDelete(All);
         }
 
         /// <param name="toReplace">The swaps Replace would do.</param>
@@ -57,6 +59,9 @@ namespace MH.RevitTools.Database.Parameters
 
         /// <summary>The model's parameters that go on their own, each once.</summary>
         public IReadOnlyList<ModelBinding> OtherParameters { get; }
+
+        /// <summary>True when the swaps only delete old names (P4c): the list says Delete, not Replace.</summary>
+        public bool OnlyDeletes { get; }
 
         /// <summary>The names of the model's parameters Revit deletes the element with, e.g. "Dicke, Breite".</summary>
         public string ParametersOf(DeletedElement element)

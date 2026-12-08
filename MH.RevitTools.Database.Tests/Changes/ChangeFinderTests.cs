@@ -223,7 +223,7 @@ public sealed class ChangeFinderTests
     public void TheMaterialIdOfAnObjectsProduct_IsAValueLikeAnyOther()
     {
         var ofProduct = new LinkParameter(22, new Guid("6f0c4b8e-0000-4000-8000-000000000022"), "Material-ID", "PRI", "MAT", "Material-ID",
-            "String", null, LinkTarget.Object, new[] { "OST_GenericModel" });
+            "String", null, new[] { "OST_GenericModel" });
         var data = new LinkProjectData(13, 1, UlmData.Dictionary.Concat(new[] { ofProduct }), new[]
         {
             UlmData.Value("BT-1101-01", UlmData.MaterialId, "MB-1761-01-BET-0031"),
@@ -235,6 +235,27 @@ public sealed class ChangeFinderTests
         ChangeRow row = Assert.Single(Assert.Single(report.Groups).Rows);
         Assert.Equal((22, "Material-ID", "89z98"), (row.ParameterId, row.Parameter, row.To));
         Assert.False(row.IsObjectMaterial);
+    }
+
+    // P4: a parameter goes where its categories say, so one on both has its values listed on elements and on materials.
+    [Fact]
+    public void AParameterOfElementsAndMaterials_HasItsValuesListedOnBoth()
+    {
+        var both = new LinkParameter(23, new Guid("6f0c4b8e-0000-4000-8000-000000000023"), "MAT-BES-Bezeichnung", "MAT", "BES", "Bezeichnung",
+            "String", null, new[] { "OST_GenericModel", LinkParameter.MaterialsCategory });
+        var beton = new LinkMaterial("MB-1761-01-BET-0011", "11-Beton, C12/15", "BET", "Beton", null, null);
+        var data = new LinkProjectData(13, 1, UlmData.Dictionary.Concat(new[] { both }),
+            new[] { UlmData.Value("BT-1101-01", both, "Bodenplatte") },
+            new[] { beton },
+            new[] { new LinkMaterialValue(beton.MaterialId, both.ParameterId, "Beton C12/15", null, null) },
+            Array.Empty<LinkObjectMaterial>());
+        var model = new FakeModel().Has(1, both, "").Has(70, both, "");
+
+        ChangeReport report = Find(data, model, new[] { new ModelElement(1, "BT-1101-01", null) }, new[] { new ModelMaterial(70, beton.Name) });
+
+        Assert.Equal(new[] { false, true }, report.Groups.Select(group => group.IsMaterial).OrderBy(isMaterial => isMaterial));
+        Assert.All(report.Groups, group => Assert.Equal(23, Assert.Single(group.Rows).ParameterId));
+        Assert.Empty(report.NotApplied);
     }
 
     [Fact]
@@ -484,7 +505,7 @@ public sealed class ChangeFinderTests
     [InlineData("String", null, " B500A ", "B500A")]
     public void DatabaseValues_AreShownWithTheirUnit(string dataType, string unit, string value, string shown)
     {
-        var parameter = new LinkParameter(1, Guid.NewGuid(), "P", "S", "G", "P", dataType, unit, LinkTarget.Object, new[] { "OST_GenericModel" });
+        var parameter = new LinkParameter(1, Guid.NewGuid(), "P", "S", "G", "P", dataType, unit, new[] { "OST_GenericModel" });
 
         Assert.Equal(shown, ChangeFinder.Display(parameter, value));
     }

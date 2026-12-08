@@ -16,10 +16,10 @@ namespace MH.RevitTools.Database.Comparing
     {
         internal LoadedProject(string source, IDictionary<string, LoadedParameter> parameters,
             IDictionary<string, LoadedRow> objects, IDictionary<string, LoadedRow> materials,
-            IEnumerable<string> conflicts, IEnumerable<string> remarks)
+            IEnumerable<LoadedConflict> conflicts, IEnumerable<string> remarks)
         {
             Source = source;
-            Conflicts = new ReadOnlyCollection<string>(conflicts.ToList());
+            Conflicts = new ReadOnlyCollection<LoadedConflict>(conflicts.ToList());
             Remarks = new ReadOnlyCollection<string>(remarks.ToList());
             Parameters = new ReadOnlyDictionary<string, LoadedParameter>(parameters);
             Objects = new ReadOnlyDictionary<string, LoadedRow>(objects);
@@ -33,7 +33,7 @@ namespace MH.RevitTools.Database.Comparing
         /// What the source gives more than once, differently, as when two objects share a Bauteil_ID; only the
         /// first is compared, so these are said.
         /// </summary>
-        public IReadOnlyList<string> Conflicts { get; }
+        public IReadOnlyList<LoadedConflict> Conflicts { get; }
 
         /// <summary>What the source's reader left out or questions, such as a row without a Bauteil_ID.</summary>
         public IReadOnlyList<string> Remarks { get; }
@@ -88,7 +88,7 @@ namespace MH.RevitTools.Database.Comparing
         /// <summary>E.g. BAU-GEO-Dicke.</summary>
         public string Key { get; }
 
-        /// <summary>As the source names it, e.g. "Beschreibung (Bauteilinformation)".</summary>
+        /// <summary>As the source names it: since the prefixes its key, e.g. BAU-GEO-Dicke; before them e.g. "Beschreibung (Bauteilinformation)".</summary>
         public string Name { get; }
 
         /// <summary>What Revit makes of it, e.g. Length, Text, Integer.</summary>
@@ -138,6 +138,33 @@ namespace MH.RevitTools.Database.Comparing
         private static bool IsWhole(double number) => number == Math.Floor(number);
     }
 
+    /// <summary>Something a source gives twice, differently; only the first is compared. Immutable.</summary>
+    public sealed class LoadedConflict
+    {
+        /// <summary>What a parameter given twice differs in.</summary>
+        internal const string TypeInRevit = "Type in Revit";
+
+        internal LoadedConflict(string key, string what, string first, string second)
+        {
+            Key = (key ?? "").Trim();
+            What = what ?? "";
+            First = first ?? "";
+            Second = second ?? "";
+        }
+
+        /// <summary>The Bauteil_ID or Material-ID as given the second time, or the parameter's key.</summary>
+        public string Key { get; }
+
+        /// <summary>A parameter's key, e.g. BAU-GEO-Dicke; what a row is besides its values, e.g. Materialgruppe; or "Type in Revit".</summary>
+        public string What { get; }
+
+        /// <summary>As given the first time: this one is compared.</summary>
+        public string First { get; }
+
+        /// <summary>As given the second time.</summary>
+        public string Second { get; }
+    }
+
     /// <summary>One object or material: what it's called and its values. Immutable.</summary>
     public sealed class LoadedRow
     {
@@ -170,7 +197,7 @@ namespace MH.RevitTools.Database.Comparing
         private readonly Dictionary<string, LoadedParameter> _parameters = New<LoadedParameter>();
         private readonly Dictionary<string, Row> _objects = New<Row>();
         private readonly Dictionary<string, Row> _materials = New<Row>();
-        private readonly List<string> _conflicts = new List<string>();
+        private readonly List<LoadedConflict> _conflicts = new List<LoadedConflict>();
         private readonly List<string> _remarks = new List<string>();
 
         public LoadedProjectBuilder(string source)
@@ -190,7 +217,7 @@ namespace MH.RevitTools.Database.Comparing
             if (!_parameters.TryGetValue(parameter.Key, out first))
                 _parameters.Add(parameter.Key, parameter);
             else if (!string.Equals(first.Kind, parameter.Kind, StringComparison.Ordinal))
-                _conflicts.Add(first.Key + ": " + first.Kind + " and " + parameter.Kind);
+                _conflicts.Add(new LoadedConflict(first.Key, LoadedConflict.TypeInRevit, first.Kind, parameter.Kind));
         }
 
         /// <summary>An object, also one without values.</summary>
@@ -229,7 +256,7 @@ namespace MH.RevitTools.Database.Comparing
             if (!row.Facts.TryGetValue(name, out first))
                 row.Facts.Add(name, trimmed);
             else if (!string.Equals(first, trimmed, StringComparison.Ordinal))
-                _conflicts.Add((key ?? "").Trim() + " · " + name + ": “" + first + "” and “" + trimmed + "”");
+                _conflicts.Add(new LoadedConflict(key, name, first, trimmed));
         }
 
         private void Put(Dictionary<string, Row> rows, string key, string parameterKey, LoadedValue value)
@@ -241,7 +268,7 @@ namespace MH.RevitTools.Database.Comparing
             if (!row.Values.TryGetValue(parameterKey, out first))
                 row.Values.Add(parameterKey, value);
             else if (!first.IsSameAs(value))
-                _conflicts.Add((key ?? "").Trim() + " · " + parameterKey + ": “" + first.Shown + "” and “" + value.Shown + "”");
+                _conflicts.Add(new LoadedConflict(key, parameterKey, first.Shown, value.Shown));
         }
 
         private static Row At(Dictionary<string, Row> rows, string key)

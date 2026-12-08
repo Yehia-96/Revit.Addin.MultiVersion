@@ -59,6 +59,8 @@
     <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\PreviousParameterTexts.cs" Link="ExcelImport\PreviousParameterTexts.cs" />
     <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\WorkbookDates.cs" Link="ExcelImport\WorkbookDates.cs" />
     <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\IfcPsetFile.cs" Link="ExcelImport\IfcPsetFile.cs" />
+    <Compile Include="..\Revit.Addin.2027\DatabaseLink\DatabaseIfcPsets.cs" Link="ExcelImport\DatabaseIfcPsets.cs" />
+    <Compile Include="..\Revit.Addin.2027\DatabaseLink\IfcPsetChanges.cs" Link="ExcelImport\IfcPsetChanges.cs" />
     <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\PrefixedNames.cs" Link="ExcelImport\PrefixedNames.cs" />
     <Compile Include="..\Revit.Addin.2027\Tables\Services\ExcelTableRows.cs" Link="ExcelImport\ExcelTableRows.cs" />
     <Compile Include="..\Revit.Addin.2027\Tables\Models\TableColumn.cs" Link="ExcelImport\TableColumn.cs" />

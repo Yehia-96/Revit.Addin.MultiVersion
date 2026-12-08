@@ -100,8 +100,11 @@ namespace Revit.Addin._2027.DatabaseLink
                     return new DeletedElement(parameterId, id, null, null);
 
                 var owner = element.ViewSpecific ? document.GetElement(element.OwnerViewId) as View : null;
+                var view = element as View;
                 return new DeletedElement(parameterId, id, NameOf(document, element), KindOf(element),
-                    owner == null ? null : ViewKindOf(owner), owner == null ? null : owner.Name, CanBeShown(element));
+                    owner == null ? null : ViewKindOf(owner), owner == null ? null : owner.Name, CanBeShown(element),
+                    owner != null && CanBeOpened(owner) ? owner.Id.Value : 0,
+                    view != null && CanBeOpened(view));
             }
             catch (Exception ex) when (RevitErrors.IsRefusal(ex))
             {
@@ -130,6 +133,20 @@ namespace Revit.Addin._2027.DatabaseLink
             && element.Category.CategoryType == CategoryType.Model
             && element.get_BoundingBox(null) != null;
 
+        // What setting UIDocument.ActiveView takes: Revit refuses a template and its internal views, such as the
+        // schedule a title block shows its revisions with.
+        private static bool CanBeOpened(View view)
+        {
+            if (view.IsTemplate
+                || view.ViewType == ViewType.Undefined
+                || view.ViewType == ViewType.Internal
+                || view.ViewType == ViewType.ProjectBrowser
+                || view.ViewType == ViewType.SystemBrowser)
+                return false;
+            var schedule = view as ViewSchedule;
+            return schedule == null || !(schedule.IsTitleblockRevisionSchedule || schedule.IsInternalKeynoteSchedule);
+        }
+
         private static string ViewKindOf(View view) =>
             view is ViewSchedule ? "schedule" : view is ViewSheet ? "sheet" : "view";
 
@@ -138,16 +155,18 @@ namespace Revit.Addin._2027.DatabaseLink
         private static string KindOf(Element element)
         {
             if (element is ParameterFilterElement)
-                return "View filter";
+                return DeletedElement.ViewFilterKind;
             if (element is ViewSchedule)
                 return "Schedule";
+            if (element is ViewSheet)
+                return "Sheet";
             var view = element as View;
             if (view != null)
-                return view.IsTemplate ? "View template" : "View";
+                return view.IsTemplate ? DeletedElement.ViewTemplateKind : "View";
             if (element is ParameterElement)
                 return "Parameter";
             if (element is GlobalParameter)
-                return "Global parameter";
+                return DeletedElement.GlobalParameterKind;
             Category category = element.Category;
             return category != null && !string.IsNullOrEmpty(category.Name) ? category.Name : element.GetType().Name;
         }

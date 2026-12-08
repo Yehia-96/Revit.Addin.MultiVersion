@@ -22,7 +22,12 @@ The add-in's half is built and committed; Yehia walks it once the office can be 
 prepared; CADSQL can't be reached for now, so the login isn't made yet.** Step 10 (create missing materials, set fill patterns)
 is done: built, committed and walked on 2026-11-25. Step 11 (assign materials) is done: built, walked and committed on 2026-11-25.
 Step 12 (fill the material's own fields) is done: built, walked and committed on 2026-11-26. Versions 5.3.0.0 and 5.3.1.0 (fixes of the Excel import)
-were released on 2026-11-25 without the link.
+were released on 2026-11-25 without the link. Steps 15 (Compare with Excel in tabs) and 16 (Replace's elements one by one in Revit) were
+planned on 2026-12-05, built and installed the same day (Yehia: "Yes build them now", "Yes revit is closed"); neither is walked yet.
+`PARAMETER_PREFIXES.md`'s P4c (Delete old parameters, the families' too) and P6 (the IFC's Pset file from the database) were built
+on 2026-12-05, and the families' guard (rename, don't remove, what a family uses itself) on 2026-12-06; all installed on 2026-12-06,
+not walked yet. The guard was changed the same day to give the database's prefixed name ("Länge" to "PRI-ABM-Länge"), and the pane
+got a list of the parameters whose IFC property set changed; Yehia builds and installs both himself.
 
 The live link from the MH database into Revit, inside the "Parameter Tools" add-in (MH.RevitTools),
 in `Revit.Addin.2027` only. It only reads from the database. This file holds the plan, the status, and
@@ -879,6 +884,111 @@ master parameter file the same way.
      again, "Folder set in Studio: C:\Yehia\DatabaseFiles\Test share\…". Put Studio's setting back afterwards.
   4. Check parameters: as before. The master file now comes from Studio's setting; dev's default is the file the PC's line named.
 
+### 15. Compare with Excel in tabs
+Planned on 2026-12-05, built and installed the same day (Yehia: "Yes build them now"); not walked yet. Yehia, 2026-12-05: "I need you to improve the compare with excel report, because when w
+have too much to report it gets cramped, are you able to make it a window [with multiple] tabs each reports on something, and gives rows
+of all the details in that report?"
+- **Why:** today every part of the comparison is a heading over a box of text, all in one long page. A part stops at 400 lines, and
+  values one side lacks are summed up per parameter ("Materialname: 38 materials, e.g. …"), so the details aren't there.
+- **The window:** the headline, the sources and the summary stay on top, as today. Under them:
+  - **On the left, a tab for each part that has something,** with its count, under three headings: Differences, Not compared (the
+    Excel reader's remarks) and By design. Down the side rather than across the top, as there can be over twenty and their names are
+    long. Short names with the count, e.g. "Object values that differ · 12".
+  - **On the right, the chosen part:** its sentence as today (e.g. "By design: fill patterns. The database holds them with the
+    material, and they're compared there.") and a table with every row. No limit of 400, no "e.g.": each value is a row of its own.
+  - **Columns by part,** for example:
+    - values that differ: Bauteil_ID (or Material-ID) · Parameter · Excel · Database;
+    - values only one side has: Bauteil_ID (or Material-ID) · Parameter · Excel (or Database);
+    - objects or materials only one side has: Bauteil_ID (or Material-ID) · Values;
+    - materials that differ: Material-ID · What (Materialname, Materialgruppe, the two fill patterns) · Excel · Database;
+    - parameters that Revit takes differently: Parameter · Excel · Database; filed under another set: In the Excel · In the database;
+    - given twice, and the remarks: one column, the sentence as today.
+  - **Over the table, Find:** only the rows that contain what's typed stay, e.g. BT-1101-01. A click on a column's heading sorts by it.
+  - **At the bottom:** Copy this table (with its headings, tab-separated, so it pastes into Excel as columns), Copy everything (every
+    part, one after the other, in the same form) and Close.
+- **What stays:** what's compared and how it's counted, so the headline's numbers are today's; it changes nothing in the model or the
+  database; it stays a dialog over Revit.
+- **Code:** the comparison's parts get their short names, columns and rows in the library, under tests (each part's rows, the copied
+  text, what Find keeps). The window draws them; it's drawn off screen with many rows and with none.
+- **Not part of it:** saving an Excel file (Copy this table pastes into one); showing a Bauteil_ID's elements in the model.
+- **What's built (2026-12-05):**
+  - **The library:** each part (`ComparisonSection`) has its tab's name, its heading (Differences, Not compared, By design), its
+    sentence, columns and rows (`ComparisonRow`); a value given twice is a row with its first and second value (`LoadedConflict`). The
+    columns are the plan's, with "What" for a material's field and Bauteil_ID or Material-ID first. Rows come in natural order
+    (BT-201-01 before BT-1101-01), and a heading sorts the same way (`ComparisonRowOrder`). Find keeps the rows with the text in any
+    cell, whatever the case. Copied text is tab-separated with Windows line ends; a cell with a tab, a line break or a quote is quoted
+    as Excel quotes it (`Checking\TabText`, shared with step 16). What's compared and counted, and so the headline, is as before.
+  - **The window:** the tabs down the left with their counts (grey for By design); on the right the part's sentence, Find, "3 of 12
+    rows" while Find keeps some, and the table; Copy this table (the rows shown), Copy everything, Close. With nothing to list it says
+    so instead.
+  - Under tests: every part's columns and rows, the copied text, what Find keeps, the sorting. Drawn off screen with 60 objects and 40
+    materials of made-up data, with Find, and with nothing to list. Fixed after drawing: a heading showed "Bauteil_ID" as "BauteilID"
+    (WPF takes "_" for a shortcut key there), Find shrank to its text, and the empty case kept a grey strip.
+- **Walk** (Revit 2027, with the workbook of P2's walk):
+  1. Compare with Excel: the tabs on the left under their three headings, each with its count; the headline as before.
+  2. Click through the tabs: every row is there. "Material values only in the Excel" has a row per value, no "e.g.".
+  3. Click a heading: the rows sort by it. Type BT-1101-01 into Find: only its rows stay.
+  4. Copy this table, paste into Excel: the columns land in columns. Copy everything: every part, one after the other.
+
+### 16. Replace's elements one by one in Revit
+Planned on 2026-12-05, built and installed the same day (Yehia: "Yes build them now"); not walked yet. Yehia, 2026-12-05: "Would also be amazing if it reports the elements that gets offered as
+deleting them when using the check for parameters and can zoom into each of this elements in the revit view."
+- **Today** (step 4): when Revit can only delete a parameter together with other elements, Replace lists them (name, kind, where it is,
+  id, parameter) in a dialog that asks before anything goes. "Show them in a new view" makes a 3D view with only the model elements
+  among them and closes Check parameters. While the list is open, Revit can't be used, and it can't switch views.
+- **The change:** that button becomes **Go through them in Revit.** Check parameters closes, and a small window stays open beside
+  Revit with the same rows, a **Show** button on each, and **Copy the list** (tab-separated, pastes into Excel). Revit can be used
+  while it's open: orbit, select, open views. To replace, open Check parameters again, as today.
+- **Show** selects the element and zooms to it:
+  - a model element (a wall, a generic model): in the 3D view with only the listed model elements, "MH Replace - elements it would
+    delete", made as today when the window opens;
+  - an element that belongs to one view ("In view “…”", "In sheet “…”", such as a tag or a text): that view opens, zoomed to it;
+  - an element in a schedule ("In schedule “…”"), or a schedule or view itself: the schedule or view opens. Revit can't zoom inside a
+    schedule.
+  - A view filter, a view template or one of Revit's own records ("Not shown in any view") has no place in a view: no Show, and the
+    row says where to find it (a filter under View → Filters, a template under View → View Templates → Manage View Templates) or
+    that no view shows it.
+- **A row whose element is gone** (Replace deleted it, or someone did) says so when Show is clicked; with another model active, Show
+  says to switch back first.
+- **Code:** what each row offers and every word of it in the library, under tests; the window asks Revit through an external event, as
+  the pane does.
+- **To know first:** on 2026-11-23 none of the elements in Yehia's model could be shown in a view. If they all say "Not shown in any
+  view" under their names, they're Revit's own records, and the window can only list them; the grey line under each name tells.
+- **What's built (2026-12-05):**
+  - **In Replace's list,** "Show them in a new view" is now **Go through them in Revit,** always offered, with a line beside it saying
+    for how many elements Show can do something. The grey line under a name now also says where Revit lists a view filter ("Find it
+    under View → Filters"), a view template ("… View → View Templates → Manage View Templates") or a global parameter ("… Manage →
+    Global Parameters"); a view, schedule or sheet itself has none.
+  - **Then** Check parameters closes; the model elements get the 3D view "MH Replace - elements it would delete" as before, opened and
+    zoomed to them all; and the window **Elements Replace would delete** opens against Revit's right edge, so it doesn't cover the
+    middle of the view, where Show zooms to. It belongs to Revit's window, not modal. Its title says "would also delete": nothing went.
+  - **Each row:** the name and the line under it, the kind, the id, the parameter it goes with, and Show where there's something to
+    show: a model element in the 3D view (if someone deleted that view, Revit looks for one itself); an element of a view or a sheet in
+    that view, selected and zoomed to; an element of a schedule by opening the schedule; a view, schedule or sheet by opening it. A view
+    Revit can't open (a template, an internal one, a title block's revision schedule) gets no Show.
+  - **The line at the bottom** says what Show did ("Selected “Wand” (9001) and zoomed to it, in “Ebene 0”.") or why not: the model was
+    closed, another model is active ("Switch to “…” first"), the element or its view is gone, or Revit refused, with its reason. While
+    Revit is busy with a command or an edit, Show waits: "If nothing happens, finish or cancel what Revit is doing (Esc)."
+  - **Copy the list:** Element, Where, Kind, ID, Goes with, tab-separated. **Close** closes it. A new list closes the one before.
+  - **Code:** what Show does for each element (`DeletedElementShow`) and every word (`DeletedElementTexts`, `ParameterCheckTexts`) in
+    the library, under tests. `DeletionPreview` adds the view an element belongs to and whether it's a view Revit can open;
+    `DeletedElementShower` does Show in Revit; the window asks through an external event of its own ("MH Replace list", made in the
+    command, freed when the window closes).
+  - Drawn off screen: Replace's list with mixed elements and with none Show can find; the new window with seven kinds of rows, after a
+    Show, with 60 rows while Revit is busy, and with none Show can find.
+- **Also for the old names** (`PARAMETER_PREFIXES.md`, P4c, built 2026-12-05): Check parameters' **Delete old parameters** goes through
+  the same list and window, in its own words: the list "Delete old parameters", the window "Elements that would go with the old
+  parameters", the view "MH Delete old parameters - elements it would delete". So step 16 can be walked on a model 5.3.x imported into.
+- **Walk** (Revit 2027, on a model where Replace or Delete old parameters lists elements; since the prefixed names that's a model
+  5.3.x imported into, with Delete old parameters, see the status log, 2026-12-05):
+  1. Check parameters → Replace or Delete old parameters → the list → Go through them in Revit: Check parameters closes; the window
+     stays beside Revit, and Revit can be used.
+  2. Show on each row that has it: Revit selects the element and zooms to it, opening its view where it belongs to one. Rows without
+     Show say under their name where the element is.
+  3. Switch to another open model and click Show: the line says to switch back first.
+  4. Copy the list, paste into Excel: the columns land in columns.
+  5. Close the window, open Check parameters again: Replace, or Delete old parameters, works as before.
+
 ### After step 11: the final product as the latest commit
 Done on 2026-12-01 (Yehia: "Yes, merge"): master is the merge of `database-link` and `release-5.3.0`. Yehia, 2026-11-25: "Onnce we finalize step 11, we wanna have a commit of the database-link merged with the release-5.3 so that we have
 the final product as the latest commit".
@@ -1114,7 +1224,7 @@ release, like the others. Details: REVIT_LINK.md, "Studio's two paths (the add-i
 
 *Final version, 2026-11-19. Items 1, 2 and 3 are built and the questions are answered (see "What the
 database session built"). Item 4 is prepared and waits for CADSQL (2026-11-24), item 5 isn't wanted for now, item 6 is built
-and in dev (2026-11-24), and so are item 7 (2026-11-25) and item 8 (2026-12-01).*
+and in dev (2026-11-24), and so are item 7 (2026-11-25) and item 8 (2026-12-01). Item 9 (2026-12-05) waits for P4's install.*
 
 **What the link needs, in order**
 1. **Now: the `revit` views.** The SQL is ready in the add-in repo (branch `database-link`):
@@ -1218,6 +1328,19 @@ and in dev (2026-11-24), and so are item 7 (2026-11-25) and item 8 (2026-12-01).
      `RevitViewsTests` get it too.
    - **Please test** no row, a stored path, a blank one, reading it as a user with only the `revit` grant, and the migration's Down.
    - **Please say** the migration's name, the view as built, whether it's in dev, and whether dev's Settings page has either path stored.
+9. **After P4 is installed (PARAMETER_PREFIXES.md, 2026-12-05): `revit.Parameters`' Target can go.** The add-in no longer reads
+   it: a parameter goes on materials, on elements or on both by its rows in `revit.ParameterCategories` (OST_Materials: on
+   materials; any other category: on elements). The link isn't released yet, so once Yehia has installed P4's build no PC reads
+   Target. Nothing else changes; the tests' copy (`RevitViews.sql`) drops it in the same step.
+10. **For P6 (PARAMETER_PREFIXES.md; asked on 2026-12-05, the prompt through Yehia): `revit.Parameters.Pset`,** each
+   parameter's Pset from column Q of the Parameterliste as it is today, trimmed, NULL when empty. The link writes the IFC export's
+   Pset file from it, as the Excel import does from the workbook. A row that breaks the Pset rules is listed in Studio's preview
+   and kept; the link leaves the second of a clash out of the file, as the import does.
+   **Done** (the database session, 2026-12-05; ProjectsApp 3da2724, `20261205104219_AddParameterPset`, in dev, walked by Yehia):
+   `Pset`, and the Parameter-ID beside it as `Code` (`nvarchar(5)`). Read the rows `ORDER BY Code`, the sheet's order: of two rows
+   with the same name the first keeps it, and a later ParameterId says nothing about the Parameter-ID. On dev 110 of the 116 rows
+   have a Pset; the 6 without are the rows the import leaves out. Studio doesn't write a Pset file. The link reads both since P6
+   (built 2026-12-05), so `AddParameterPset` has to be on CADSQL before the link's release.
 
 Step 3 (linking a model to its project) needs only `revit.Projects`. It can start once the views exist
 in dev MH_Database.
@@ -1233,7 +1356,7 @@ first. Making the views SCHEMABINDING would do the same job more bluntly.
 | View | One row is | Columns |
 |---|---|---|
 | `revit.Projects` | one project | ProjectId, ProjectNumber, ProjectSubNumber, Name |
-| `revit.Parameters` | one dictionary parameter that goes to Revit (one that has a RevitCategory) | ParameterId, Guid (NULL until the dictionary has it), RevitName, SetCode, GroupCode, Name, DataType, Unit (NULL for none), Target (Object or Material) |
+| `revit.Parameters` | one dictionary parameter that goes to Revit (one that has a RevitCategory and, since Studio's step 22, a RevitName) | ParameterId, Guid (NULL until the dictionary has it), RevitName (its set, group and name, e.g. BAU-GEO-Dicke; Bauteil_ID as it is), SetCode, GroupCode, Name, DataType, Unit (NULL for none), Code (the Parameter-ID, e.g. 00025; read since P6, item 10), Pset (NULL for none; read since P6), Target (Object or Material; no longer read since P4, item 9) |
 | `revit.ParameterCategories` | one parameter on one Revit category | ParameterId, Category (Revit's BuiltInCategory name, e.g. OST_GenericModel) |
 | `revit.ObjectValues` | one value on one object of a project | ProjectId, BauteilId, ParameterId, Value, ChangedAtUtc, ChangedBy |
 | `revit.Materials` | one material of a project | ProjectId, MaterialId, MaterialName, MaterialGroupCode, MaterialGroup, SurfacePattern, CutPattern |
@@ -2013,3 +2136,54 @@ Still open:
   `<Pset-ID>-<Parametergruppen-ID>-<Parametername>`, made from the Parameterliste, with new GUIDs, and the IFC gets the plain names through Psets. The
   plan for this session, the database session and the IFC custom export is `PARAMETER_PREFIXES.md`; the link's part is its step P4. Yehia OK'd it the
   same day (GUIDs made from the names); nothing built yet.
+- **2026-12-05, steps 15 and 16 planned and built** (Yehia: "Yes build them now"; not installed, walked or committed): Compare with Excel in
+  tabs, with a row per difference; Replace's elements one by one in a window beside Revit, with Show. 1258 tests pass without LocalDB;
+  2024, 2026 and 2027 compile; both windows drawn off screen. The tab-separated copy is one helper for both (`Checking\TabText`). A review
+  found nothing serious; taken up: if the list fails to open, Check parameters says so instead of failing (Revit would then undo the
+  whole command, an Add before it too), and the list stays on the screens when Revit is on one left of the main one. Left as it is: a
+  copied cell that starts with "=" becomes a formula in Excel (the values are the office's own).
+- **2026-12-05, P4, its hint and steps 15 and 16 installed** (Yehia: "Yes revit is closed"): both add-in folders hold the build, all 58
+  files the same as `bin\Debug`. Not walked or committed.
+- **2026-12-05, step 16 can't be reached** (Yehia: "Step16 isnt there, theres no replace in the check parameters window"). It's installed:
+  both add-in folders are still the same as the build. Replace only shows when the model has a database parameter's exact Revit name with
+  another GUID, or not shared. Since the prefixed names a model has none: its old parameters have the plain names (they get the old-names
+  hint), the Excel import's new ones have the database's GUIDs, and Bauteil_ID is never replaced. So no Replace, and no list. Walking
+  step 16 takes a test project with such a parameter, and Revit has to delete other elements with it; on 2026-11-23 those were records no
+  view shows. How to go on is Yehia's call.
+- **2026-12-05, step 16 by deleting the old names** (Yehia: "…so we can make the link delete old parameters and go through the same window
+  and logic as step 16 so we can test step 16?", then "Yes, build it"). Check parameters gets **Delete old parameters** beside the old-names
+  hint: the model's own project parameters with 5.3.x's names go the way Replace's old ones go, through step 16's list; then Add and Apply.
+  `PARAMETER_PREFIXES.md`, P4c. 1276 tests pass without LocalDB; 2024, 2026 and 2027 compile; reviewed; not installed yet. Step 16 shows
+  only if Revit deletes other elements with them; if none, there's no list to walk. From the review, for Replace too: Revit's answer to
+  each swap's commit is checked, and a failed read of the model after Add or Replace no longer reads as the change failing.
+- **2026-12-05, the Pset in the database** (the database session, through Yehia): "Needs from the database", item 10, is done:
+  `revit.Parameters` gives `Pset` and the Parameter-ID as `Code` (ProjectsApp 3da2724, in dev). The link reads the views by column name,
+  so nothing breaks; P6 is what reads them (`PARAMETER_PREFIXES.md`). Yehia asked whether the link or the IFC export should make the
+  database's Psets: recommended the link, into a file of its own, with the IFC export's Property sets tab choosing the file (the prompt
+  for the IFC session is drafted). He also asked for P4c to delete the families' old parameters too: planned there, waiting for his OK.
+- **2026-12-05, the families' old parameters and P6 built** (Yehia: "Build both now"; not installed, walked or committed;
+  `PARAMETER_PREFIXES.md`): Delete old parameters also cleans the families that have 5.3.x's names, after the model's, each family
+  opened, cleaned and loaded back keeping the project's type values, its own Undo step. The pane writes `MH IFC Psets (database).txt`
+  for the IFC export at each new read of the database, when its property sets change. The link now reads `Code` and `Pset` (item 10),
+  so Studio's `AddParameterPset` has to be on CADSQL before the link's release. The pull kept on the PC is version 5, so the pane reads
+  the database anew once after the install. Reviewed, and its fixes in; 1302 tests pass without LocalDB; 2024, 2026 and 2027
+  compile.
+- **2026-12-06, the guard for the families' old parameters** (Yehia: "I want you to add a guard but don't skip those parameters, the
+  guard should instead simply rename the family parameter and retain the value"; `PARAMETER_PREFIXES.md`, "P4c: families too"): an
+  old parameter a family uses itself (a formula, a dimension, a nested element's link) becomes the family's own "… Familie", no
+  longer shared, and the model's values are put back on it in the family's Undo step. Reviewed, and its fixes in; 1328 tests pass
+  without LocalDB; 2024, 2026 and 2027 compile. Installed in 2027 with P4c and P6 (58 files in each add-in folder, checked). Not
+  walked or committed. The IFC session's two sources (its I8) came through Yehia; its question, whether the
+  link converts old names, is answered in a reply drafted for it (no: it deletes them, then Add and Apply).
+- **2026-12-06, the guard with the database's names** (Yehia: "Pleas just make it rename it to the parameter name with prefix"): a
+  family's used old parameter becomes the database's parameter of its name, shared with the database's GUID from the master file's
+  copy ("Länge" to "PRI-ABM-Länge"), instead of "… Familie"; its values are put back by that GUID. Where it can't (the family has
+  the new one already, another kind of value, the model's binding of the other of instance and type, several of that name in the
+  database), it stays and the banner says why. Reviewed, and its fixes in; 1335 tests pass without LocalDB; 2027 compiles. Not
+  installed, walked or committed; the IFC reply corrected to match.
+- **2026-12-06, the IFC property sets' changes in the pane** (Yehia: "a section that gives feedback of the Pset, if the Pset has
+  changed for some parameters, it states them"; `PARAMETER_PREFIXES.md`, "P6: what's built"): when the pane writes `MH IFC Psets
+  (database).txt` anew, a section at the bottom of the Changes tab lists each parameter whose property set changed against the
+  file before ("Bauteilinformation → Geometrie", "now in Geometrie", "no longer in a property set (was in …)"), with when it was
+  written, until a new file changes any again. Reviewed, nothing important; 1347 tests pass without LocalDB; 2027 compiles,
+  nothing deployed (Yehia: "I'll build and install"). Not walked or committed.
