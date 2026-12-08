@@ -390,7 +390,7 @@
                                     <StackPanel>
                                         <TextBlock Text="Link the model to its project" FontWeight="SemiBold" Foreground="{StaticResource Strong}"/>
                                         <TextBlock Style="{StaticResource MutedText}" Margin="0,4,0,0"
-                                                   Text="A model whose name has its project's number and sub-number, such as 1800-01, is linked by itself while you're signed in. Otherwise the dialog suggests a project from the model's Project Number."/>
+                                                   Text="A model whose name has its project's number and sub-number, such as 1800-01, is linked by itself while you're signed in. Otherwise the dialog suggests a project from the model's name or Project Number."/>
                                         <Button Style="{StaticResource PrimaryButton}" Margin="0,10,0,0" Content="Link the model…"
                                                 Command="{Binding LinkCommand}"/>
                                     </StackPanel>

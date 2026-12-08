@@ -18,6 +18,12 @@ public sealed class ProjectPickerTests
     private static ProjectPicker Picker(string projectNumber, ModelLink link = null, IEnumerable<LinkProject> projects = null) =>
         new(Model, projectNumber, link, projects ?? All, TimeZoneInfo.Utc);
 
+    // A model whose name holds a project's number and sub-number, as the link by name reads it.
+    private const string Named = "1761-02 Ulm Süd.rvt";
+
+    private static ProjectPicker NamedPicker(string projectNumber, ModelLink link = null, string modelName = Named) =>
+        new(modelName, projectNumber, link, All, TimeZoneInfo.Utc);
+
     private static string Text(IEnumerable<TextPart> parts) => string.Concat(parts.Select(p => p.Text));
 
     private static string[] Strong(IEnumerable<TextPart> parts) =>
@@ -73,6 +79,85 @@ public sealed class ProjectPickerTests
 
         Assert.Equal("Project Number 1761-01 fits 2 projects. Pick the right one.", Text(picker.Banner));
         Assert.Null(picker.InitialPick);
+    }
+
+    // Link the model… picks what the model's name holds too (Yehia, 2026-12-08: "Yes, add it"), so clicking it before signing in
+    // no longer opens the dialog without a pick.
+    [Theory]
+    [InlineData("")]
+    [InlineData("0001")]
+    [InlineData("1761")]
+    public void NotLinked_PicksTheProjectItsNameHolds(string projectNumber)
+    {
+        ProjectPicker picker = NamedPicker(projectNumber);
+
+        Assert.Same(UlmSecond, picker.InitialPick);
+        Assert.Equal("Suggested from the model's name: 1761-02 matches 1761-02 Ulm, 2. Bauabschnitt.", Text(picker.Banner));
+        Assert.Equal(new[] { "1761-02", "1761-02 Ulm, 2. Bauabschnitt" }, Strong(picker.Banner));
+        Assert.False(picker.BannerIsWarning);
+        Assert.Equal("Link to 1761-02 Ulm, 2. Bauabschnitt", picker.LinkButtonText(picker.InitialPick));
+        ProjectRow first = picker.Rows("")[0];
+        Assert.Same(UlmSecond, first.Project);
+        Assert.Equal("Suggested", first.Note);
+    }
+
+    [Fact]
+    public void NotLinked_SaysTheNumberAsItsNameWritesIt()
+    {
+        ProjectPicker picker = NamedPicker("", modelName: "Ulm Süd 1761 – 2.rvt");
+
+        Assert.Same(UlmSecond, picker.InitialPick);
+        Assert.Equal("Suggested from the model's name: 1761 – 2 matches 1761-02 Ulm, 2. Bauabschnitt.", Text(picker.Banner));
+    }
+
+    [Fact]
+    public void NotLinked_WhenItsNameAndProjectNumberAgree_SaysBoth()
+    {
+        ProjectPicker picker = NamedPicker("1761-02");
+
+        Assert.Same(UlmSecond, picker.InitialPick);
+        Assert.Equal("Suggested from the model's name and its Project Number: 1761-02 matches 1761-02 Ulm, 2. Bauabschnitt.",
+            Text(picker.Banner));
+        Assert.False(picker.BannerIsWarning);
+    }
+
+    // Another project of the database's, or another sub-number of the same one: the user has to look, as for the link by name.
+    [Theory]
+    [InlineData("1760-01", 1, "In its name", "Same number")]
+    [InlineData("1761-01", 13, "In its name · Same number", "Same number")]
+    public void NotLinked_WhenItsProjectNumberNamesAnotherProject_PicksNothing_AndSaysSo(
+        string projectNumber, int secondId, string firstNote, string secondNote)
+    {
+        ProjectPicker picker = NamedPicker(projectNumber);
+
+        Assert.Null(picker.InitialPick);
+        Assert.Equal("Its name says 1761-02 Ulm, 2. Bauabschnitt, but its Project Number is " + projectNumber + ". Pick the right one.",
+            Text(picker.Banner));
+        Assert.True(picker.BannerIsWarning);
+        IReadOnlyList<ProjectRow> rows = picker.Rows("");
+        Assert.Equal(new[] { UlmSecond.ProjectId, secondId }, rows.Take(2).Select(r => r.Project.ProjectId));
+        Assert.Equal(new[] { firstNote, secondNote }, rows.Take(2).Select(r => r.Note));
+    }
+
+    [Fact]
+    public void NotLinked_ANumberInItsNameNoProjectHas_LeavesItToTheProjectNumber()
+    {
+        ProjectPicker picker = NamedPicker("1761-01", modelName: "1761-03 Ulm Nord.rvt");
+
+        Assert.Same(Ulm, picker.InitialPick);
+        Assert.Equal("Suggested from Project Information: Project Number 1761-01 matches 1761-01 Ulm.", Text(picker.Banner));
+    }
+
+    [Fact]
+    public void NotLinked_ANameThatFitsSeveralProjects_LeavesItToTheProjectNumber_AndMarksThem()
+    {
+        ProjectPicker picker = NamedPicker("1761-02", modelName: "1760-01 bis 1761-02.rvt");
+
+        Assert.Same(UlmSecond, picker.InitialPick);
+        Assert.Equal("Suggested from Project Information: Project Number 1761-02 matches 1761-02 Ulm, 2. Bauabschnitt.", Text(picker.Banner));
+        IReadOnlyList<ProjectRow> rows = picker.Rows("");
+        Assert.Equal(new[] { Muenchen, UlmSecond, Ulm }, rows.Take(3).Select(r => r.Project));
+        Assert.Equal(new[] { "In its name", "Suggested", "Same number" }, rows.Take(3).Select(r => r.Note));
     }
 
     [Fact]
@@ -170,6 +255,29 @@ public sealed class ProjectPickerTests
         Assert.Null(picker.LinkedProject);
         Assert.Same(Ulm, picker.InitialPick);
         Assert.True(picker.CanLink(Ulm));
+    }
+
+    // Change project… on a linked model picks the linked project, as before; its name only marks its own.
+    [Fact]
+    public void Linked_ItsNameMarksItsProject_ButKeepsThePickAndTheBanner()
+    {
+        ProjectPicker picker = NamedPicker("", ModelLink.To(Muenchen, LinkedAt, null));
+
+        Assert.Same(Muenchen, picker.InitialPick);
+        Assert.Empty(picker.Banner);
+        IReadOnlyList<ProjectRow> rows = picker.Rows("");
+        Assert.Equal(new[] { Muenchen, UlmSecond }, rows.Take(2).Select(r => r.Project));
+        Assert.Equal(new[] { "Linked", "In its name" }, rows.Take(2).Select(r => r.Note));
+    }
+
+    [Fact]
+    public void Linked_ToAProjectTheDatabaseNoLongerHas_PicksTheProjectItsNameHolds()
+    {
+        ProjectPicker picker = NamedPicker("", new ModelLink(99, 1761, 2, "Ulm, 2. Bauabschnitt", null, null));
+
+        Assert.Null(picker.LinkedProject);
+        Assert.Same(UlmSecond, picker.InitialPick);
+        Assert.Equal("Suggested from the model's name: 1761-02 matches 1761-02 Ulm, 2. Bauabschnitt.", Text(picker.Banner));
     }
 
     [Fact]

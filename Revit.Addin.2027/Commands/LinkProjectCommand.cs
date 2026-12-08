@@ -16,7 +16,7 @@ namespace Revit.Addin._2027.Commands
 {
     /// <summary>
     /// Link project: the MH Database pane's "Link the model…" and "Change project…". Asks which MH database
-    /// project the open model is, suggesting one from its Project Number, and saves the answer in the model
+    /// project the open model is, suggesting one from its name or its Project Number, and saves the answer in the model
     /// (<see cref="ProjectLinkStorage"/>), so everyone who opens it works with the same project. It only
     /// reads the database.
     /// </summary>

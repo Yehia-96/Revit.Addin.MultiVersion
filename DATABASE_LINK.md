@@ -31,7 +31,9 @@ good"). The list's Done check mark, which takes the list off once its property s
 2026-12-08. The same day a model that isn't linked yet began to link itself by the project number in its name (step 3, "Linked by
 its name"); Yehia walked it ("Perfect, works now"), and it was committed with the Done mark, `PARAMETER_PREFIXES.md`'s P7 and step
 16's "Revit: …" for the rows no view shows, which aren't walked yet (863116d). The pane's Sign in card for a model that isn't linked
-yet came after the walk and was committed on top, not walked (Yehia: "no need to walk this addition").
+yet came after the walk and was committed on top, not walked (Yehia: "no need to walk this addition"). Then Link the model… began
+to pick the project from the model's name too: built and installed with the card; Yehia tried them ("works now"), and it was
+committed and pushed.
 
 The live link from the MH database into Revit, inside the "Parameter Tools" add-in (MH.RevitTools),
 in `Revit.Addin.2027` only. It only reads from the database. This file holds the plan, the status, and
@@ -293,7 +295,8 @@ after Yehia has walked it.
 ### 3. Link the model to its project
 - The MH Database pane's **Link the model…** and **Change project…** open the dialog from the mockup
   (until step 5 the big Database button did, and before 2026-11-22 a Link project button). It reads the
-  projects in the background and suggests one from the Project Number (rule above).
+  projects in the background and suggests one from the Project Number (rule above); since 2026-12-08, from the model's name
+  first ("Linked by its name" below).
 - Link saves the project in the model: an Extensible Storage entity on Project Information (schema
   `MH_ProjectLink`). Any add-in can read it; only ours can change it.
   - The entity keeps the project's id, its number, sub-number and name, who linked it and when.
@@ -354,7 +357,19 @@ after Yehia has walked it.
   - **The pane's Sign in card** (Yehia, 2026-12-08: "add the sign in button to the pane too so that people can sign in instead of
     pressing on link model"): while nobody is signed in, a model that isn't linked shows the Sign in card above the two steps,
     "Sign in to link the model", with Sign in…. Signing in there links a model by its name; Link the model… is as before. Its
-    words are `SignInTexts.LinkCardTitle` and `LinkCardText`, under tests. Not walked (Yehia: "no need to walk this addition").
+    words are `SignInTexts.LinkCardTitle` and `LinkCardText`, under tests. Committed without a walk (Yehia: "no need to walk
+    this addition"); tried afterwards with the next install (Yehia: "works now").
+  - **Link the model… picks it too** (asked "Should Link the model… also pre-select the project from the model's name?", Yehia,
+    2026-12-08: "Yes, add it"): the dialog picks the project the link by name would link to and says "Suggested from the model's
+    name: 1800-01 matches 1800-01 Tunnel Hegne." ("… and its Project Number: …" when that agrees). Where the Project Number
+    names another project, it picks nothing and says "Its name says 1800-01 Tunnel Hegne, but its Project Number is 1761-01.
+    Pick the right one." A name that fits no project or several leaves it to the Project Number, as before. The name's projects
+    come first in the list, marked "In its name". Change project… on a linked model picks the linked project, as before. In
+    `ProjectPicker`, under tests.
+    - **Walk:** sign out, then Link the model… on "1800-01.Tunnel Hegne.rvt" (not linked, no Project Number): after the sign-in
+      the dialog has 1800-01 Tunnel Hegne picked and says it's suggested from the model's name; Link links it. Give the copy
+      the Project Number of another project: nothing picked, and the warning names both.
+    - **Walked** on 2026-12-08 (Yehia: "works now").
 
 ### 4. Check parameters
 - Database → **Check parameters** opens the dialog from the mockup. It lists every database parameter
@@ -2259,3 +2274,9 @@ Still open:
   the linking window, this is where it got me"): step 3's "The pane's Sign in card". 1434 tests pass without LocalDB; 2027
   compiles (2024 and 2026 don't use the library); nothing deployed. Committed on top of 863116d and pushed with it; not walked
   (Yehia: "no need to walk this addition").
+- **2026-12-08, Link the model… picks the project from the model's name** (asked "Should Link the model… also pre-select the
+  project from the model's name?"; Yehia: "Yes, add it"): step 3's "Link the model… picks it too". 1445 tests pass without
+  LocalDB; 2027 compiles. Installed in 2027 with the Sign in card (Yehia: "build and install"; Revit closed; 58 files in each
+  add-in folder, checked against the build).
+- **2026-12-08, walked and committed** (Yehia: "works now, commit and push"): Link the model…'s pick from the model's name,
+  tried in the install with the Sign in card; committed and pushed on database-link after ba0926b. Master stays 0cdb2be.
