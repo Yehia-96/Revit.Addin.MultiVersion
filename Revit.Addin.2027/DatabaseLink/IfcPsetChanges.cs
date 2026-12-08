@@ -44,9 +44,11 @@ namespace Revit.Addin._2027.DatabaseLink
     }
 
     /// <summary>
-    /// The parameters whose IFC property set changed the last time the Database pane wrote the IFC export's file from the MH
-    /// database, and when (PARAMETER_PREFIXES.md, P6; Yehia, 2026-12-06: "a section that gives feedback of the Pset, if the
-    /// Pset has changed for some parameters, it states them"). The pane lists them until a file changes any again. Immutable.
+    /// The parameters whose IFC property set changed since they were last ticked off, as the Database pane wrote the IFC
+    /// export's file from the MH database, and when it last did (PARAMETER_PREFIXES.md, P6; Yehia, 2026-12-06: "a section that
+    /// gives feedback of the Pset, if the Pset has changed for some parameters, it states them"). The pane lists them until
+    /// they're ticked off (Yehia, 2026-12-08: "a check mark, that when pressed confirms that the user has acknlowdged the
+    /// changes, created the Psets in the IFC navigator window"). Immutable.
     /// </summary>
     public sealed class IfcPsetChanges
     {
@@ -73,6 +75,29 @@ namespace Revit.Addin._2027.DatabaseLink
         public string Text(DateTime nowUtc, TimeZoneInfo timeZone)
         {
             return "Written to “" + DatabaseIfcPsets.FileName + "” " + PaneTexts.WhenInSentence(WrittenUtc, nowUtc, timeZone) + ".";
+        }
+
+        /// <summary>
+        /// These with a newer file's <paramref name="later"/> changes, as the pane keeps them until they're ticked off: one in
+        /// both goes from where these had it to where the newer file has it, and drops out when that's where it was; one only
+        /// in the newer file's comes last. <paramref name="writtenUtc"/> is the newer file's.
+        /// </summary>
+        internal IfcPsetChanges With(IReadOnlyList<IfcPsetChange> later, DateTime writtenUtc)
+        {
+            if (later == null) throw new ArgumentNullException(nameof(later));
+
+            var all = new List<IfcPsetChange>(Changes);
+            foreach (IfcPsetChange change in later)
+            {
+                int at = all.FindIndex(earlier => string.Equals(earlier.Parameter, change.Parameter, StringComparison.Ordinal));
+                if (at < 0)
+                    all.Add(change);
+                else if (string.Equals(all[at].From, change.To, StringComparison.Ordinal))
+                    all.RemoveAt(at);
+                else
+                    all[at] = new IfcPsetChange(change.Parameter, all[at].From, change.To);
+            }
+            return new IfcPsetChanges(all, writtenUtc);
         }
 
         /// <summary>

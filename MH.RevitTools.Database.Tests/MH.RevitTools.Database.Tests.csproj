@@ -62,6 +62,7 @@
     <Compile Include="..\Revit.Addin.2027\DatabaseLink\DatabaseIfcPsets.cs" Link="ExcelImport\DatabaseIfcPsets.cs" />
     <Compile Include="..\Revit.Addin.2027\DatabaseLink\IfcPsetChanges.cs" Link="ExcelImport\IfcPsetChanges.cs" />
     <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\PrefixedNames.cs" Link="ExcelImport\PrefixedNames.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\ParametersToAdd.cs" Link="ExcelImport\ParametersToAdd.cs" />
     <Compile Include="..\Revit.Addin.2027\Tables\Services\ExcelTableRows.cs" Link="ExcelImport\ExcelTableRows.cs" />
     <Compile Include="..\Revit.Addin.2027\Tables\Models\TableColumn.cs" Link="ExcelImport\TableColumn.cs" />
     <Compile Include="..\Revit.Addin.2027\Tables\Models\TableRow.cs" Link="ExcelImport\TableRow.cs" />

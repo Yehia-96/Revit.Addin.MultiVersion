@@ -130,6 +130,17 @@ public sealed class DeletedElementTextsTests
         Assert.Equal("Copied 1 row. Paste it into Excel.", DeletedElementTexts.Copied(1));
     }
 
+    [Fact]
+    public void CopyTheList_SaysWhatRevitMakesOfWhatNoViewShows()
+    {
+        ReplaceDeletions deletions = Deletions(new DeletedElement(502, 9008, null, null, revitRecord: "Element, no category, goes with family “Tür”"));
+
+        Assert.Equal(
+            "Element\tWhere\tKind\tID\tGoes with\r\n"
+            + "(no name)\tNot shown in any view (Revit: Element, no category, goes with family “Tür”)\tElement\t9008\tBreite\r\n",
+            DeletedElementTexts.ToTable(deletions));
+    }
+
     // Delete old parameters (P4c) goes through the same list: its words say Delete, and the view is named for it.
     [Fact]
     public void ForTheOldNames_TheWindowSaysDelete()

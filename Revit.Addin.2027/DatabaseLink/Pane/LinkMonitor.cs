@@ -25,8 +25,9 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
     /// either changes, shows the result in the pane and as the button's dot (step 5), applies the changes the user
     /// asks for (step 6) and creates the project's materials the model doesn't have (step 10). After each full read it writes
     /// the IFC export's property sets from the database (<see cref="DatabaseIfcPsets"/>, PARAMETER_PREFIXES.md, P6). The
-    /// database is read only while someone is signed in to it (step 8). Only Apply and Create change the model; nothing ever
-    /// changes the database. Everything but the check and that file runs on Revit's main thread.
+    /// database is read only while someone is signed in to it (step 8). A model that isn't linked yet is linked by the project
+    /// number in its name when one project has it (<see cref="LinkByName"/>). Only Apply, Create and that link change the model;
+    /// nothing ever changes the database. Everything but the check, that file and reading the projects runs on Revit's main thread.
     /// </summary>
     internal sealed class LinkMonitor : IPaneActions, IDisposable
     {
@@ -40,6 +41,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         private readonly PaneViewModel _view;
         private readonly CheckLoop _loop;
         private readonly DispatcherTimer _settle;
+        private readonly LinkByName _byName;
 
         private CheckSettings _settings;
         private Document _document;
@@ -59,8 +61,11 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         // The data version the IFC property sets were last written for; the check's thread's alone.
         private long _psetsVersion = -1;
 
-        // The parameters whose IFC property set the last new file changed, for the pane; the main thread's.
+        // The parameters whose IFC property set the new files changed since the pane's Done, for the pane; the main thread's.
         private IfcPsetChanges _psetChanges;
+
+        // Why the shown model's name didn't link it (LinkByName); empty for nothing.
+        private string _nameNote = "";
 
         /// <summary>Create on Revit's main thread, in OnStartup: it makes the pane's external event.</summary>
         public LinkMonitor(DatabaseButton button, Dispatcher dispatcher)
@@ -72,6 +77,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             _settle = new DispatcherTimer(DispatcherPriority.Background, dispatcher) { Interval = SettleTime };
             _settle.Tick += OnModelSettled;
             _revit = new RevitQueue(dispatcher);
+            _byName = new LinkByName(_revit, dispatcher, OnNameNoteChanged);
             var checker = new LinkChecker(
                 ConnectionFiles.Read,
                 ConnectionFiles.Open,
@@ -129,6 +135,9 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         public void Link() => _revit.Run("linking the model", application => RunCommand(application, "Link project",
             (UIApplication app, ref string message) => LinkProjectCommand.Run(app, ref message)));
 
+        /// <summary>Link project runs by hand for the model: its name doesn't link it by itself any more while it's open.</summary>
+        public void LinkingByHand(Document document) => _byName.Skip(document);
+
         public void SignIn() => _revit.Run("signing in", application => RunCommand(application, "Sign in",
             (UIApplication app, ref string message) => SignInCommand.Run(app, ref message)));
 
@@ -164,6 +173,16 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         {
             Document shown = _document;
             _revit.Run("creating materials", application => AskToCreate(shown));
+        }
+
+        // The pane's Done: the property sets are created in the IFC export. Only the list the pane shows; one a newer file added
+        // to meanwhile stays, to be seen first.
+        public void AcknowledgePsetChanges(IfcPsetChanges shown)
+        {
+            if (shown == null || !ReferenceEquals(shown, _psetChanges))
+                return;
+            _psetChanges = null;
+            Render();
         }
 
         public void ChooseInterval(CheckInterval interval)
@@ -257,6 +276,9 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
                 else if (_outcome != null && _outcome.State == CheckState.NotSignedIn)
                     _outcome = null;
                 _loop.CheckNow();
+                // A model that waited for the sign-in to be linked by its name.
+                if (SignInGate.Session.Person != null && _document != null && _link == null)
+                    _byName.Consider(_document, signedInNow: true);
                 Render();
                 // Signing in asks for the database password first, if it's missing; the Families tab may have waited for it.
                 _view.Families?.RefreshIfWaitingForPassword();
@@ -268,6 +290,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             bool sameProject = link != null && _link != null && link.ProjectId == _link.ProjectId;
             _document = document;
             _link = link;
+            _nameNote = link == null ? _byName.NoteFor(document) : "";
             if (!sameProject)
             {
                 _outcome = null;
@@ -283,6 +306,17 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             _loop.Watch(link);
             if (_outcome != null && _outcome.Data != null)
                 QueueCompare();
+            if (document != null && link == null)
+                _byName.Consider(document);
+            Render();
+        }
+
+        // What the model's name says changed: the pane shows it while the model isn't linked.
+        private void OnNameNoteChanged(Document document)
+        {
+            if (!IsShown(document) || _link != null)
+                return;
+            _nameNote = _byName.NoteFor(document);
             Render();
         }
 
@@ -468,13 +502,20 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
                 _psetsVersion = outcome.DataVersion;
             if (changes != null && changes.Count > 0)
             {
-                var shown = new IfcPsetChanges(changes, DateTime.UtcNow);
-                Post("showing the IFC property sets' changes", () =>
-                {
-                    _psetChanges = shown;
-                    Render();
-                });
+                IReadOnlyList<IfcPsetChange> found = changes;
+                DateTime writtenUtc = DateTime.UtcNow;
+                Post("showing the IFC property sets' changes", () => AddPsetChanges(found, writtenUtc));
             }
+        }
+
+        // Until Done takes them off (AcknowledgePsetChanges), a newer file's changes join those the pane lists.
+        private void AddPsetChanges(IReadOnlyList<IfcPsetChange> changes, DateTime writtenUtc)
+        {
+            IfcPsetChanges all = _psetChanges == null
+                ? new IfcPsetChanges(changes, writtenUtc)
+                : _psetChanges.With(changes, writtenUtc);
+            _psetChanges = all.Changes.Count == 0 ? null : all;
+            Render();
         }
 
         private void OnCheckFailed(int projectId, Exception fault)
@@ -530,7 +571,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             SignedInPerson person = SignInGate.Session.Person;
             var snapshot = new PaneSnapshot(_document != null, _link, person == null ? null : person.Name, _outcome,
                 _compareFault ?? _checkFault, _report, _isReadOnlyFile, _applied, _appliedAtUtc, _settings.Interval, DateTime.UtcNow, TimeZoneInfo.Local,
-                _psetChanges);
+                _psetChanges, _nameNote);
             _view.Show(snapshot);
 
             LinkCondition condition = snapshot.Condition;

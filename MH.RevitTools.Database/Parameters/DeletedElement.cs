@@ -28,9 +28,10 @@ namespace MH.RevitTools.Database.Parameters
         /// <param name="canBeShown">True for a model element with geometry, which a 3D view can show.</param>
         /// <param name="ownerViewId">That view's element id, when Revit can open it; 0 otherwise.</param>
         /// <param name="isView">True when it's a view, a schedule or a sheet that Revit can open.</param>
+        /// <param name="revitRecord">What Revit itself makes of it, e.g. "Element, no category, workset “Family: Tür”".</param>
         public DeletedElement(long parameterElementId, long id, string name, string kind,
             string ownerViewKind = null, string ownerViewName = null, bool canBeShown = false,
-            long ownerViewId = 0, bool isView = false)
+            long ownerViewId = 0, bool isView = false, string revitRecord = null)
         {
             ParameterElementId = parameterElementId;
             Id = id;
@@ -41,9 +42,10 @@ namespace MH.RevitTools.Database.Parameters
                 : string.IsNullOrWhiteSpace(ownerViewKind) ? "view" : ownerViewKind.Trim();
             OwnerViewId = OwnerViewName.Length == 0 ? 0 : ownerViewId;
             Show = ShowFor(canBeShown, OwnerViewKind, OwnerViewId, isView);
+            RevitRecord = string.IsNullOrWhiteSpace(revitRecord) ? "" : revitRecord.Trim();
             Note = OwnerViewName.Length > 0 ? "In " + OwnerViewKind + " “" + OwnerViewName + "”"
                 : canBeShown || isView ? ""
-                : WhereToFind(Kind);
+                : WhereToFind(Kind, RevitRecord);
         }
 
         /// <summary>The Revit element id of the model's parameter it goes with (<see cref="ModelBinding.ElementId"/>).</summary>
@@ -71,9 +73,15 @@ namespace MH.RevitTools.Database.Parameters
 
         /// <summary>
         /// The line under its name: the view it belongs to, where Revit lists it (a view filter, a view template, a global
-        /// parameter), or that no view shows it; empty for a model element and for a view itself.
+        /// parameter), or that no view shows it, with what Revit makes of it; empty for a model element and for a view itself.
         /// </summary>
         public string Note { get; }
+
+        /// <summary>
+        /// What Revit itself makes of it: its class, its category, its workset in a workshared model, and the loaded family it
+        /// goes with; empty when that's not known. Said for what no view shows (Yehia, 2026-12-08).
+        /// </summary>
+        public string RevitRecord { get; }
 
         private static DeletedElementShow ShowFor(bool canBeShown, string ownerViewKind, long ownerViewId, bool isView)
         {
@@ -87,7 +95,7 @@ namespace MH.RevitTools.Database.Parameters
         }
 
         // Revit's English menus, as the rest of the link's words.
-        private static string WhereToFind(string kind)
+        private static string WhereToFind(string kind, string revitRecord)
         {
             if (string.Equals(kind, ViewFilterKind, StringComparison.Ordinal))
                 return "Find it under View → Filters";
@@ -95,7 +103,7 @@ namespace MH.RevitTools.Database.Parameters
                 return "Find it under View → View Templates → Manage View Templates";
             if (string.Equals(kind, GlobalParameterKind, StringComparison.Ordinal))
                 return "Find it under Manage → Global Parameters";
-            return "Not shown in any view";
+            return "Not shown in any view" + (revitRecord.Length == 0 ? "" : " (Revit: " + revitRecord + ")");
         }
     }
 }

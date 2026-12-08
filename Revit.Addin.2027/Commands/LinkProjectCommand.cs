@@ -5,6 +5,7 @@ using MH.RevitTools.Database.Connection;
 using MH.RevitTools.Database.Link;
 using MH.RevitTools.Database.Linking;
 using Revit.Addin._2027.DatabaseLink;
+using Revit.Addin._2027.DatabaseLink.Pane;
 using Revit.Addin._2027.DatabaseLink.SignIn;
 using System;
 using System.Collections.Generic;
@@ -39,6 +40,9 @@ namespace Revit.Addin._2027.Commands
                         TaskDialogIcon.TaskDialogIconInformation);
                     return Result.Cancelled;
                 }
+
+                // Picked by hand now: the model's name no longer links it by itself, this session.
+                LinkMonitor.Current?.LinkingByHand(document);
 
                 ConnectionFileResult file = ConnectionFiles.Read();
                 if (!file.IsLoaded)
@@ -75,13 +79,32 @@ namespace Revit.Addin._2027.Commands
 
         private static bool SaveLink(Document document, ModelLink link)
         {
-            string blocked = WhyTheLinkCantBeSaved(document);
-            if (blocked != null)
+            string headline;
+            string problem = TrySave(document, link, out headline);
+            if (problem != null)
             {
-                Show("Can't save the link now", blocked, TaskDialogIcon.TaskDialogIconWarning);
+                Show(headline, problem, TaskDialogIcon.TaskDialogIconWarning);
                 return false;
             }
 
+            ShowLinked(link, document.IsWorkshared
+                ? "Synchronize with central to share the link with everyone who opens the model."
+                : "Save the model to keep the link.");
+            return true;
+        }
+
+        /// <summary>
+        /// Saves the link in the model, as an undoable change of its own, and shows it on the Database button. Null when it's
+        /// saved; else why not, in a sentence, with a headline for it. Call in API context.
+        /// </summary>
+        internal static string TrySave(Document document, ModelLink link, out string headline)
+        {
+            headline = "Can't save the link now";
+            string blocked = WhyTheLinkCantBeSaved(document);
+            if (blocked != null)
+                return blocked;
+
+            headline = "The link wasn't saved";
             using (var transaction = new Transaction(document, "Link to MH project"))
             {
                 transaction.Start();
@@ -92,27 +115,22 @@ namespace Revit.Addin._2027.Commands
                 catch (Exception ex) when (RevitErrors.IsRefusal(ex))
                 {
                     transaction.RollBack();
-                    Show("The link wasn't saved", "Revit refused the change: " + ex.Message, TaskDialogIcon.TaskDialogIconWarning);
-                    return false;
+                    return "Revit refused the change: " + ex.Message;
                 }
 
                 if (transaction.Commit() != TransactionStatus.Committed)
-                {
-                    Show("The link wasn't saved", "Revit undid the change; its own message said why. The model isn't linked.",
-                        TaskDialogIcon.TaskDialogIconWarning);
-                    return false;
-                }
+                    return "Revit undid the change; its own message said why. The model isn't linked.";
             }
 
+            headline = null;
             // The ribbon follows the change itself; this makes sure it shows the number before the message.
             DatabaseButton.Refresh(document);
-            Show("Linked to " + link.Describe(),
-                document.IsWorkshared
-                    ? "Synchronize with central to share the link with everyone who opens the model."
-                    : "Save the model to keep the link.",
-                TaskDialogIcon.TaskDialogIconInformation);
-            return true;
+            return null;
         }
+
+        /// <summary>Says which project the model is linked to now, and what to do to keep it.</summary>
+        internal static void ShowLinked(ModelLink link, string content) =>
+            Show("Linked to " + link.Describe(), content, TaskDialogIcon.TaskDialogIconInformation);
 
         private static string WhyTheLinkCantBeSaved(Document document)
         {
@@ -142,8 +160,8 @@ namespace Revit.Addin._2027.Commands
             return "Project Information has changed in the central model. Reload Latest (Collaborate tab), then link again.";
         }
 
-        // The file name, as the dialog shows it; an unsaved model has only its title.
-        private static string ModelName(Document document) =>
+        /// <summary>The file name, as the dialog shows it; an unsaved model has only its title.</summary>
+        internal static string ModelName(Document document) =>
             string.IsNullOrEmpty(document.PathName) ? document.Title : Path.GetFileName(document.PathName);
 
         private static void Show(string headline, string content, TaskDialogIcon icon)

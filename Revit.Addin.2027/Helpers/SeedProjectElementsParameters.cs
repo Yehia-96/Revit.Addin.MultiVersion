@@ -83,6 +83,10 @@ namespace Revit.Addin._2027.Helpers
                 .Where(elem => !(elem is FamilyInstance))
                 .ToList();
 
+            // A Planungsdatenbank's matched element gets every parameter, whether its row has a value for it or not; the values
+            // stay the row's (ParametersToAdd, PARAMETER_PREFIXES.md, step P7).
+            bool everyParameter = keyFormat == ExcelFormat.Planungsdatenbank;
+
             // -------------------------------
             // PHASE 1: INJECT MISSING PARAMS INTO FAMILIES
             // -------------------------------
@@ -108,14 +112,8 @@ namespace Revit.Addin._2027.Helpers
                     familyById[family.Id] = family;
                 }
 
-                foreach (string paramName in expectedParams.Keys)
-                {
-                    if (ExcelParser.ParametersToIgnore.Contains(paramName))
-                        continue;
-
-                    if (parameterMeta.ContainsKey(paramName))
-                        set.Add(paramName);
-                }
+                foreach (string paramName in ParametersToAdd.For(expectedParams.Keys, parameterMeta.Keys, ExcelParser.ParametersToIgnore, everyParameter))
+                    set.Add(paramName);
             }
 
             foreach (var kvp in requiredByFamily)
@@ -162,12 +160,9 @@ namespace Revit.Addin._2027.Helpers
                 if (category == null || !category.AllowsBoundParameters)
                     continue;
 
-                foreach (string paramName in expectedParams.Keys)
+                foreach (string paramName in ParametersToAdd.For(expectedParams.Keys, parameterMeta.Keys, ExcelParser.ParametersToIgnore, everyParameter))
                 {
-                    if (ExcelParser.ParametersToIgnore.Contains(paramName))
-                        continue;
-
-                    if (!parameterMeta.ContainsKey(paramName) || HasOwnParameter(elem, paramName))
+                    if (HasOwnParameter(elem, paramName))
                         continue;
 
                     CategorySet lacking;
@@ -377,61 +372,79 @@ namespace Revit.Addin._2027.Helpers
             }
 
             Document famDoc = projectDoc.EditFamily(family);
-            FamilyManager fm = famDoc.FamilyManager;
-
-            // Existing family params (case-insensitive)
-            var existingNames = new HashSet<string>(
-                fm.GetParameters().Select(fp => fp.Definition?.Name).Where(n => !string.IsNullOrWhiteSpace(n)),
-                StringComparer.OrdinalIgnoreCase);
-
-            // Determine which required ones are missing in the family
-            List<string> toAdd = requiredParameterNames
-                .Where(n => !string.IsNullOrWhiteSpace(n))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .Where(n => !existingNames.Contains(n))
-                .ToList();
-
-            if (!toAdd.Any())
+            try
             {
-                famDoc.Close(false);
-                return 0;
-            }
+                FamilyManager fm = famDoc.FamilyManager;
 
-            int addedCount = 0;
+                // Existing family params (case-insensitive)
+                var existingNames = new HashSet<string>(
+                    fm.GetParameters().Select(fp => fp.Definition?.Name).Where(n => !string.IsNullOrWhiteSpace(n)),
+                    StringComparer.OrdinalIgnoreCase);
 
-            using (Transaction tx = new Transaction(famDoc, "Inject Shared Parameters"))
-            {
-                tx.Start();
+                // Determine which required ones are missing in the family
+                List<string> toAdd = requiredParameterNames
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .Where(n => !existingNames.Contains(n))
+                    .ToList();
 
-                foreach (string name in toAdd)
+                if (!toAdd.Any())
+                    return 0;
+
+                int addedCount = 0;
+
+                using (Transaction tx = new Transaction(famDoc, "Inject Shared Parameters"))
                 {
-                    if (!parameterMeta.TryGetValue(name, out var meta))
-                        continue;
+                    tx.Start();
 
-                    if(ExcelParser.ParametersToIgnore.Contains(name))
-                        continue;
-
-                    if (!defsByName.TryGetValue(name, out var def))
-                        continue;
-
-                    if (def is ExternalDefinition extDef)
+                    foreach (string name in toAdd)
                     {
-                        // Add as INSTANCE parameter (true)
-                        fm.AddParameter(extDef, meta.GroupNameRevit, true);
-                        addedCount++;
+                        if (!parameterMeta.TryGetValue(name, out var meta))
+                            continue;
+
+                        if(ExcelParser.ParametersToIgnore.Contains(name))
+                            continue;
+
+                        if (!defsByName.TryGetValue(name, out var def))
+                            continue;
+
+                        if (def is ExternalDefinition extDef)
+                        {
+                            // Add as INSTANCE parameter (true). Since P7 every matched family gets every parameter: one
+                            // the family refuses is said, and the others still go in.
+                            try
+                            {
+                                fm.AddParameter(extDef, meta.GroupNameRevit, true);
+                                addedCount++;
+                            }
+                            catch (Exception ex) when (IsRevitRefusal(ex))
+                            {
+                                Debug.WriteLine($"[WARN] Family '{family.Name}' refused '{name}': {ex.Message}");
+                                notAdded[name] = name + " (refused by the family " + family.Name + ")";
+                            }
+                        }
                     }
+
+                    tx.Commit();
                 }
 
-                tx.Commit();
+                // Reload into project, when it has something new
+                if (addedCount > 0)
+                    famDoc.LoadFamily(projectDoc, new SimpleLoad());
+
+                return addedCount;
             }
+            finally
+            {
+                // Whatever happens, so a refusal never leaves the family open.
+                famDoc.Close(false);
+            }
+        }
 
-
-            // Reload into project
-            famDoc.LoadFamily(projectDoc, new SimpleLoad());
-
-            famDoc.Close(false);
-
-            return addedCount;
+        // What Revit throws when it won't take something: a refusal to report, not a fault of the add-in's.
+        private static bool IsRevitRefusal(Exception ex)
+        {
+            return ex is Autodesk.Revit.Exceptions.ApplicationException || ex is InvalidOperationException || ex is ArgumentException;
         }
 
         private static int BindParametersForInPlaceFamily(

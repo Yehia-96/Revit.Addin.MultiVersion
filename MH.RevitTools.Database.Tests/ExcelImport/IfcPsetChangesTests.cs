@@ -145,11 +145,74 @@ public sealed class IfcPsetChangesTests
             one.Text(new DateTime(2026, 12, 7, 8, 0, 0, DateTimeKind.Utc), TimeZoneInfo.Utc));
     }
 
+    // Yehia, 2026-12-08: the list stays until its check mark says the property sets are created in the IFC navigator, so a
+    // newer file's changes join it, from where it had them.
+    [Fact]
+    public void ANewerFilesChanges_JoinThoseNotTickedOff()
+    {
+        var earlier = new IfcPsetChanges(new[]
+        {
+            new IfcPsetChange("BAU-GEO-Dicke", "Bauteilinformation", "Geometrie"),
+            new IfcPsetChange("PRI-BES-Norm", null, "Produktinformation"),
+        }, Written);
+        DateTime later = Written.AddHours(2);
+
+        IfcPsetChanges all = earlier.With(new[]
+        {
+            new IfcPsetChange("BAU-GEO-Breite", "Bauteilinformation", "Geometrie"),
+            new IfcPsetChange("BAU-GEO-Dicke", "Geometrie", "Abmessungen"),
+            new IfcPsetChange("PRI-BES-Norm", "Produktinformation", "Hersteller"),
+        }, later);
+
+        Assert.Equal(new[]
+        {
+            "BAU-GEO-Dicke: Bauteilinformation → Abmessungen",
+            "PRI-BES-Norm: now in Hersteller",
+            "BAU-GEO-Breite: Bauteilinformation → Geometrie",
+        }, Said(all.Changes));
+        Assert.Equal(later, all.WrittenUtc);
+        Assert.Equal(new[] { "BAU-GEO-Dicke: Bauteilinformation → Geometrie", "PRI-BES-Norm: now in Produktinformation" },
+            Said(earlier.Changes));
+        Assert.Equal(Written, earlier.WrittenUtc);
+    }
+
+    // As if it hadn't changed: there's nothing to create in the IFC navigator for it.
+    [Fact]
+    public void OneBackWhereItWas_DropsOut()
+    {
+        var earlier = new IfcPsetChanges(new[]
+        {
+            new IfcPsetChange("BAU-GEO-Dicke", "Bauteilinformation", "Geometrie"),
+            new IfcPsetChange("PRI-BES-Norm", null, "Produktinformation"),
+            new IfcPsetChange("PRI-DAT-Ordner", "Dateien", null),
+        }, Written);
+
+        IfcPsetChanges all = earlier.With(new[]
+        {
+            new IfcPsetChange("BAU-GEO-Dicke", "Geometrie", "Bauteilinformation"),
+            new IfcPsetChange("PRI-BES-Norm", "Produktinformation", null),
+            new IfcPsetChange("PRI-DAT-Ordner", null, "Dateien"),
+        }, Written.AddHours(1));
+
+        Assert.Empty(all.Changes);
+    }
+
+    [Fact]
+    public void OneGone_ThenBackInAnotherSet_HasMoved()
+    {
+        var earlier = new IfcPsetChanges(new[] { new IfcPsetChange("PRI-DAT-Ordner", "Dateien", null) }, Written);
+
+        IfcPsetChanges all = earlier.With(new[] { new IfcPsetChange("PRI-DAT-Ordner", null, "Ablage") }, Written.AddHours(1));
+
+        Assert.Equal(new[] { "PRI-DAT-Ordner: Dateien → Ablage" }, Said(all.Changes));
+    }
+
     [Fact]
     public void NeedsBothFiles_AndTheChanges()
     {
         Assert.Throws<ArgumentNullException>(() => IfcPsetChanges.Between(null, ""));
         Assert.Throws<ArgumentNullException>(() => IfcPsetChanges.Between("", null));
         Assert.Throws<ArgumentNullException>(() => new IfcPsetChanges(null, Written));
+        Assert.Throws<ArgumentNullException>(() => new IfcPsetChanges(new IfcPsetChange[0], Written).With(null, Written));
     }
 }

@@ -34,6 +34,12 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         /// <summary>Asks, then creates the project's materials the model doesn't have.</summary>
         void CreateMaterials();
 
+        /// <summary>
+        /// Takes the IFC property sets' changes off the pane once they're done in the IFC export: those <paramref name="shown"/>,
+        /// never newer ones it hasn't shown yet.
+        /// </summary>
+        void AcknowledgePsetChanges(IfcPsetChanges shown);
+
         void ChooseInterval(CheckInterval interval);
     }
 
@@ -84,6 +90,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             ToggleNotAppliedCommand = new RelayCommand(() => Toggle(ref _notAppliedOpen));
             ToggleMissingCommand = new RelayCommand(() => Toggle(ref _missingOpen));
             TogglePsetsCommand = new RelayCommand(() => Toggle(ref _psetsOpen));
+            AcknowledgePsetsCommand = new RelayCommand(() => _actions.AcknowledgePsetChanges(_listedPsets));
             CreateCommand = new RelayCommand(() => _actions.CreateMaterials());
             Groups = new ChangeGroupView[0];
             MissingItems = new MissingMaterialView[0];
@@ -191,7 +198,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         public bool NotAppliedOpen => _notAppliedOpen;
         public IReadOnlyList<NotAppliedView> NotAppliedItems { get; private set; }
 
-        // ---- The IFC export's property sets: which parameters' sets the last new file from the database changed (P6) ----
+        // ---- The IFC export's property sets: which parameters' sets the files from the database changed since Done (P6) ----
         public bool ShowPsets { get; private set; }
         public string PsetsTitle { get; private set; }
         public string PsetsText { get; private set; }
@@ -231,6 +238,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         public ICommand ToggleNotAppliedCommand { get; }
         public ICommand ToggleMissingCommand { get; }
         public ICommand TogglePsetsCommand { get; }
+        public ICommand AcknowledgePsetsCommand { get; }
         public ICommand CreateCommand { get; }
 
         /// <summary>The snapshot shown now.</summary>
@@ -247,7 +255,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             if (!snapshot.HasProjectModel)
                 ShowWithoutModel();
             else if (snapshot.Link == null)
-                ShowUnlinked();
+                ShowUnlinked(snapshot);
             else
                 ShowLinked(snapshot);
             ShowPsetChangesOf(snapshot);
@@ -277,12 +285,13 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             ShowNoModel = true;
         }
 
-        private void ShowUnlinked()
+        // With why its name didn't link it, if it says something.
+        private void ShowUnlinked(PaneSnapshot snapshot)
         {
             DotColor = Grey;
             Title = "Not linked";
             Where = "MH database";
-            When = "This model is not linked yet.";
+            When = "This model is not linked yet." + (snapshot.NameLinkNote.Length > 0 ? " " + snapshot.NameLinkNote : "");
             ShowSetup = true;
         }
 
@@ -436,8 +445,8 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             MoreMissingText = ShowMoreMissing ? "… and " + Number(count - MissingItems.Count) + " more. Create… makes them too." : "";
         }
 
-        // Whichever state the link is in, until the next file that changes any: the file is this computer's. A new list opens
-        // again, as it's news.
+        // Whichever state the link is in, until Done takes them off: the file is this computer's. A new list, or one a newer
+        // file added to, opens again, as it's news.
         private void ShowPsetChangesOf(PaneSnapshot snapshot)
         {
             IfcPsetChanges psets = snapshot.PsetChanges;

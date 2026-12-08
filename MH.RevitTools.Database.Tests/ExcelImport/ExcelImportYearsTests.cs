@@ -49,6 +49,7 @@ public sealed class ExcelImportYearsTests
     [InlineData("IfcPsetFile.cs.txt")]
     [InlineData("SheetGrid.cs.txt")]
     [InlineData("PrefixedNames.cs.txt")]
+    [InlineData("ParametersToAdd.cs.txt")]
     [InlineData("ExcelTableRows.cs.txt")]
     public void TheFileIsAmongThem(string file) => Assert.Contains(file, Directory.GetFiles(Folder("2027")).Select(Path.GetFileName));
 
@@ -72,6 +73,7 @@ public sealed class ExcelImportYearsTests
     [InlineData(@"Services\Planungsdatenbank\WorkbookDates.cs")]
     [InlineData(@"Services\Planungsdatenbank\IfcPsetFile.cs")]
     [InlineData(@"Services\Planungsdatenbank\PrefixedNames.cs")]
+    [InlineData(@"Services\Planungsdatenbank\ParametersToAdd.cs")]
     [InlineData(@"Tables\Services\ExcelTableRows.cs")]
     public void The2024Project_HasTheFile(string file) =>
         Assert.Contains("<Compile Include=\"" + file + "\" />", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AddinUpdate", "2024", "Revit.Addin.2024.csproj.txt")));
@@ -89,6 +91,36 @@ public sealed class ExcelImportYearsTests
         Assert.Equal(2, text.Split("ParamMetaData.ConvertValue(").Length);
         Assert.Matches(@"ParamMetaData\.Fitting\(\s+parameter, ParamMetaData\.ConvertValue\(", text);
         Assert.Contains("public static ParameterValue Fitting(", Read(year, Path.Combine("Own", "ParamMetaData.cs.txt")));
+    }
+
+    // A Planungsdatenbank's matched element gets every parameter of the Objektdatenbank, into its family or onto its category
+    // alike (PARAMETER_PREFIXES.md, step P7); the Material-Bauteilliste's its row's, as always. ParametersToAddTests has the rule.
+    [Theory]
+    [InlineData("2024")]
+    [InlineData("2026")]
+    [InlineData("2027")]
+    public void EveryYear_GivesAPlanungsdatenbanksElementEveryParameter(string year)
+    {
+        string text = Read(year, Path.Combine("Own", "SeedProjectElementsParameters.cs.txt"));
+
+        Assert.Contains("bool everyParameter = keyFormat == ExcelFormat.Planungsdatenbank;", text);
+        Assert.Equal(3, text.Split("ParametersToAdd.For(expectedParams.Keys, parameterMeta.Keys, ExcelParser.ParametersToIgnore, everyParameter)").Length);
+        Assert.DoesNotContain("foreach (string paramName in expectedParams.Keys)", text);
+    }
+
+    // So every matched family gets them all: a parameter the family refuses is said and the others still go in, and the family
+    // is closed whatever happens, rather than one refusal ending the run with a family left open.
+    [Theory]
+    [InlineData("2024")]
+    [InlineData("2026")]
+    [InlineData("2027")]
+    public void EveryYear_SaysWhatAFamilyRefuses_AndGoesOn(string year)
+    {
+        string text = Read(year, Path.Combine("Own", "SeedProjectElementsParameters.cs.txt"));
+
+        Assert.Matches(@"try\s*\{\s*fm\.AddParameter\(extDef, meta\.GroupNameRevit, true\);\s*addedCount\+\+;\s*\}\s*catch \(Exception ex\) when \(IsRevitRefusal\(ex\)\)", text);
+        Assert.Matches(@"finally\s*\{\s*//[^\n]*\n\s*famDoc\.Close\(false\);", text);
+        Assert.Equal(2, text.Split("famDoc.Close(false);").Length);
     }
 
     // Revit's ReInsert takes a parameter, with its values, off the categories it isn't given. One place calls it, and gives it all.

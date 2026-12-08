@@ -160,6 +160,30 @@ public sealed class ReplaceDeletionsTests
         Assert.Equal("Not shown in any view", new DeletedElement(501, 9004, "Dicke", "Parameter").Note);
     }
 
+    // Yehia, 2026-12-08: some rows of Delete old parameters can't be found anywhere in Revit; what Revit itself makes of them
+    // (its class, category, workset and family) says what they are.
+    [Fact]
+    public void WhatNoViewShows_SaysWhatRevitMakesOfIt()
+    {
+        DeletedElement record = new(501, 9004, null, null, revitRecord: " Element, no category, workset “Family: Tür” ");
+
+        Assert.Equal("Element, no category, workset “Family: Tür”", record.RevitRecord);
+        Assert.Equal("Not shown in any view (Revit: Element, no category, workset “Family: Tür”)", record.Note);
+        Assert.Equal("", new DeletedElement(501, 9004, null, null).RevitRecord);
+        Assert.Equal("", new DeletedElement(501, 9004, null, null, revitRecord: "  ").RevitRecord);
+    }
+
+    [Fact]
+    public void WhereItIs_OrWhereRevitListsIt_SaysEnough()
+    {
+        Assert.Equal("In schedule “Wandliste”",
+            new DeletedElement(501, 9001, null, "Element", "schedule", "Wandliste", revitRecord: "Element, no category").Note);
+        Assert.Equal("Find it under View → Filters",
+            new DeletedElement(501, 9002, "Dicke > 30", DeletedElement.ViewFilterKind, revitRecord: "ParameterFilterElement, no category").Note);
+        Assert.Equal("", new DeletedElement(501, 9003, "Wand", "Walls", canBeShown: true, revitRecord: "Wall, category Walls (OST_Walls)").Note);
+        Assert.Equal("", new DeletedElement(501, 9005, "Wandliste", "Schedule", isView: true, revitRecord: "ViewSchedule, no category").Note);
+    }
+
     [Fact]
     public void Show_GoesBy_WhereTheElementIs()
     {

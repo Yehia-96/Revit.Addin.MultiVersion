@@ -23,11 +23,14 @@ prepared; CADSQL can't be reached for now, so the login isn't made yet.** Step 1
 is done: built, committed and walked on 2026-11-25. Step 11 (assign materials) is done: built, walked and committed on 2026-11-25.
 Step 12 (fill the material's own fields) is done: built, walked and committed on 2026-11-26. Versions 5.3.0.0 and 5.3.1.0 (fixes of the Excel import)
 were released on 2026-11-25 without the link. Steps 15 (Compare with Excel in tabs) and 16 (Replace's elements one by one in Revit) were
-planned on 2026-12-05, built and installed the same day (Yehia: "Yes build them now", "Yes revit is closed"); neither is walked yet.
-`PARAMETER_PREFIXES.md`'s P4c (Delete old parameters, the families' too) and P6 (the IFC's Pset file from the database) were built
-on 2026-12-05, and the families' guard (rename, don't remove, what a family uses itself) on 2026-12-06; all installed on 2026-12-06,
-not walked yet. The guard was changed the same day to give the database's prefixed name ("Länge" to "PRI-ABM-Länge"), and the pane
-got a list of the parameters whose IFC property set changed; Yehia builds and installs both himself.
+planned on 2026-12-05, built and installed the same day (Yehia: "Yes build them now", "Yes revit is closed"), and walked and
+committed on 2026-12-08 (6897f9b, pushed). So were `PARAMETER_PREFIXES.md`'s P4c (Delete old parameters, the families' too), P6
+(the IFC's Pset file from the database), the families' guard (a used old parameter gets the database's prefixed name, "Länge" to
+"PRI-ABM-Länge") and the pane's list of the parameters whose IFC property set changed (Yehia: "everything is walked and looks
+good"). The list's Done check mark, which takes the list off once its property sets are made in the IFC navigator, was built on
+2026-12-08. The same day a model that isn't linked yet began to link itself by the project number in its name (step 3, "Linked by
+its name"); Yehia walked it ("Perfect, works now"), and it was committed with the Done mark, `PARAMETER_PREFIXES.md`'s P7 and step
+16's "Revit: …" for the rows no view shows, which aren't walked yet.
 
 The live link from the MH database into Revit, inside the "Parameter Tools" add-in (MH.RevitTools),
 in `Revit.Addin.2027` only. It only reads from the database. This file holds the plan, the status, and
@@ -318,6 +321,35 @@ after Yehia has walked it.
   5. The button (added 2026-11-22): a linked model shows "Database / 1761-01" with the green dot; an
      unlinked one "Database / Link model". Link a model: the button changes at once; Ctrl+Z puts it
      back. With two models open, switching between their views switches the button.
+- **Linked by its name** (Yehia, 2026-12-08: "fetch the name and search if the project number plus the subnumber match anything in
+  the database for an automated link"): a model that isn't linked yet links itself when its file name holds a project number with
+  its sub-number, such as 1800-01 in "1800-01.Tunnel Hegne.rvt", and exactly one project in the database has it.
+  - The number has to stand on its own: four digits, a dash, one or two digits ("1800-01", "1800-1", "1800 – 01"). A date
+    (2026-04-23), a Bauteil_ID (BT-1101-01), "1800-01-02", "1800-01.5" and a number without a sub-number ("1761_Ulm") don't count.
+    A local copy ("…_y.abdelazziz.rvt") and a backup ("….0001.rvt") do.
+  - It doesn't link when the name fits no project or several, or when the Project Number names another project: another of the
+    database's (1760), or another sub-number of the same one (1761-05 for a model named 1761-02). A Project Number that agrees, or
+    that no project has (the "0001" of Revit's templates), leaves it to the name. The pane says why after "This model is not
+    linked yet."
+  - Only while someone is signed in; it never asks anyone to sign in. Until then the pane says "Sign in to link it by the number in
+    its name, 1800-01."; signing in links it. When the database can't be read, the pane says so, and it reads again when the model
+    is shown a minute later or more, or at once when someone signs in.
+  - It saves the link as Link project does (in a workshared model it borrows Project Information first) and says so: "Linked to
+    1800-01 …", "Found by the number in the model's name, “…”. Save the model to keep the link. Undo takes it back." If Revit
+    doesn't let it save, the pane says why.
+  - Once per model while it's open: after Undo, or Link the model… by hand, its name doesn't link it again until it's opened again.
+  - **Code:** `NameNumber` and `NameLink` in the library, under tests; `LinkByName` in the pane does it in Revit: it reads the
+    projects in the background and saves through the pane's external event, into the model the Database button shows.
+  - **Walk** (dev has 1761-01 Ulm; any project of yours works the same):
+    1. Signed in, open a model that isn't linked, without a Project Number, saved as "1761-01 Test.rvt": "Linked to 1761-01 Ulm"
+       comes up by itself, and the Database button shows 1761-01.
+    2. Ctrl+Z: the link goes. Switch to another view and back: it isn't linked again.
+    3. Sign out, open such a model again: the pane says "Sign in to link it by the number in its name, 1761-01."; sign in: it links.
+    4. Save a copy as "1761-03 Test.rvt" and open it: not linked; the pane says no project in the database is 1761-03.
+    5. "1761-01 Test.rvt" with the Project Number 1760: not linked; the pane says its Project Number is 1760.
+  - **Walked** on 2026-12-08 with "1800-01.Tunnel Hegne.rvt" (Yehia: "Perfect, works now"). At first it didn't link, as nobody
+    was signed in: Link the model… asks for the sign-in, then goes straight on to its dialog, where the name has no say (Yehia:
+    "this is where it got me").
 
 ### 4. Check parameters
 - Database → **Check parameters** opens the dialog from the mockup. It lists every database parameter
@@ -885,7 +917,7 @@ master parameter file the same way.
   4. Check parameters: as before. The master file now comes from Studio's setting; dev's default is the file the PC's line named.
 
 ### 15. Compare with Excel in tabs
-Planned on 2026-12-05, built and installed the same day (Yehia: "Yes build them now"); not walked yet. Yehia, 2026-12-05: "I need you to improve the compare with excel report, because when w
+Planned on 2026-12-05, built and installed the same day (Yehia: "Yes build them now"); walked and committed on 2026-12-08 (6897f9b). Yehia, 2026-12-05: "I need you to improve the compare with excel report, because when w
 have too much to report it gets cramped, are you able to make it a window [with multiple] tabs each reports on something, and gives rows
 of all the details in that report?"
 - **Why:** today every part of the comparison is a heading over a box of text, all in one long page. A part stops at 400 lines, and
@@ -931,7 +963,7 @@ of all the details in that report?"
   4. Copy this table, paste into Excel: the columns land in columns. Copy everything: every part, one after the other.
 
 ### 16. Replace's elements one by one in Revit
-Planned on 2026-12-05, built and installed the same day (Yehia: "Yes build them now"); not walked yet. Yehia, 2026-12-05: "Would also be amazing if it reports the elements that gets offered as
+Planned on 2026-12-05, built and installed the same day (Yehia: "Yes build them now"); walked and committed on 2026-12-08 (6897f9b). Yehia, 2026-12-05: "Would also be amazing if it reports the elements that gets offered as
 deleting them when using the check for parameters and can zoom into each of this elements in the revit view."
 - **Today** (step 4): when Revit can only delete a parameter together with other elements, Replace lists them (name, kind, where it is,
   id, parameter) in a dialog that asks before anything goes. "Show them in a new view" makes a 3D view with only the model elements
@@ -988,6 +1020,15 @@ deleting them when using the check for parameters and can zoom into each of this
   3. Switch to another open model and click Show: the line says to switch back first.
   4. Copy the list, paste into Excel: the columns land in columns.
   5. Close the window, open Check parameters again: Replace, or Delete old parameters, works as before.
+- **What Revit makes of the rows no view shows** (Yehia, 2026-12-08: "those are not elements in the model, swchedules, views, psets
+  anything becuase we cannot inspect them, any idea what are they?"): "Not shown in any view" now goes on with what Revit itself
+  makes of the element: its class, its category, its workset in a workshared model, and the loaded family it goes with, e.g. "Not
+  shown in any view (Revit: Element, no category, workset “Family: Tür”, goes with family “Tür”)". Copy the list has it under
+  Where. The family is the one Revit would delete the element with (`GetDependentElements`), looked for only when a row has no
+  place, and for 5 seconds at most in a big model (the rows it didn't get to have no family). Likely they're Revit's own records of
+  the parameter, for instance in the families 5.3.x put the old parameters into; the next list tells.
+  - **Walk:** Delete old parameters on the model of 2026-12-05 → Go through them in Revit → the rows without Show say what Revit
+    makes of them → Copy the list and paste it into the chat.
 
 ### After step 11: the final product as the latest commit
 Done on 2026-12-01 (Yehia: "Yes, merge"): master is the merge of `database-link` and `release-5.3.0`. Yehia, 2026-11-25: "Onnce we finalize step 11, we wanna have a commit of the database-link merged with the release-5.3 so that we have
@@ -2187,3 +2228,22 @@ Still open:
   file before ("Bauteilinformation → Geometrie", "now in Geometrie", "no longer in a property set (was in …)"), with when it was
   written, until a new file changes any again. Reviewed, nothing important; 1347 tests pass without LocalDB; 2027 compiles,
   nothing deployed (Yehia: "I'll build and install"). Not walked or committed.
+- **2026-12-08, walked and committed** (Yehia: "Commit and push everything is walked and looks good"): steps 15 and 16 and
+  `PARAMETER_PREFIXES.md`'s P4, P4b, P4c with the families and their guard, and P6 with the list of the property sets' changes,
+  committed as 6897f9b and pushed on database-link; master stays 0cdb2be.
+- **2026-12-08, Done for the property sets' list** (Yehia: "include a check mark, that when pressed confirms that the user has
+  acknlowdged the changes, created the Psets in the IFC navigator window..upon pressing the check mark this should remove all the
+  summary of changes in the Pset window"; `PARAMETER_PREFIXES.md`, "Done"): a ✓ Done button under the list takes it off. Until
+  then a newer file's changes join the list instead of replacing it (a parameter moved back where it was drops out), and Done takes
+  off only the list on show. The list is still in Revit's memory only: closing Revit drops it, done or not. Reviewed, nothing
+  important; 1350 tests pass without LocalDB; 2027 compiles, nothing deployed. Not walked or committed.
+- **2026-12-08, linked by the model's name, and what Revit makes of the rows no view shows** (Yehia: "Can you make it so the loink
+  can search for the project number through the reit models own name?", "any idea what are they?", "Do the changes above and build
+  and install everything so I can try on one go"): step 3's "Linked by its name" and step 16's "What Revit makes of the rows no view
+  shows". Reviewed, and its fixes in (a template's "0001" says nothing of a project; a dotted date isn't a project number; a failed
+  read waits a minute; the family lookup stops after 5 seconds). 1433 tests pass without LocalDB; 2024, 2026 and 2027 compile.
+  Installed in 2027 with the Done button and `PARAMETER_PREFIXES.md`'s P7 (58 files in each add-in folder, checked against the
+  build). Not walked or committed.
+- **2026-12-08, the link by the model's name walked, and committed** (Yehia: "Perfect, works now", then "commit and push
+  afterwards"): step 3's "Linked by its name" walked with "1800-01.Tunnel Hegne.rvt", once Yehia had signed in. Committed on
+  database-link with the Done button, `PARAMETER_PREFIXES.md`'s P7 and step 16's "Revit: …", which aren't walked yet.

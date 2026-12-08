@@ -1,10 +1,14 @@
 # Prefixed parameter names and IFC Psets
 
-**Status (2026-12-04):** planned and OK'd by Yehia. P1 built and reviewed; P2 and P3 built, reviewed, walked and committed
+**Status (2026-12-08):** planned and OK'd by Yehia. P1 built and reviewed; P2 and P3 built, reviewed, walked and committed
 (4cf6c0e). P2c, the IFC session's A1 and A2; P2b, the other tools' names; and P2d, Bauteil_ID in place of the Bauteilnummer in
-Hide Elements and the Einbauteile table: built, reviewed, walked on 2026-12-04 and committed. The database session's step is in
-dev since 2026-12-04 (under "What the other sessions do"), so P4 can start on Yehia's word. The Pset and "database only" parts
-also wait for the manager's updated Planungsdatenbank, with the columns under "The workbook".
+Hide Elements and the Einbauteile table: built, reviewed, walked on 2026-12-04 and committed. P4 (the link by categories, with
+P4b's old-names hint), P4c (Delete old parameters, the families' too, with their guard) and P6 (the IFC's Pset file from the
+database, with the pane's list of changed property sets): walked and committed on 2026-12-08 (6897f9b). The list's Done button,
+and P7 (every parameter of the Objektdatenbank on every matched element): built and installed on 2026-12-08, and committed the
+same day with DATABASE_LINK.md's link by the model's name; not walked yet. The Pset
+and "database only" parts also wait for the manager's updated
+Planungsdatenbank, with the columns under "The workbook".
 Three sessions take part, each told by Yehia:
 - this one: the add-in, its Excel import in 2024, 2026 and 2027, and the database link in 2027;
 - the database session: Studio and MH_Database;
@@ -178,7 +182,8 @@ twice: those are the ones to split by group.
 - Values: each column of the Objektdatenbank and the Materialdatenbank goes to the parameter its own Pset-ID, Parametergruppen-ID and
   Parametername rows name. A column that isn't in the Parameterliste is listed and left out.
 - Where parameters go stays as it is: into the families of matched family instances, onto the categories of other matched elements,
-  and onto materials.
+  and onto materials. Since P7 a matched element gets every parameter of the Objektdatenbank, not only those its row has a value
+  for.
 - The names the code has written in switch to the prefixed ones ("Names written into the code").
 - On a model with old names it offers to convert it (next) before it adds anything.
 
@@ -320,6 +325,11 @@ start: today's has everything but the "database only" column, which comes in whe
   `Code`: the rows are read in `Code` order, the sheet's, so a clash keeps the same row as the Excel's file. The file is
   `MH IFC Psets (database).txt`, and the IFC export gets a tick box per source (the prompt of 2026-12-05). Built on 2026-12-05
   (Yehia: "Build both now"), as under "P6: what's built".
+- **P7. Every parameter on every element** (the three years, walked in 2027; Yehia, 2026-12-08: "Yes make it add all the
+  parameters, just that it doesn't overwrite values if it is empty in excel or has the [Modeller] indication"): a
+  Planungsdatenbank's matched element gets every parameter of the Objektdatenbank, whether its row has a value for it or not;
+  the values stay the row's. It was "Empty cells make no parameter" under "Open" (found 2026-12-03). Built on 2026-12-08, as
+  under "P7: what's built"; installed and committed the same day, not walked yet.
 - **P5. Release** (Yehia's): the import in the three years together, as a new version. Everyone updates before converting a model,
   as an older version would bring the old names back. The link's part goes out with the link.
 
@@ -592,7 +602,7 @@ Built on Yehia's word ("Proceed with P4."), in the 2027 link and its library. Co
 - Dev's tests (LocalDB, so Yehia runs them in a normal window) also check that each Revit name is the set, group and name, but
   Bauteil_ID's.
 - 1233 tests pass without the database; 2024 (Visual Studio's MSBuild), 2026 and 2027 compile. With the hint, 1235. Installed on
-  2026-12-05 with DATABASE_LINK.md's steps 15 and 16 (Yehia: "Yes revit is closed"); not walked yet.
+  2026-12-05 with DATABASE_LINK.md's steps 15 and 16 (Yehia: "Yes revit is closed"); walked and committed on 2026-12-08 (6897f9b).
 - **Reviewed** (2026-12-05): nothing critical or high. Its fixes are in: a model's parameter counts as its Bauteil_ID only under
   exactly the names the pane and the import read (`bauteil_id` doesn't), and the database's Bauteil_ID is known by its name
   even with spaces around it, as missing it would offer the model's for Replace. Kept as they are: a parameter without a known
@@ -644,7 +654,8 @@ stands: the new parameters come from Add, their values from Apply.
   since the list opened.", for Replace and for this alike.
 - 1276 tests pass without the database; 2024 (Visual Studio's MSBuild), 2026 and 2027 compile. Drawn off screen: the dialog with 15
   old names, after deleting all of them and all but two, with the master file unreadable and after a failed read of the model; both
-  lists in their delete words. Installed on 2026-12-06, with the families, their guard and P6.
+  lists in their delete words. Installed on 2026-12-06, with the families, their guard and P6. Walked and committed on
+  2026-12-08 (6897f9b).
 - **Reviewed** (2026-12-05): nothing critical or high. Its fixes are in: the button is greyed out while the master file can't be
   read, as Add couldn't put the new ones in afterwards, and its tip says so; Revit's answer to each parameter's commit is checked,
   for Replace's swaps too; and where the model can't be read again after Add, Replace or a deletion, the banner says the list
@@ -698,7 +709,8 @@ either in the excel or database." Planned the same day; built on his word ("Buil
 - **Time:** each family is opened and loaded back, a few seconds each; the cursor waits.
 - 1302 tests pass without the database (with P6's); 2024 (Visual Studio's MSBuild), 2026 and 2027 compile. Drawn off screen: the
   dialog with the model's and six families' old names, after deleting all of them, after one family failed and the model kept
-  two, with only families left, and with one family. Installed on 2026-12-06, with the guard (below).
+  two, with only families left, and with one family. Installed on 2026-12-06, with the guard (below). Walked and committed on
+  2026-12-08 (6897f9b).
 - **Reviewed** (2026-12-05, with P6): nothing critical. Its fixes are in: a family that fails in any other way is named too, and
   the others still go; one that won't close after loading back still counts; the question says that schedules and view filters
   are asked about for the model's only (above). Kept as it is, and put to Yehia: a family's parameter is old by its name, as the
@@ -747,8 +759,8 @@ either in the excel or database." Planned the same day; built on his word ("Buil
   as a whole name, plainer problem texts) and installed in 2027 with P4, the hint, steps 15 and 16, P4c and P6.
 - With the database's name: 1335 tests pass without the database; 2027 compiles (2024 and 2026 have neither the link nor its
   library). Left to the walk: whether Revit's swap carries another parameter's formula over to the new name, dashes and all, as
-  its docs say. If it doesn't, Revit refuses and the parameter stays, named, with nothing lost. Not installed, walked or
-  committed.
+  its docs say. If it doesn't, Revit refuses and the parameter stays, named, with nothing lost. Installed by Yehia, walked and
+  committed on 2026-12-08 (6897f9b).
 - **Reviewed** (2026-12-06): nothing critical. Its fixes are in: the model's binding of the other kind (above), the whole name
   before the plain part, the master file read afresh for each family, and closed worksets named last. Kept as they are: a value
   Revit works out itself, by a formula, isn't put back, as it comes out the same; a family with only renamed parameters isn't
@@ -795,19 +807,28 @@ Built on Yehia's word ("Build both now"), in the 2027 link and its library, with
 - Dev's tests (LocalDB, so Yehia runs them in a normal window) check that the views give Code and Pset trimmed, and that dev's
   parameters have a five-digit Parameter-ID and most of them a Pset.
 - 1302 tests pass without the database; 2024 (Visual Studio's MSBuild), 2026 and 2027 compile. Installed on 2026-12-06, with the
-  families' guard.
+  families' guard. Walked and committed on 2026-12-08 (6897f9b).
 - **Reviewed** (2026-12-05, with the families): its fixes are in, the three last points under "When" above.
 - **Which property sets changed** (2026-12-06; Yehia: "a section that gives feedback of the Pset, if the Pset has changed for
   some parameters, it states them"): when the pane writes the file anew, it compares it with the one before (`IfcPsetChanges`,
   under tests) and lists, in a section of its own at the bottom of the Changes tab, each parameter by its Revit name whose
   property set changed: "Bauteilinformation → Geometrie", "now in Geometrie" (it wasn't in the file), or "no longer in a
   property set (was in Bauteilinformation)". Its title is "IFC property sets changed · N parameters", with "Written to “MH IFC
-  Psets (database).txt” today 14:32." under it; it opens by itself, its title closes it, and it stays until a new file changes
-  any again, or Revit closes. Only the property sets count: a type, the order or the first lines don't, and a parameter on
+  Psets (database).txt” today 14:32." under it; it opens by itself, its title closes it, and it stays until Done takes it off
+  (below), or Revit closes. Only the property sets count: a type, the order or the first lines don't, and a parameter on
   elements and materials counts once. Nothing on the first file (there was none before), nor when it couldn't be written. The
   trace has the same lines. Reviewed: nothing important (kept as meant: a later file that changes no set leaves the list as it
-  was; a renamed parameter shows twice, "now in" and "no longer in"). 1347 tests pass; 2027 compiles, nothing deployed: Yehia
-  builds and installs it ("I'll build and install"). Not walked or committed.
+  was; a renamed parameter shows twice, "now in" and "no longer in"). 1347 tests pass; 2027 compiles. Yehia built and installed
+  it ("I'll build and install"); walked and committed on 2026-12-08 (6897f9b).
+- **Done** (2026-12-08; Yehia: "include a check mark, that when pressed confirms that the user has acknlowdged the changes,
+  created the Psets in the IFC navigator window..upon pressing the check mark this should remove all the summary of changes"):
+  the section's button with a check mark, "Done", takes the list off once its property sets are created in the IFC navigator;
+  it stays below the list when the list is closed, as Create… does for the materials. Until then a newer file's changes join
+  the list rather than replace it (`IfcPsetChanges.With`, under tests): a parameter changed again goes from where it was before
+  the list began to where it is now, and drops out when that's where it was; a new one comes last. Done takes off only the list
+  the pane shows, never one a newer file has just added to. The list is still kept in Revit's memory only: closing Revit drops
+  it, done or not, and the next Revit doesn't show it again, as the file has those changes already. Reviewed: nothing
+  important. 1350 tests pass; 2027 compiles. Installed and committed on 2026-12-08; not walked yet.
 
 **Walk** (Revit 2027, after the install, on dev):
 1. Open the Database pane on a linked model, so it reads the database: `%LOCALAPPDATA%\MH\RevitTools\MH IFC Psets
@@ -819,8 +840,40 @@ Built on Yehia's word ("Build both now"), in the 2027 link and its library, with
 5. Which property sets changed: in Studio (dev), give one parameter another Pset, and one without a Pset a Pset; then Check now
    in the pane. At the bottom of the Changes tab, "IFC PROPERTY SETS CHANGED · 2 PARAMETERS" lists them ("A → B" and "now in
    B") with "Written to … today HH:MM". Its title closes and opens it. Check now again: the section stays as it is, and so does
-   the file's "Date modified". Take the Pset back off the second one: the section now says "no longer in a property set (was in
-   B)" for it.
+   the file's "Date modified".
+6. Done: with that list on show, give a third parameter another Pset in Studio and Check now: it joins the list as the third,
+   and the first two stay. Take the Pset back off the second one and Check now: the second drops out, as if it had never
+   changed ("· 2 PARAMETERS"). Click ✓ Done: the section goes. Check now: it stays gone. Change one more Pset and Check now: the
+   section comes back with that one only.
+
+### P7: what's built (2026-12-08)
+
+Yehia, 2026-12-08: "Yes make it add all the parameters, just that it doesn't overwrite values if it is empty in excel or has the
+[Modeller] indication".
+
+- Add Parameters gives each matched element every parameter of the Objektdatenbank, whether its row has a value for it or not:
+  into the family of a matched family instance, onto the category of another matched element, the same ways as before
+  (`ParametersToAdd`, without Revit, under tests; shared source in the three years). Before, an element got only the
+  parameters its row had a value for, so a column empty in every row made no parameter at all (in the workbook of 2026-12-03,
+  14 of the 36, such as `BAU-GEO-Dicke`).
+- The values are written as before: a cell that's empty or holds [Modeller] isn't read as a value, so it never overwrites what
+  a modeller typed in Revit, and a parameter added for it stays empty until someone fills it. [ET], - and TBT are left out the
+  same way, as they always were, and as the link leaves them. A real value in the workbook still overwrites another one in
+  Revit, as it always has.
+- Only the Planungsdatenbank: the Material-Bauteilliste stays as it is (its rows have every column, blank or not, anyway).
+  Materials had every parameter of the Materialdatenbank already: those are bound to the Materials category.
+- The first Add Parameters after the install opens, fills and loads back each matched family that lacks any of them, once.
+- A parameter a family refuses is listed under "Not added" with the family's name, and the others still go in; the family is
+  closed whatever happens, and loaded back only when it got something. Before, one refusal ended the run and left the family
+  open, which mattered little while only the parameters with values went in (the review's point).
+
+**Walk** (Revit 2027, after the install; a model whose elements have their Bauteil_IDs, which the link's Add hasn't set up, as
+that puts the database's parameters on whole categories):
+1. Pick a column BT-1101-01's row has no value for, empty or [Modeller]: its element hasn't that parameter under Properties.
+2. Add Parameters for BT-1101-01: the element has every parameter of the Objektdatenbank now, that one empty; the others have
+   the workbook's values, as before.
+3. Type a value into that parameter, and into one the workbook has as [Modeller]; then Add Parameters again: both stay.
+4. A matched element that's no family instance (a wall or a floor): the same, with the parameters on its category.
 
 ### Order across the sessions
 Who starts first doesn't matter: the GUIDs come from the names, so no session waits for another. Only these follow each other:
@@ -936,14 +989,6 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
     change: Yehia takes the rows to the manager, with the report made for it on 2026-12-05. Best settled before the import's
     release (P5), as models carry the sheet's names after it. The add-in reads the sheet, so it has nothing to change.
 - **Later:** the product families in Studio's folders, if they carry the old names. For now they're converted inside each model.
-- **Empty cells make no parameter** (found 2026-12-03, as it has been since 5.2): the import adds to an element only the parameters
-  its row has a value for, as a blank cell is left out of the row so it never blanks what a modeller typed in Revit. In that day's
-  workbook BT-1101-01 gets 20 of the Objektdatenbank's 36, the others 12 or 14, and 14 columns are empty in every row (such as
-  `BAU-GEO-Dicke`), so no element has them, nor would the IFC. Proposed to Yehia: for a Planungsdatenbank, add all 36 to every
-  matched element, empty where the cell is, still never writing a blank over a value; the Material-Bauteilliste already makes
-  every column. Open until he decides (Yehia, 2026-12-03: "keep this point open we decide on it later"), and to be brought up once
-  P4 is done ("Please do bring it up after we are done with P4"). The same day's question about a family's missing parameters was
-  a collapsed group in Family Types: they were there.
 
 ## Log
 
@@ -1140,3 +1185,21 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
   added, a section that gives feedback of the Pset, if the Pset has changed for some parameters, it states them..you get it?"
   Built as under "P6: what's built" ("Which property sets changed", walk step 5); reviewed, nothing important; 1347 tests
   pass; 2027 compiles, nothing deployed, as Yehia builds and installs it himself. Not walked or committed.
+- **2026-12-08, walked and committed; Done.** Yehia: "Commit and push everything is walked and looks good..we jsut want one
+  small thing, in the Pset summary in the pane of the changes, include a check mark, that when pressed confirms that the user
+  has acknlowdged the changes, created the Psets in the IFC navigator window..upon pressing the check mark this should remove
+  all the summary of changes in the Pset window". Everything since 26e2d8e (P4, P4b, P4c with the families and their guard,
+  P6 with the list, DATABASE_LINK.md's steps 15 and 16) committed as 6897f9b and pushed on database-link. Then the list's Done
+  button, built as under "P6: what's built" ("Done", walk step 6): a newer file's changes now join the list until Done.
+  Reviewed, nothing important; 1350 tests pass; 2027 compiles, nothing deployed. Not walked or committed.
+- **2026-12-08, P7.** The empty-cell point brought up after P4's walk; Yehia: "Yes make it add all the parameters, just that it
+  doesn't overwrite values if it is empty in excel or has the [Modeller] indication". Built in the three years as under "P7:
+  what's built" (`ParametersToAdd`): a Planungsdatenbank's matched element gets every parameter of the Objektdatenbank; the
+  values are written as before. Taken off "Open". Reviewed: nothing important but one point, fixed (a family's refusal of one
+  parameter now is listed instead of ending the run). 1371 tests pass; 2024, 2026 and 2027 compile, nothing deployed. Not
+  walked or committed.
+- **2026-12-08, installed in 2027** (Yehia: "build and install everything so I can try on one go"): P7 and the Done button, with
+  DATABASE_LINK.md's link by the model's name and the deletion list's "Revit: …" (its status log, same day). 58 files in each
+  add-in folder, checked against the build. 2024 and 2026 compile only. Not walked or committed.
+- **2026-12-08, committed** (Yehia, after walking DATABASE_LINK.md's link by the model's name: "Perfect, works now", then "commit
+  and push afterwards"): P7 and the Done button, committed with it on database-link. Neither is walked yet.

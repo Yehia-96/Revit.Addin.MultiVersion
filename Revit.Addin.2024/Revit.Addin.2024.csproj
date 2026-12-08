@@ -459,6 +459,7 @@
     <Compile Include="Services\Planungsdatenbank\WorkbookDates.cs" />
     <Compile Include="Services\Planungsdatenbank\IfcPsetFile.cs" />
     <Compile Include="Services\Planungsdatenbank\PrefixedNames.cs" />
+    <Compile Include="Services\Planungsdatenbank\ParametersToAdd.cs" />
     <Compile Include="Helpers\PreviousParameters.cs" />
     <Compile Include="Helpers\PreviousParameterRemoval.cs" />
     <Compile Include="Services\FillPattern.cs" />
