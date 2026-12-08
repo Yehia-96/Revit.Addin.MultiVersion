@@ -30,7 +30,8 @@ committed on 2026-12-08 (6897f9b, pushed). So were `PARAMETER_PREFIXES.md`'s P4c
 good"). The list's Done check mark, which takes the list off once its property sets are made in the IFC navigator, was built on
 2026-12-08. The same day a model that isn't linked yet began to link itself by the project number in its name (step 3, "Linked by
 its name"); Yehia walked it ("Perfect, works now"), and it was committed with the Done mark, `PARAMETER_PREFIXES.md`'s P7 and step
-16's "Revit: …" for the rows no view shows, which aren't walked yet.
+16's "Revit: …" for the rows no view shows, which aren't walked yet (863116d). The pane's Sign in card for a model that isn't linked
+yet came after the walk and was committed on top, not walked (Yehia: "no need to walk this addition").
 
 The live link from the MH database into Revit, inside the "Parameter Tools" add-in (MH.RevitTools),
 in `Revit.Addin.2027` only. It only reads from the database. This file holds the plan, the status, and
@@ -332,7 +333,7 @@ after Yehia has walked it.
     that no project has (the "0001" of Revit's templates), leaves it to the name. The pane says why after "This model is not
     linked yet."
   - Only while someone is signed in; it never asks anyone to sign in. Until then the pane says "Sign in to link it by the number in
-    its name, 1800-01."; signing in links it. When the database can't be read, the pane says so, and it reads again when the model
+    its name, 1800-01." above its Sign in card; signing in links it. When the database can't be read, the pane says so, and it reads again when the model
     is shown a minute later or more, or at once when someone signs in.
   - It saves the link as Link project does (in a workshared model it borrows Project Information first) and says so: "Linked to
     1800-01 …", "Found by the number in the model's name, “…”. Save the model to keep the link. Undo takes it back." If Revit
@@ -350,6 +351,10 @@ after Yehia has walked it.
   - **Walked** on 2026-12-08 with "1800-01.Tunnel Hegne.rvt" (Yehia: "Perfect, works now"). At first it didn't link, as nobody
     was signed in: Link the model… asks for the sign-in, then goes straight on to its dialog, where the name has no say (Yehia:
     "this is where it got me").
+  - **The pane's Sign in card** (Yehia, 2026-12-08: "add the sign in button to the pane too so that people can sign in instead of
+    pressing on link model"): while nobody is signed in, a model that isn't linked shows the Sign in card above the two steps,
+    "Sign in to link the model", with Sign in…. Signing in there links a model by its name; Link the model… is as before. Its
+    words are `SignInTexts.LinkCardTitle` and `LinkCardText`, under tests. Not walked (Yehia: "no need to walk this addition").
 
 ### 4. Check parameters
 - Database → **Check parameters** opens the dialog from the mockup. It lists every database parameter
@@ -569,6 +574,8 @@ after Yehia has walked it.
 - **Where it's asked,** as in the mockup:
   - The pane shows "Not signed in" with a grey dot, a card with **Sign in…**, when the last pull was, and the model's
     counts by that pull. Nothing is checked, no change is listed and nothing can be applied.
+  - A model that isn't linked yet shows the same card, "Sign in to link the model", above its two steps (2026-12-08, step 3's
+    "Linked by its name").
   - The Database panel's third row says **Sign in…**, then the person's name. Clicking the name offers to sign out,
     or to sign in as someone else.
   - A command that needs it asks first, then goes on.
@@ -2246,4 +2253,9 @@ Still open:
   build). Not walked or committed.
 - **2026-12-08, the link by the model's name walked, and committed** (Yehia: "Perfect, works now", then "commit and push
   afterwards"): step 3's "Linked by its name" walked with "1800-01.Tunnel Hegne.rvt", once Yehia had signed in. Committed on
-  database-link with the Done button, `PARAMETER_PREFIXES.md`'s P7 and step 16's "Revit: …", which aren't walked yet.
+  database-link with the Done button, `PARAMETER_PREFIXES.md`'s P7 and step 16's "Revit: …", which aren't walked yet (863116d).
+- **2026-12-08, the pane's Sign in card for a model that isn't linked yet** (Yehia: "maybe add the sign in button to the pane too
+  so that people can sign in instead of pressing on link model, which will trigger the sign in window then takes you straight to
+  the linking window, this is where it got me"): step 3's "The pane's Sign in card". 1434 tests pass without LocalDB; 2027
+  compiles (2024 and 2026 don't use the library); nothing deployed. Committed on top of 863116d and pushed with it; not walked
+  (Yehia: "no need to walk this addition").

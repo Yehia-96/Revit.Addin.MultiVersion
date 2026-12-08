@@ -29,6 +29,16 @@ namespace MH.RevitTools.Database.SigningIn
         public const string CardText =
             "With your MH Database Studio account, once each time Revit starts. Until then the model keeps its values and nothing is checked.";
 
+        /// <summary>
+        /// The pane's card while nobody is signed in and the model isn't linked yet. Signing in links a model by the number in its
+        /// name; Link the model… asks for it too, but then goes straight on to its dialog (Yehia, 2026-12-08: "this is where it got me").
+        /// </summary>
+        public const string LinkCardTitle = "Sign in to link the model";
+
+        public const string LinkCardText =
+            "With your MH Database Studio account, once each time Revit starts. A model whose name has its project's number, such as 1800-01, "
+            + "is then linked by itself.";
+
         /// <summary>The window's line about the connection, e.g. "CADSQL.mh-frlg.local,1433 · MH_Database · read-only".</summary>
         public static string Connection(ConnectionSettings settings)
         {

@@ -1,6 +1,7 @@
 using System;
 using MH.RevitTools.Database.Connection;
 using MH.RevitTools.Database.Link;
+using MH.RevitTools.Database.Linking;
 using MH.RevitTools.Database.SigningIn;
 
 namespace MH.RevitTools.Database.Tests.SigningIn;
@@ -17,6 +18,18 @@ public sealed class SignInTextsTests
         Assert.Equal("Wrong user name or password, or the account is not active in MH Database Studio.", SignInTexts.Wrong);
         Assert.Equal("Every active Studio account can sign in.", SignInTexts.Footer);
         Assert.Equal("Sign in to check for changes", SignInTexts.CardTitle);
+    }
+
+    [Fact]
+    public void TheCardOfAModelNotLinkedYet_SaysSigningInLinksIt_WithANumberItsNameWouldBeLinkedBy()
+    {
+        Assert.Equal("Sign in to link the model", SignInTexts.LinkCardTitle);
+        Assert.Equal("With your MH Database Studio account, once each time Revit starts. A model whose name has its project's number, "
+            + "such as 1800-01, is then linked by itself.", SignInTexts.LinkCardText);
+
+        // The example is one the link by name takes.
+        NameNumber example = Assert.Single(NameNumber.In(SignInTexts.LinkCardText));
+        Assert.Equal((1800, 1), (example.Number, example.SubNumber));
     }
 
     [Fact]

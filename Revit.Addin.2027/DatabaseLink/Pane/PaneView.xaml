@@ -355,7 +355,7 @@
                             <TextBlock Style="{StaticResource MutedText}" Margin="0,10,0,0" Text="The pane looks again at its next check."/>
                         </StackPanel>
 
-                        <!-- Nobody signed in since Revit started -->
+                        <!-- Nobody signed in since Revit started: to check a linked model, or to link one (by its name, too) -->
                         <Border Margin="14,12,14,0" Padding="14" CornerRadius="8" BorderThickness="1" BorderBrush="#A9C5F7" Background="#F5F9FF"
                                 Visibility="{Binding ShowSignIn, Converter={StaticResource Visible}}">
                             <DockPanel>

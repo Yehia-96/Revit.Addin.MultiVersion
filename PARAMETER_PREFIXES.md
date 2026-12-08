@@ -1202,4 +1202,4 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
   DATABASE_LINK.md's link by the model's name and the deletion list's "Revit: …" (its status log, same day). 58 files in each
   add-in folder, checked against the build. 2024 and 2026 compile only. Not walked or committed.
 - **2026-12-08, committed** (Yehia, after walking DATABASE_LINK.md's link by the model's name: "Perfect, works now", then "commit
-  and push afterwards"): P7 and the Done button, committed with it on database-link. Neither is walked yet.
+  and push afterwards"): P7 and the Done button, committed with it on database-link (863116d) and pushed. Neither is walked yet.

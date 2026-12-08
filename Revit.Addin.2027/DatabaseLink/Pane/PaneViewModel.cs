@@ -129,7 +129,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
 
         // ---- Cards ----
         public bool ShowSignIn { get; private set; }
-        public string SignInCardTitle => SignInTexts.CardTitle;
+        public string SignInCardTitle { get; private set; }
         public string SignInCardText { get; private set; }
         public bool ShowNoModel { get; private set; }
         public bool ShowFileProblem { get; private set; }
@@ -269,7 +269,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             ShowBanner = BannerCanRetry = BannerOffersLink = ShowComparing = ShowUpToDate = ShowChanges = ShowMore = false;
             ShowLastPull = ShowFooter = ShowPsets = ShowMorePsets = false;
             CanApply = ShowApplyWaits = ShowApplied = AppliedSomething = ShowNotApplied = ShowMissing = CanCreate = ShowMoreMissing = false;
-            Where = When = FileProblem = SignInCardText = ProjectCode = ProjectName = LinkedLine = "";
+            Where = When = FileProblem = SignInCardTitle = SignInCardText = ProjectCode = ProjectName = LinkedLine = "";
             LinkedCount = LinkedLabel = WithoutIdCount = NotInProjectCount = "";
             BannerTitle = BannerText = UpToDateTitle = UpToDateText = ChangesTitle = MoreText = LastPullText = "";
             ApplyWaitsText = AppliedTitle = AppliedDetail = NotAppliedTitle = MissingTitle = MissingText = MoreMissingText = "";
@@ -285,7 +285,8 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             ShowNoModel = true;
         }
 
-        // With why its name didn't link it, if it says something.
+        // With why its name didn't link it, if it says something. While nobody is signed in, the card to sign in comes first: that
+        // links a model by its name, where Link the model… would ask for it and go straight on to its dialog (Yehia, 2026-12-08).
         private void ShowUnlinked(PaneSnapshot snapshot)
         {
             DotColor = Grey;
@@ -293,6 +294,11 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             Where = "MH database";
             When = "This model is not linked yet." + (snapshot.NameLinkNote.Length > 0 ? " " + snapshot.NameLinkNote : "");
             ShowSetup = true;
+            if (snapshot.SignedInAs != null)
+                return;
+            ShowSignIn = true;
+            SignInCardTitle = SignInTexts.LinkCardTitle;
+            SignInCardText = SignInTexts.LinkCardText;
         }
 
         private void ShowLinked(PaneSnapshot snapshot)
@@ -334,6 +340,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
                     Where = outcome.Where;
                     When = PaneTexts.NotSignedIn(outcome.DataReadAtUtc, snapshot.NowUtc, snapshot.TimeZone);
                     ShowSignIn = true;
+                    SignInCardTitle = SignInTexts.CardTitle;
                     SignInCardText = outcome.Problem ?? SignInTexts.CardText;
                     CanCheckNow = false;
                     ShowFooter = false;
