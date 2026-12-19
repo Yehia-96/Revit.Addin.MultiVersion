@@ -30,7 +30,8 @@ committed on 2026-12-08 (6897f9b, pushed). So were `PARAMETER_PREFIXES.md`'s P4c
 good"). The list's Done check mark, which takes the list off once its property sets are made in the IFC navigator, was built on
 2026-12-08. The same day a model that isn't linked yet began to link itself by the project number in its name (step 3, "Linked by
 its name"); Yehia walked it ("Perfect, works now"), and it was committed with the Done mark, `PARAMETER_PREFIXES.md`'s P7 and step
-16's "Revit: …" for the rows no view shows, which aren't walked yet (863116d). The pane's Sign in card for a model that isn't linked
+16's "Revit: …" for the rows no view shows (863116d). The Done mark and P7 were walked on 2026-12-19 (Yehia: "Walk is done all is
+working well"); the "Revit: …" rows wait for a pasted list. The pane's Sign in card for a model that isn't linked
 yet came after the walk and was committed on top, not walked (Yehia: "no need to walk this addition"). Then Link the model… began
 to pick the project from the model's name too: built and installed with the card; Yehia tried them ("works now"), and it was
 committed and pushed.

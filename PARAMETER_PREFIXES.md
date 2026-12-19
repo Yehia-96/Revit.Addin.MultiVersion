@@ -1,12 +1,13 @@
 # Prefixed parameter names and IFC Psets
 
-**Status (2026-12-08):** planned and OK'd by Yehia. P1 built and reviewed; P2 and P3 built, reviewed, walked and committed
+**Status (2026-12-19):** planned and OK'd by Yehia. P1 built and reviewed; P2 and P3 built, reviewed, walked and committed
 (4cf6c0e). P2c, the IFC session's A1 and A2; P2b, the other tools' names; and P2d, Bauteil_ID in place of the Bauteilnummer in
 Hide Elements and the Einbauteile table: built, reviewed, walked on 2026-12-04 and committed. P4 (the link by categories, with
 P4b's old-names hint), P4c (Delete old parameters, the families' too, with their guard) and P6 (the IFC's Pset file from the
 database, with the pane's list of changed property sets): walked and committed on 2026-12-08 (6897f9b). The list's Done button,
 and P7 (every parameter of the Objektdatenbank on every matched element): built and installed on 2026-12-08, and committed the
-same day with DATABASE_LINK.md's link by the model's name; not walked yet. The Pset
+same day with DATABASE_LINK.md's link by the model's name (863116d); walked on 2026-12-19. P8 (Revit's discipline and
+parameter type from two new columns of the list) checked on 2026-12-19, not OK'd. The Pset
 and "database only" parts also wait for the manager's updated
 Planungsdatenbank, with the columns under "The workbook".
 Three sessions take part, each told by Yehia:
@@ -329,7 +330,10 @@ start: today's has everything but the "database only" column, which comes in whe
   parameters, just that it doesn't overwrite values if it is empty in excel or has the [Modeller] indication"): a
   Planungsdatenbank's matched element gets every parameter of the Objektdatenbank, whether its row has a value for it or not;
   the values stay the row's. It was "Empty cells make no parameter" under "Open" (found 2026-12-03). Built on 2026-12-08, as
-  under "P7: what's built"; installed and committed the same day, not walked yet.
+  under "P7: what's built"; installed and committed the same day, walked on 2026-12-19.
+- **P8. Revit's discipline and parameter type from the list** (Yehia, 2026-12-19: "…can you check?"): two new columns say the
+  Disziplin and the Parametertyp as Revit's dialog has them, and the import makes each parameter that way. Checked on 2026-12-19,
+  as under "P8: the check"; not OK'd, nothing built.
 - **P5. Release** (Yehia's): the import in the three years together, as a new version. Everyone updates before converting a model,
   as an older version would bring the old names back. The link's part goes out with the link.
 
@@ -828,7 +832,7 @@ Built on Yehia's word ("Build both now"), in the 2027 link and its library, with
   the list began to where it is now, and drops out when that's where it was; a new one comes last. Done takes off only the list
   the pane shows, never one a newer file has just added to. The list is still kept in Revit's memory only: closing Revit drops
   it, done or not, and the next Revit doesn't show it again, as the file has those changes already. Reviewed: nothing
-  important. 1350 tests pass; 2027 compiles. Installed and committed on 2026-12-08; not walked yet.
+  important. 1350 tests pass; 2027 compiles. Installed and committed on 2026-12-08; walked on 2026-12-19.
 
 **Walk** (Revit 2027, after the install, on dev):
 1. Open the Database pane on a linked model, so it reads the database: `%LOCALAPPDATA%\MH\RevitTools\MH IFC Psets
@@ -874,6 +878,51 @@ that puts the database's parameters on whole categories):
    the workbook's values, as before.
 3. Type a value into that parameter, and into one the workbook has as [Modeller]; then Add Parameters again: both stay.
 4. A matched element that's no family instance (a wall or a floor): the same, with the parameters on its category.
+
+### P8: the check (2026-12-19)
+
+Yehia: "the parameterliste has columns defining the discipline and the data type..in revit when you create a parameter you can
+choose if it's geometric, electronics or etc.. and then define if this is a diameter etc.. this will be columns in the
+parameterliste that we read from, and we wanna create our parameters also using these data..can you check?"
+
+**Today**
+- The newest Planungsdatenbank here (`C:\Yehia\DatabaseFiles`, 2026-12-08) has no such columns: the Revit block is M Kategorie,
+  N Parametername, O Datentyp, P Einheit and Q the Pset. The type comes from O and P ("Data types and units"), and every type the
+  import makes is in Revit's discipline Common.
+- Revit's dialog has three fields: the discipline, the parameter type, and "Group parameter under", the palette group. The group
+  already follows the Parametergruppe, column F (`GroupMap`: Geometrie, Ort, Darstellung and the others each have one of Revit's
+  groups).
+
+**What Revit 2027 has** (its API's own list): 160 types in 7 disciplines: Common 24, Structural 46, HVAC 34, Electrical 26,
+Piping 17, Energy 11, Infrastructure 2, besides 6 "Mass Equivalent" types without a discipline.
+- Each type is in one discipline, but 17 names are in more than one (Velocity, Pressure, Temperature, Power, Density, Volume, Slope,
+  Mass, …), so the list needs both columns to say which is meant.
+- There's no plain Diameter. In Common a diameter is a Length; the others are Bar Diameter (Structural), Wire Diameter, Conduit
+  Size and Cable Tray Size (Electrical), Pipe Size (Piping) and Duct Size (HVAC).
+- The add-in can make a shared parameter of any type Revit's dialog offers: Revit takes the type when the parameter is made.
+
+**Recommended**
+- Two new columns under "Revit", "Disziplin" and "Parametertyp" (not "Datentyp": O has that title), as drop-down lists with the
+  names as Revit's dialog shows them. O and P stay: P is the unit the Excel's values are in, and O still gives the IFC its type.
+- An empty Parametertyp keeps today's rule from O and P, so the list can be filled bit by bit.
+- The import matches the two names against Revit's own names as it runs, so every type Revit has works, and against the English
+  ones. A pair it can't match, or a type that doesn't fit O (Länge on a `[string]`), is listed and the parameter left out. It's
+  never made as another type, as a name always gets the same GUID.
+- Values go from P's unit into Revit's, for any unit Revit knows for that type; today only m, cm, mm, m², m³ and °.
+- A parameter already in a model or a family keeps its type: Revit can't change it. The import lists where the model's type
+  differs from the list's; changing one (delete and make again) is a step of its own, not part of P8.
+
+**The other sessions**
+- Studio: its master file has to give each parameter the same type, as the link and the import make the same parameter (one
+  GUID). It maps O and P today (`RevitSharedParameterFile`).
+- The IFC export: a type other than text, integer, length, number, yes/no and URL needs its IFC type (MH-PSETS.md, section 3).
+  Until then the IFC's Pset file lists it and leaves it out, as it does today.
+
+**Open (Yehia's)**
+- Does everyone run Revit in German? Then the names Revit shows in German work everywhere. If not, the add-in needs a German and
+  English table of the names the list uses.
+- The titles and the place of the two columns, with the manager.
+- Build the add-in's part now, against a copy of the workbook with the two columns, or once the manager's columns are in.
 
 ### Order across the sessions
 Who starts first doesn't matter: the GUIDs come from the names, so no session waits for another. Only these follow each other:
@@ -968,6 +1017,7 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
 
 ## Open
 
+- **P8's questions** (under "P8: the check"): the office's Revit language, the two columns' titles and place, and when to build.
 - **The manager:** the two doubled rows; the parameters with one name and another type; the columns (above); `Bauteil_ID` in column
   N of its row (decision 15).
 - **The manager: 9 columns sit on another sheet than their Kategorie says.** In the Objektdatenbank `IDE-KAT-Material-ID` and
@@ -1203,3 +1253,7 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
   add-in folder, checked against the build. 2024 and 2026 compile only. Not walked or committed.
 - **2026-12-08, committed** (Yehia, after walking DATABASE_LINK.md's link by the model's name: "Perfect, works now", then "commit
   and push afterwards"): P7 and the Done button, committed with it on database-link (863116d) and pushed. Neither is walked yet.
+- **2026-12-19, walked** (Yehia: "Walk is done all is working well"): the Done button and P7, as installed on 2026-12-08.
+- **2026-12-19, checked** (Yehia: "…we wanna create our parameters also using these data..can you check?"): P8, Revit's
+  discipline and parameter type from two new columns. Today's workbook doesn't have them yet; Revit 2027's types, Studio's master
+  file and the IFC's types were looked at, as under "P8: the check". Not OK'd, nothing built.
