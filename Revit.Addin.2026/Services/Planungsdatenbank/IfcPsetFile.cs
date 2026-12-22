@@ -73,11 +73,13 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
         /// <param name="written">Now, in local time.</param>
         /// <param name="workbook">The workbook's path.</param>
         /// <param name="workbookSaved">When the workbook had been saved, in local time.</param>
-        internal static IfcPsetFile From(ParameterListResult list, string writer, DateTime written, string workbook, DateTime workbookSaved)
+        /// <param name="types">The Revit data types the list's rows name (P8); none when null.</param>
+        internal static IfcPsetFile From(ParameterListResult list, string writer, DateTime written, string workbook, DateTime workbookSaved,
+            ListedTypes types = null)
         {
             return From(list, writer, written,
                 workbook + " (last changed " + Minute(workbookSaved) + "), sheet " + PlanungsdatenbankLayout.Sheets.Parameters,
-                PlanungsdatenbankLayout.Sheets.Parameters);
+                PlanungsdatenbankLayout.Sheets.Parameters, types);
         }
 
         /// <summary>
@@ -88,9 +90,12 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
         /// <param name="written">Now, in local time.</param>
         /// <param name="from">What the second line names after "# from ": where the list comes from, and when it was read.</param>
         /// <param name="source">What each of <see cref="Problems"/> starts with, as "Parameterliste" does for a workbook's.</param>
-        internal static IfcPsetFile From(ParameterListResult list, string writer, DateTime written, string from, string source)
+        /// <param name="types">The Revit data types the list's rows name (P8); none when null.</param>
+        internal static IfcPsetFile From(ParameterListResult list, string writer, DateTime written, string from, string source,
+            ListedTypes types = null)
         {
             if (list == null) throw new ArgumentNullException("list");
+            if (types == null) types = ListedTypes.None;
 
             var problems = new List<string>();
             var withoutPset = new List<string>();
@@ -104,7 +109,7 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
                 }
 
                 string type;
-                string problem = ProblemWith(parameter, out type);
+                string problem = ProblemWith(parameter, types, out type);
                 if (problem != null)
                 {
                     problems.Add(LeftOut(source, parameter) + problem);
@@ -151,8 +156,9 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
         /// <param name="written">Now, in local time.</param>
         /// <param name="workbook">The workbook's path.</param>
         /// <param name="workbookSaved">When the workbook had been saved, in local time.</param>
+        /// <param name="types">The Revit data types the list's rows name (P8); none when null.</param>
         internal static void WriteFor(ParameterListResult list, string path, string writer, DateTime written, string workbook,
-            DateTime workbookSaved, List<string> problems, List<string> notes)
+            DateTime workbookSaved, List<string> problems, List<string> notes, ListedTypes types = null)
         {
             if (list == null) throw new ArgumentNullException("list");
 
@@ -162,7 +168,7 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
                 return;
             }
 
-            IfcPsetFile file = From(list, writer, written, workbook, workbookSaved);
+            IfcPsetFile file = From(list, writer, written, workbook, workbookSaved, types);
             problems.AddRange(file.Problems);
             notes.AddRange(file.Notes);
 
@@ -222,13 +228,17 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
         }
 
         // Null when it can go into the file, with its IFC type.
-        private static string ProblemWith(ParameterListRow parameter, out string type)
+        private static string ProblemWith(ParameterListRow parameter, ListedTypes types, out string type)
         {
-            type = TypeOf(parameter.DataType, parameter.Unit);
+            RevitTypeChoice chosen = types.For(parameter.RevitName);
+            type = chosen != null ? TypeOf(chosen.Kind, parameter.Unit) : TypeOf(parameter.DataType, parameter.Unit);
             if (parameter.Pset.StartsWith("Pset_", StringComparison.OrdinalIgnoreCase))
                 return "its Pset \"" + parameter.Pset + "\" starts with Pset_, which is buildingSMART's.";
             if (Same(parameter.Pset, NavigationPset))
                 return "its Pset \"" + parameter.Pset + "\" is the IFC export's own.";
+            // Its Einheit gives a measure its IFC type: from one of another kind, a Länge in [kg] would be a mass there.
+            if (chosen != null && chosen.Kind == RevitTypeKind.Measure && chosen.Unit == null)
+                return "it has no " + PlanungsdatenbankLayout.Labels.Unit + " that Revit has for " + parameter.DataType + ".";
             if (type == null)
                 return "the IFC export has no type for " + parameter.DataType + " in " + parameter.Unit + ".";
             if (Unwritable(parameter.Name) || Unwritable(parameter.Pset) || Unwritable(parameter.RevitName))
@@ -257,9 +267,61 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
                 case "date":
                     return "Date";
                 case "double":
-                    // As the import makes it: a length in these units, a number without one.
-                    if (per == "m" || per == "mm" || per == "cm") return "Length";
-                    return per.Length == 0 || per == "-" ? "Real" : null;
+                    // As the import makes it: a measure in the table's units, a number without one.
+                    return per.Length == 0 || per == "-" ? "Real" : MeasureOf(per);
+                default:
+                    return null;
+            }
+        }
+
+        // A row whose Datentyp is one of Revit's data types (P8), by what the type holds: a measure by its Einheit, as a
+        // [double]'s. Allgemein / Text, for one that can't be, is Text.
+        private static string TypeOf(RevitTypeKind kind, string unit)
+        {
+            switch (kind)
+            {
+                case RevitTypeKind.Text:
+                    return "Text";
+                case RevitTypeKind.Url:
+                    return "URIReference";
+                case RevitTypeKind.Integer:
+                    return "Integer";
+                case RevitTypeKind.YesNo:
+                    return "Boolean";
+                case RevitTypeKind.Number:
+                    return "Real";
+                case RevitTypeKind.Measure:
+                    return MeasureOf(Bare(unit));
+                default:
+                    return null;
+            }
+        }
+
+        // The IFC session's table (MH-PSETS.md, section 3; its reply of 2026-12-19): a measure's IFC type by its unit, without
+        // brackets and in lower case. Null for any other unit: such a property stays out and is listed until both sides add it.
+        private static string MeasureOf(string unit)
+        {
+            switch (unit)
+            {
+                case "m":
+                case "mm":
+                case "cm":
+                    return "Length";
+                case "m²":
+                case "m2":
+                    return "Area";
+                case "m³":
+                case "m3":
+                    return "Volume";
+                case "°":
+                case "grad":
+                    return "PlaneAngle";
+                case "n":
+                case "kn":
+                    return "Force";
+                case "kg":
+                case "t":
+                    return "Mass";
                 default:
                     return null;
             }

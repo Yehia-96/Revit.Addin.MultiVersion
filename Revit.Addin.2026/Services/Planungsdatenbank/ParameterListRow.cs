@@ -12,7 +12,8 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
     internal sealed class ParameterListRow
     {
         internal ParameterListRow(int sheetRow, string number, string psetId, string parameterSet, string groupId, string group,
-            string name, string category, string sheetRevitName, string dataType, string unit, string pset)
+            string name, string category, string sheetRevitName, string dataType, string unit, string pset,
+            string discipline = "")
         {
             SheetRow = sheetRow;
             Number = Clean(number);
@@ -26,6 +27,7 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
             DataType = Clean(dataType);
             Unit = Clean(unit);
             Pset = Clean(pset);
+            Discipline = Clean(discipline);
             RevitName = ParameterList.RevitName(PsetId, GroupId, Name);
             Guid = ParameterGuids.For(RevitName);
         }
@@ -53,7 +55,10 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
         /// <summary>What the sheet's Revit column says the Revit name is. The rule's is <see cref="RevitName"/>.</summary>
         internal string SheetRevitName { get; }
 
-        /// <summary>The Revit block's Datentyp, e.g. [double].</summary>
+        /// <summary>
+        /// The Revit block's Datentyp: one of the list's own, e.g. [double], or one of Revit's data types, as the Data type field of
+        /// its parameter dialog shows it, in English or German, e.g. Länge or Apparent Power (P8).
+        /// </summary>
         internal string DataType { get; }
 
         /// <summary>The Revit block's Einheit, e.g. [m].</summary>
@@ -61,6 +66,21 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
 
         /// <summary>The IFC Pset it goes into; empty for none.</summary>
         internal string Pset { get; }
+
+        /// <summary>
+        /// Revit's discipline, in English or German, e.g. Elektro or Electrical; empty when the list hasn't the column or the row
+        /// leaves it empty, which is Allgemein.
+        /// </summary>
+        internal string Discipline { get; }
+
+        /// <summary>
+        /// True when the <see cref="DataType"/> is one of Revit's data types (P8), which the row's <see cref="Discipline"/> has;
+        /// false for one of the list's own, e.g. [double], whose type its <see cref="Unit"/> decides, as before.
+        /// </summary>
+        internal bool NamesRevitType
+        {
+            get { return ParameterList.IsRevitDataType(DataType); }
+        }
 
         /// <summary>Its name in Revit, by the rule (<see cref="ParameterList.RevitName"/>).</summary>
         internal string RevitName { get; }

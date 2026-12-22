@@ -172,7 +172,7 @@ public sealed class DatabaseIfcPsetsTests
         LinkParameter ordner = Parameter(30, "PRI", "DAT", "Ordner", "String", null, "00025", "Dateien");
         LinkParameter materialOrdner = Parameter(31, "MAT", "DAT", "Ordner", "String", null, "00040", "Dateien");
         LinkParameter wall = Parameter(32, "BAU", "GEO", "Wandtyp", "String", null, "00041", "Pset_WallCommon");
-        LinkParameter area = Parameter(33, "BAU", "GEO", "Fläche", "Double", "m2", "00042", "Bauteilinformation");
+        LinkParameter speed = Parameter(33, "BAU", "GEO", "Geschwindigkeit", "Double", "m/s", "00042", "Bauteilinformation");
         var renamed = new LinkParameter(34, Guid.NewGuid(), "BAU-GEO-Höhe alt", "BAU", "GEO", "Höhe", "Double", "m",
             new[] { GenericModels }, "00043", "Bauteilinformation");
         var noCategory = new LinkParameter(35, Guid.NewGuid(), "BAU-GEO-Länge", "BAU", "GEO", "Länge", "Double", "m",
@@ -180,7 +180,7 @@ public sealed class DatabaseIfcPsetsTests
         string folder = Folder();
         try
         {
-            IReadOnlyList<string> said = WriteFor(DatabaseIfcPsets.In(folder), materialOrdner, ordner, wall, area, renamed, noCategory);
+            IReadOnlyList<string> said = WriteFor(DatabaseIfcPsets.In(folder), materialOrdner, ordner, wall, speed, renamed, noCategory);
 
             Assert.Equal(new[]
             {
@@ -191,7 +191,7 @@ public sealed class DatabaseIfcPsetsTests
                     "already (\"PRI-DAT-Ordner\", Nr 00025).",
                 "MH database, Nr 00041: \"BAU-GEO-Wandtyp\" isn't in the IFC: its Pset \"Pset_WallCommon\" starts with Pset_, which " +
                     "is buildingSMART's.",
-                "MH database, Nr 00042: \"BAU-GEO-Fläche\" isn't in the IFC: the IFC export has no type for Double in m2.",
+                "MH database, Nr 00042: \"BAU-GEO-Geschwindigkeit\" isn't in the IFC: the IFC export has no type for Double in m/s.",
             }, said.Skip(1));
         }
         finally

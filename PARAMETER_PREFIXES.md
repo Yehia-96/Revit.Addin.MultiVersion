@@ -1,15 +1,17 @@
 # Prefixed parameter names and IFC Psets
 
-**Status (2026-12-19):** planned and OK'd by Yehia. P1 built and reviewed; P2 and P3 built, reviewed, walked and committed
+**Status (2026-12-22):** planned and OK'd by Yehia. P1 built and reviewed; P2 and P3 built, reviewed, walked and committed
 (4cf6c0e). P2c, the IFC session's A1 and A2; P2b, the other tools' names; and P2d, Bauteil_ID in place of the Bauteilnummer in
 Hide Elements and the Einbauteile table: built, reviewed, walked on 2026-12-04 and committed. P4 (the link by categories, with
 P4b's old-names hint), P4c (Delete old parameters, the families' too, with their guard) and P6 (the IFC's Pset file from the
 database, with the pane's list of changed property sets): walked and committed on 2026-12-08 (6897f9b). The list's Done button,
 and P7 (every parameter of the Objektdatenbank on every matched element): built and installed on 2026-12-08, and committed the
-same day with DATABASE_LINK.md's link by the model's name (863116d); walked on 2026-12-19. P8 (Revit's discipline and
-parameter type from two new columns of the list) checked on 2026-12-19, not OK'd. The Pset
-and "database only" parts also wait for the manager's updated
-Planungsdatenbank, with the columns under "The workbook".
+same day with DATABASE_LINK.md's link by the model's name (863116d); walked on 2026-12-19. P8 (each parameter's data type and
+discipline as Revit has them, from the list's Datentyp and a new column Disziplin) built on 2026-12-19, redesigned by Yehia the
+same day and rebuilt by 2026-12-22, with everything as before for a workbook without them. In the walk that day Revit couldn't open
+a file with all its data types in it, so a guard against that was built, and P8 walked with it and committed, all on 2026-12-22. The
+database link's part of P8 comes next (DATABASE_LINK.md, item 11). The Pset and "database only" parts also wait for the manager's
+updated Planungsdatenbank, with the columns under "The workbook".
 Three sessions take part, each told by Yehia:
 - this one: the add-in, its Excel import in 2024, 2026 and 2027, and the database link in 2027;
 - the database session: Studio and MH_Database;
@@ -331,9 +333,11 @@ start: today's has everything but the "database only" column, which comes in whe
   Planungsdatenbank's matched element gets every parameter of the Objektdatenbank, whether its row has a value for it or not;
   the values stay the row's. It was "Empty cells make no parameter" under "Open" (found 2026-12-03). Built on 2026-12-08, as
   under "P7: what's built"; installed and committed the same day, walked on 2026-12-19.
-- **P8. Revit's discipline and parameter type from the list** (Yehia, 2026-12-19: "…can you check?"): two new columns say the
-  Disziplin and the Parametertyp as Revit's dialog has them, and the import makes each parameter that way. Checked on 2026-12-19,
-  as under "P8: the check"; not OK'd, nothing built.
+- **P8. Revit's data type and discipline from the list** (Yehia, 2026-12-19: "…can you check?"): the list's Datentyp can name one of
+  Revit's data types (`Apparent Power`, `Länge`) and a new column, Disziplin, the discipline it's under, as in Revit's shared
+  parameter dialog, in English or German; the import makes each parameter that way. The list's own codes (`[double]`, …) work as
+  before. Checked on 2026-12-19 ("P8: the check") and built the same day (Yehia: "You should build it") with a second new column,
+  Parametertyp, which he then dropped; rebuilt by 2026-12-22, as under "P8: what's built", and walked and committed that day.
 - **P5. Release** (Yehia's): the import in the three years together, as a new version. Everyone updates before converting a model,
   as an older version would bring the old names back. The link's part goes out with the link.
 
@@ -881,6 +885,9 @@ that puts the database's parameters on whole categories):
 
 ### P8: the check (2026-12-19)
 
+*As it was then. Yehia redesigned P8 the same day: no Parametertyp, Revit's name in Datentyp instead, and both languages. What
+counts now is under "P8: what's built".*
+
 Yehia: "the parameterliste has columns defining the discipline and the data type..in revit when you create a parameter you can
 choose if it's geometric, electronics or etc.. and then define if this is a diameter etc.. this will be columns in the
 parameterliste that we read from, and we wanna create our parameters also using these data..can you check?"
@@ -918,11 +925,165 @@ Piping 17, Energy 11, Infrastructure 2, besides 6 "Mass Equivalent" types withou
 - The IFC export: a type other than text, integer, length, number, yes/no and URL needs its IFC type (MH-PSETS.md, section 3).
   Until then the IFC's Pset file lists it and leaves it out, as it does today.
 
-**Open (Yehia's)**
-- Does everyone run Revit in German? Then the names Revit shows in German work everywhere. If not, the add-in needs a German and
-  English table of the names the list uses.
-- The titles and the place of the two columns, with the manager.
-- Build the add-in's part now, against a copy of the workbook with the two columns, or once the manager's columns are in.
+**Open (Yehia's)**, answered on 2026-12-19 (Yehia: "We use German only. 2. You should build it, for testing you can add the
+two columns yourself in the excel sheet but make a fall back…"):
+- Does everyone run Revit in German? Yes: the names are matched against Revit's German ones only, with no English table.
+- The titles and the place of the two columns, with the manager: "Disziplin" and "Parametertyp" under "Revit", found by their
+  titles wherever they stand. The test copy has them in R and S, after the Pset.
+- Build now or later: now, against a copy of the workbook with the two columns, and a workbook without them works as before.
+
+### P8: what's built (2026-12-19 to 2026-12-22)
+
+The first version (2026-12-19) had two new columns, "Disziplin" and "Parametertyp", in German only. Yehia, the same day: "in
+revit when you want to create a new shared parameter, it asks you teh discipline … then based on the chosen discipline the Data
+type field changes … since we have a data type column, then we should use that one and remove one column, which is the
+parametertyp but retain the column of discipline … Please make it accept english or german". And on the plan: "You mention
+parameters not getting created if their data type is not found in a discipline, I would like you to create them in that case as
+common, data type text."
+
+And, for both versions: "make a fall back that if the addin couldn't find the two columns it falls back to how it was so that
+colleagues already working with the addin when they get the update and the excel they work with hasn't added the columns yet
+resumes working".
+
+**The columns** (`ParameterList`)
+- O "Datentyp" fills Revit's "Data type" field, and a new column "Disziplin" under "Revit" its "Discipline" field. With the name,
+  these are the fields of Revit's shared parameter dialog.
+- Both in English or German, whatever language Revit runs in, case ignored. The names are Revit's own (`RevitTypeNames`, 181 ids),
+  from the files Revit 2024, 2026 and 2027 install (`Revit Schemas <year>\Localization\spec`).
+- Datentyp in brackets is the list's own code, exactly as before: `[string]`, `[integer]`, `[double]`, `[boolean]`, `[url]`,
+  `[date]`, `[gpx]`, with the type from O and P. Without brackets it's one of Revit's data types, but `string`, `double`, `boolean`,
+  `date` and `gpx` stay codes. An empty one is a problem, as before.
+- An empty Disziplin is Allgemein, as Revit's dialog starts with it. Beside one of the list's own codes a Disziplin changes nothing;
+  one line names the rows where it's filled all the same (Allgemein passes). A Disziplin under "Datenbank" only is said too.
+- **The fallback.** Without the Disziplin column, and for every row with a code, everything is as before. While no row names one of
+  Revit's data types, Revit's types aren't even read.
+
+**Choosing the type** (`RevitTypeCatalog`, `UnitSymbols`, `ListedTypes`: no Revit in them, under tests)
+- Revit's types are read once per import (`RevitTypesFromRevit`), each with its discipline, names and units. A measure Revit has no
+  discipline for counts as Allgemein's: its documentation names none for the six "Entsprechende Masse" types of 2027.
+- **Not found under its discipline: Allgemein / Text**, and listed. That's an unknown Disziplin, a type of another discipline, an
+  unknown name, or a name the discipline has twice. The line says what Revit has: its disciplines, or the one that has the type, or
+  the discipline's types. As a discipline has up to 46, a load names them once per discipline.
+- **Found: always made with that type**, as a parameter's type can't change once it's made. Where its values can't be converted, the
+  parameter is made, its values stay out, and that's listed: a measure with no Einheit (`[-]` or empty) or one Revit hasn't for it,
+  with Revit's units for the type; and a type that holds an element of the model (Material, Bild, …).
+- The list's own units mean the same under every type: `[m]`, `[cm]`, `[mm]`, `[m²]` or `[m2]`, `[m³]` or `[m3]`, `[°]` or `[grad]`,
+  `[N]`, `[kN]`, `[kg]`, `[t]`. So `[t]` is a mass: a Last in `[t]` gets no value and is listed. Revit's metric ton as a force is
+  `[Tf]`.
+- Any other Einheit goes by the symbol Revit shows for one of the type's units: `[kVA]`, `[N/mm²]`, … Upper and lower case don't
+  matter while one unit alone fits, but an m at the start does, as `[mPa]` isn't MPa. Spaces never matter.
+- Revit's US ton is never taken: Revit calls it T and Tons, and Tonnen in German. A few symbols go by the language Revit runs in, as
+  RPM, which is 1/min in German, or gon, which is "grad" in English. Where the running Revit hasn't the symbol, the row is listed.
+- If Revit's types can't be read at all, every row naming one is made as Allgemein / Text, with one problem.
+- Revit shows no symbol for the units of Infrastruktur / Stationen, so `[m]` is taken for its metres (since the guard).
+
+**A type Revit can't read back** (`TypeTrials`, `TypeTrialFile`: the guard, 2026-12-22)
+- Revit writes a parameter of any of its types into a shared parameter file, but it can't read every type back, and one such is
+  enough: it doesn't open the file at all ("Error in readParamDatabase"), and every later run fails on that file, with any workbook.
+  Seen with all 166 types in one file.
+- Eight types are so in Revit 2027, as the guard found in the walk: Allgemein's Planlänge (`PAPER LENGTH`), Planlänge (Dezimalzahl)
+  (`PEN SIZE`) and Grundstückskante (`SITE_ANGLE`), and Tragwerk's Lastskala (`FORCE_SCALE`), Streckenlastskala
+  (`LINEAR_FORCE_SCALE`), Flächenlastskala (`AREA_FORCE_SCALE`), Momentskala (`MOMENT_SCALE`) and Lineare Momentskala
+  (`LINEAR_MOMENT_SCALE`). The other 158 come back as they were written. Revit 2024 and 2026 haven't been tried.
+- So each type a row names is tried first, once in a Revit session: a parameter of it goes into a throwaway file, and Revit opens that
+  again. A type that doesn't come back is made as Allgemein / Text and listed, like one Revit hasn't.
+- A parameter keeps Text for good, so a type has to fail twice while a text does come back. When not even a text does, it's the
+  trial that doesn't work: the type is taken, and tried again with the next workbook.
+- The add-in's own file is opened before it's used. When Revit can't read it, the add-in says so and offers a new one, and the old
+  one stays beside it as "MH Parameterliste (unreadable).txt". That also covers a file from a newer Revit, with a type an older one
+  doesn't know: the three years share the file.
+- Should Revit still not be able to open the file once new parameters are in it, whatever the reason, it goes back to what it was, and
+  the message says so. An error in the menu's "Add Excel…" is shown like the others now.
+- A workbook that names none of Revit's types tries nothing.
+
+**Making and filling**
+- A new parameter is made with the chosen type: `ParamMetaData.Spec`, and `DataTypeRevit` is `Spec ?? SpecMap(Datatype, Unit)`.
+- One that's there keeps its type, in the shared parameter file and in the model, as Revit can't change it. One dialog lists each
+  whose type in the file differs from the list's. A new name makes a new parameter.
+- Values go in by the type the model's parameter has (`ParamMetaData.ValueFor`), an element's and a material's alike: `[m]` into the
+  Länge from before as into a Rohrdimension. One that type can't take isn't written, and is listed.
+- `[double]` in `[N]` and `[kN]` makes Last, and in `[kg]` and `[t]` Masse, as the IFC session asked. It was a plain number; today's
+  list has none.
+
+**The IFC's Pset file** (`IfcPsetFile`) takes a measure's type from its Einheit, for a `[double]` and for one of Revit's alike, by the
+IFC session's table (MH-PSETS.md, section 3): `[m]`, `[mm]`, `[cm]` Length; `[m²]` Area; `[m³]` Volume; `[°]` PlaneAngle; `[N]`, `[kN]`
+Force; `[kg]`, `[t]` Mass. Any other unit, such as `[kVA]`, is left out and listed until both sides add it; so is a measure without
+an Einheit Revit has for it. One made as Allgemein / Text is Text.
+
+**Compare with Excel** goes by the chosen types too. **The database link** still takes each type from DataType and Unit; it follows
+once `revit.Parameters` has the Disziplin (DATABASE_LINK.md, item 11).
+
+**Wrong before, and fixed on the way**
+- A number was converted for the list's type even when the model's parameter had another, and went in wrong, unseen.
+- "Ja" went into a yes/no parameter as No, and Compare called "Ja" and "Nein" the same.
+- A material's `[double]` in `[m]` went in as feet. Today's Materialdatenbank has none.
+
+**Checks**
+- 1666 tests pass without LocalDB (1445 before P8). 2024, 2026 and 2027 compile. Installed in 2027 only, on 2026-12-22.
+- Reviewed twice: the first review's findings are fixed, and the second had none that stops it. Two small changes after it (the
+  IFC's rule for a measure without a usable Einheit, and a discipline's types named once) were looked at on their own, with one
+  message to word better. That one and row 110's are corrected, under tests.
+- The units, once the IFC session had found two taken for others (its A9, 2026-12-22): the add-in's own lookup, run on every measure
+  of Revit 2024, 2026 and 2027 with all its units, as an English and as a German Revit shows them. Wrong before, and not listed:
+  `[grad]` was the gradian in an English Revit, so 90 went in as 81°; `[t]` with Last or Gewicht and `[T]` with Masse were the US
+  ton, as was `[Tonnen]` in a German Revit; and `[mPa]` was MPa. Now none of the list's units finds another than it means. This and
+  the measures without a discipline were reviewed on their own, with nothing left open.
+- The guard, on its own (2026-12-22): 1686 tests pass, and the three years compile. Reviewed: an error in the menu's "Add Excel…"
+  didn't get to the user, and a file that couldn't be put back hid Revit's own message. Both fixed. Installed in 2027 the same day.
+  The trial itself and the new dialog worked in the walk's step 6.
+- The add-in's own reader, on dumps of the workbooks, with all of Revit 2027's types: the original gives the same ten lines as
+  before (row 101, and nine names their Pset has twice), and Revit's types aren't read. The test copy gives what the table says.
+
+**The test copy:** `C:\Yehia\DatabaseFiles\Planungsdatenbank - P8 test 2.xlsx` (2026-12-22): Planungsdatenbank.xlsx of 2026-12-08 with
+R "Disziplin" under "Revit" and ten rows changed. "Planungsdatenbank - P8 test.xlsx" there has the first version's two columns.
+
+| Row | Parameter                    | Datentyp       | Einheit | Disziplin  | Made as                  | In BT-1101-01                      |
+|-----|------------------------------|----------------|---------|------------|--------------------------|------------------------------------|
+| 115 | `BAU-GEO-Dicke`              | Länge          | [m]     |            | Allgemein / Länge        | empty ([Modeller])                 |
+| 116 | `BAU-GEO-Breite`             | Length         | [m]     | Common     | Allgemein / Länge        | empty (-)                          |
+| 117 | `BAU-GEO-Durchmesser`        | Pipe Size      | [m]     | Piping     | Rohre / Rohrdimension    | 33 m                               |
+| 121 | `BAU-SPE-Betonstahl Mat-Nr.` | Apparent Power | [kVA]   | Electrical | Elektro / Scheinleistung | 51 kVA                             |
+| 109 | `BAU-KAT-Bauteilnummer`      | Ganzzahl       | [-]     | Allgemein  | Allgemein / Ganzzahl     | 1101                               |
+| 105 | `BAU-KAT-Bauteilkategorie`   | Text           | [-]     |            | Allgemein / Text         | Bauteil                            |
+| 110 | `BAU-KAT-Bauteilunternummer` | Mass           | [-]     | Structural | Tragwerk / Masse         | empty: no Einheit, listed          |
+| 119 | `BAU-SPE-Bewehrung`          | Bar Diameter   | [-]     |            | Allgemein / Text         | bewehrt; Tragwerk's type, listed   |
+| 107 | `BAU-KAT-Bauteil`            | Zeichenkette   | [-]     |            | Allgemein / Text         | Bodenplatte; no such type, listed  |
+| 44  | `MAT-KAT-Materialnummer`     | Integer        | [-]     |            | Allgemein / Ganzzahl     | 31, on its material                |
+
+**The types workbook:** `C:\Yehia\DatabaseFiles\Planungsdatenbank - P8 all types.xlsx` (2026-12-22), each of Revit 2027's 166 data
+types once (Yehia: "You can fill in the whole file"). It's for Revit's own codes, which Studio's master file needs: loading it puts
+a parameter of each type into the add-in's shared parameter file, and nothing into the model.
+- The names are `TYP-<discipline>-Test <data type>`, as `TYP-TRA-Test Masse`: no real parameter's, old or new.
+- The Parameter-ID row holds Revit's id for the type. The import makes it the parameter's description, so the file itself says which
+  type each code is for.
+- Its one row, `BT-9999-01`, has a value for each type but the four that hold an element (Bild, Füllmuster, Material,
+  Lastklassifizierung).
+- It has no Psets, so loading it leaves the IFC's Pset file without property sets until another workbook is loaded.
+- Checked with the add-in's own reader, as in an English and in a German Revit: all 166 get the type they name.
+- Loaded in Revit 2027 on 2026-12-22: the message listed the four types that hold an element and row 169 (Stationen, for its `[m]`).
+  Revit wrote all 166 codes into the new file, and then couldn't open it ("A type Revit can't read back").
+
+**The walk** (Revit 2027; Yehia builds and installs)
+1. The old `Planungsdatenbank.xlsx`: the message and everything else as before.
+2. An existing model with the test copy: the message starts with row 101, as before, and then rows 107, 110 and 119. One dialog lists
+   the parameters that keep the file's type: Durchmesser (Länge), Bauteilunternummer (Ganzzahl) and Betonstahl Mat-Nr. (Text). Their
+   values still go in right: Durchmesser 33 m, not 33 of another unit, Bauteilunternummer 1 and Betonstahl Mat-Nr. 51.
+3. The new types: rename `%LOCALAPPDATA%\MH\RevitTools\MH Parameterliste.txt` and take a model without these parameters. The add-in
+   offers "Make a new one". Add Parameters, then open each parameter of the table under Manage > Project Parameters: its Discipline
+   and Data type are the table's.
+4. BT-1101-01's element there has the table's values. How they show (mm, kVA or VA) is the project's units.
+5. The IFC session's walk of I9 fits here (MH-PSETS.md, section 8), as it needs the test copy's property sets.
+6. The types Revit can't read back (needs the guard): the types workbook, as the first one after Revit's start. The message lists rows
+   6, 15, 23 and 126, the four types that hold an element, and each row whose type "Revit can't read back": 18, 26, 27, 51, 57, 58, 64
+   and 74 in 2027. A German Revit adds 8 and 114, for their Einheit. With an unreadable file still there, the add-in then says that
+   Revit can't read it: "Make a new one". The menu opens; leave it open. This session reads the types from the new
+   `MH Parameterliste.txt`, where they're TEXT. Again in 2024 and 2026 before the release, as each Revit has its own.
+7. Back to normal, with the menu still open: rename that `MH Parameterliste.txt`, then "Add Excel…" with the usual
+   `Planungsdatenbank.xlsx` and "Make a new one": the same parameters with the same GUIDs as before, without the 166. The IFC's
+   property sets come from the workbook loaded last too. With the menu closed, the next run would put the 166 into the new file once
+   more, as their workbook is still the one that's loaded.
+
+Walked on 2026-12-22 (Yehia: "The walk is done"), 6 and 7 in two rounds, as 7 didn't say yet that the menu has to stay open.
 
 ### Order across the sessions
 Who starts first doesn't matter: the GUIDs come from the names, so no session waits for another. Only these follow each other:
@@ -1017,7 +1178,31 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
 
 ## Open
 
-- **P8's questions** (under "P8: the check"): the office's Revit language, the two columns' titles and place, and when to build.
+- **P8** (under "P8: what's built"): the database link's part (DATABASE_LINK.md, item 11). Then the manager's Disziplin and Revit's
+  names in the real workbook, with more data types than these to come (Yehia, 2026-12-19: "this is a step that requires waiting for
+  the manager to add those data"), and Studio's and the IFC export's parts.
+  - Both sessions had built the first version already, so each got a prompt that corrects it (2026-12-22): scratchpad
+    `prompts\database-p8-2026-12-22.md`, with the list `revit-data-types-2027.tsv`, and `prompts\ifc-p8-2026-12-22.md`. The IFC
+    session has answered (MH-PSETS.md, A7 to A9): nothing in its code changes for the new Datentyp. The reply to its A9 is
+    `prompts\ifc-reply-2026-12-22.md`. The database session has answered too: its part is in dev (DATABASE_LINK.md, item 11).
+  - Until Studio's master file gives the same types, use Revit's names in test copies only: one GUID with two types clashes where a
+    family and a project meet.
+  - **Revit's codes for Studio.** Its master file needs the code Revit writes for each type into a shared parameter file (DATATYPE),
+    and only Revit can give them. All 166 are read, from the file Revit wrote on 2026-12-22 (scratchpad `scripts\fill-codes.js`;
+    `prompts\revit-data-types-2027-all-codes.tsv`). One has a slash: `DISPLACEMENT/DEFLECTION` (Verschiebung/Durchbiegung).
+  - **Studio's master file** began with 19 of them, 17 of which are in files Autodesk installs with Revit 2024, 2026 and 2027. Since
+    the walk it can have 152: all but the eight Revit 2027 can't read back and the six only 2027 has. The eight leave Studio's data
+    types. **Before the release, the walk's step 6 in Revit 2024 and 2026 too:** they read the master file as well, and one type they
+    can't read back would make it unreadable for everyone there.
+  - **For Yehia: the same types in every Revit version?** (the database session's question, 2026-12-22.) A type that one version
+    hasn't, or can't read back, is Text there and the real type in another, with the same GUID: "Entsprechende Masse" and its five
+    variants are Revit 2027's only, for one, and Studio writes TEXT for them. The suggestion: a type counts only when 2024, 2026 and
+    2027 all have it and can read it back, by one list for the three, once step 6 has been done in 2024 and 2026.
+  - **For Yehia: zeros in the IFC** (the IFC session's A10, MH-PSETS.md, 2026-12-22). Dicke, Breite, Station, Station von and Station
+    bis are 0 m on BT-1101-01's 71 elements in the export of 2026-12-22, though its row has `[Modeller]` or `-` there. The import
+    writes no such 0: it only goes through the values a row has. But since P7 the family has every parameter, and a length in a family
+    starts at 0, where a text stays empty (not checked in Revit). The export can't tell such a 0 from a Station that is 0. Nothing
+    decided.
 - **The manager:** the two doubled rows; the parameters with one name and another type; the columns (above); `Bauteil_ID` in column
   N of its row (decision 15).
 - **The manager: 9 columns sit on another sheet than their Kategorie says.** In the Objektdatenbank `IDE-KAT-Material-ID` and
@@ -1257,3 +1442,43 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
 - **2026-12-19, checked** (Yehia: "…we wanna create our parameters also using these data..can you check?"): P8, Revit's
   discipline and parameter type from two new columns. Today's workbook doesn't have them yet; Revit 2027's types, Studio's master
   file and the IFC's types were looked at, as under "P8: the check". Not OK'd, nothing built.
+- **2026-12-19, committed** (Yehia: "Please commit and push the changes made before you start"): the walk and P8's check, on
+  database-link (1ceb1b5), pushed.
+- **2026-12-19, P8 built** (Yehia: "We use German only. 2. You should build it, for testing you can add the two columns yourself
+  in the excel sheet but make a fall back…"): as under "P8: what's built", with the test copy in `C:\Yehia\DatabaseFiles`.
+  1534 tests pass without LocalDB; 2024, 2026 and 2027 compile; reviewed. Nothing deployed. Not walked or committed. The prompts
+  for the database and IFC sessions went to Yehia (scratchpad `prompts\database-p8-2026-12-19.md`,
+  `prompts\ifc-p8-2026-12-19.md`), and both built their part the same day.
+- **2026-12-19, P8 redesigned** (Yehia: "…since we have a data type column, then we should use that one and remove one column,
+  which is the parametertyp but retain the column of discipline…", in English or German; then, on the plan: "Start building but with
+  one small correction", a data type not found is made "as common, data type text"). The IFC session's answer (MH-PSETS.md, its A3
+  to A6) came through Yehia too: its table by the Einheit, and its request for a force or mass type.
+- **2026-12-22, P8 rebuilt** as under "P8: what's built", with the test copy "Planungsdatenbank - P8 test 2.xlsx" in
+  `C:\Yehia\DatabaseFiles`. 1636 tests pass without LocalDB; 2024, 2026 and 2027 compile; reviewed twice, with the first review's
+  findings fixed. Nothing deployed. Not walked or committed. A prompt for each of the two sessions corrects the first (scratchpad
+  `prompts\database-p8-2026-12-22.md` with `revit-data-types-2027.tsv`, `prompts\ifc-p8-2026-12-22.md`).
+- **2026-12-22, the types workbook** (Yehia, asked whether to make a workbook with every data type, for Revit's codes: "You can fill
+  in the whole file"): "Planungsdatenbank - P8 all types.xlsx" in `C:\Yehia\DatabaseFiles`, with its own step in the walk. With it, a
+  measure without a discipline in Revit counts as Allgemein's.
+- **2026-12-22, the IFC session's answer** (MH-PSETS.md, A7 to A9, through Yehia): nothing in its code changes for the new Datentyp,
+  and a material's text under a measure now stays out of the IFC. Its A9 found `[grad]` and `[t]` taken for other units of Revit's.
+  Checking every unit of the three years in both languages found `[T]`, `[Tonnen]` and `[mPa]` besides. All fixed in `UnitSymbols`,
+  and the tests have Revit's real units now. 1666 tests pass without LocalDB; 2024, 2026 and 2027 compile. Nothing deployed. Not
+  walked or committed.
+- **2026-12-22, installed in 2027** (Yehia: "build and install"; Revit closed): P8 with the units' fix. 58 files in each add-in
+  folder, checked against the build. 2024 and 2026 compile only, and still have the add-in of 2026-12-06. Not walked or committed.
+- **2026-12-22, in the walk: "Error in readParamDatabase"** (Yehia: "the excel resading was working fine but now Error in
+  readParamDatabase this happened"). It's Revit's own message for a shared parameter file it can't read. With the types workbook Revit
+  had just written all its types into a new `MH Parameterliste.txt`; it couldn't open that again, and the usual workbook then failed
+  on the same file. The database session had nothing to do with it, and nothing went into the model. All 166 codes are in the file.
+- **2026-12-22, the codes sent** to the database session (Yehia: "the shared parameter file from the excel sheet All types has been
+  created so you can pass along the emessage to the database session"), directly, with the 19 to use for now (scratchpad
+  `prompts\database-codes-2026-12-22.md`). It answered the same day: they're in, and its P8 is in dev.
+- **2026-12-22, the guard built** ("A type Revit can't read back"), with Stationen's `[m]`. 1686 tests pass without LocalDB; 2024,
+  2026 and 2027 compile; reviewed, with its two findings fixed. Not installed, walked or committed.
+- **2026-12-22, the guard installed in 2027** (Yehia: "Build and install"; Revit closed): 58 files in each add-in folder, checked
+  against the build. 2024 and 2026 compile only. Not walked or committed. He also asked whether the database link has P8: it hasn't
+  (DATABASE_LINK.md, item 11).
+- **2026-12-22, walked and committed** (Yehia: "The walk is done, commit and push and start building the database link part"): P8 with
+  the guard, on database-link, pushed. The guard named eight types Revit 2027 can't read back ("A type Revit can't read back"); the
+  usual workbook gave its ten lines, and its new parameter file has 66 parameters, as text, whole numbers and lengths.

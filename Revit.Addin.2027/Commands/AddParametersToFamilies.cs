@@ -65,13 +65,13 @@ namespace Revit.Addin._2027.Commands
 
                     }
 
-                    WorkbookLoader.Load(_excelFilePath);
+                    WorkbookLoader.Load(_excelFilePath, app);
                     // Silent on a clean load, as before; a problem in the workbook is shown.
                     if (WorkbookLoader.Problems.Count > 0)
                         TaskDialog.Show("Workbook loaded with problems", WorkbookLoader.Summary());
 
                     // The shared parameter file depends on the workbook, so it comes after it.
-                    if (!ChooseSharedParameterFile())
+                    if (!ChooseSharedParameterFile(app))
                         return Result.Cancelled;
                     SeedDefinitions(app);
 
@@ -79,10 +79,10 @@ namespace Revit.Addin._2027.Commands
                 }
                 else
                 {
-                    bool readAgain = WorkbookLoader.ReloadIfChanged();
+                    bool readAgain = WorkbookLoader.ReloadIfChanged(app);
 
                     // The add-in's own file may have gone since; it asks to make a new one.
-                    if (!ChooseSharedParameterFile())
+                    if (!ChooseSharedParameterFile(app))
                         return Result.Cancelled;
 
                     // Read again here or by the materials command, the workbook can bring parameters the
@@ -129,16 +129,25 @@ namespace Revit.Addin._2027.Commands
                     };
                     if (openExcel.ShowDialog() == DialogResult.OK)
                     {
-                        _excelFilePath = openExcel.FileName;
-                        WorkbookLoader.Load(_excelFilePath);
+                        // Caught here, as in the materials' menu: an error in a button of the menu doesn't get to the catch below.
+                        try
+                        {
+                            _excelFilePath = openExcel.FileName;
+                            WorkbookLoader.Load(_excelFilePath, app);
 
-                        // Loading here could switch formats, and with them the shared parameter file, and a
-                        // workbook brings parameters the file has never seen. Seed them now, or
-                        // "Add Parameters" would find no definitions for them.
-                        if (ChooseSharedParameterFile())
-                            SeedDefinitions(app);
+                            // Loading here could switch formats, and with them the shared parameter file, and a
+                            // workbook brings parameters the file has never seen. Seed them now, or
+                            // "Add Parameters" would find no definitions for them.
+                            if (ChooseSharedParameterFile(app))
+                                SeedDefinitions(app);
 
-                        TaskDialog.Show("Info", WorkbookLoader.Summary());
+                            TaskDialog.Show("Info", WorkbookLoader.Summary());
+                        }
+                        catch (Exception ex)
+                        {
+                            Debug.WriteLine($"[ERROR] {ex}");
+                            TaskDialog.Show("Error", $"Failed to add the Excel file: {ex.Message}");
+                        }
                     }
                 };
                 // 🟢 OnAddSharedParamClicked is triggered when the user clicks the "Add Parameters" button
@@ -231,11 +240,11 @@ namespace Revit.Addin._2027.Commands
 
         // The shared parameter file for the loaded workbook: the add-in's own for a Planungsdatenbank (PARAMETER_PREFIXES.md,
         // decision 12), and for the Material-Bauteilliste one the user picks, as it's always been. False when the user cancels.
-        private static bool ChooseSharedParameterFile()
+        private static bool ChooseSharedParameterFile(RevitApp app)
         {
             if (WorkbookLoader.LoadedFormat == ExcelFormat.Planungsdatenbank)
             {
-                string own = PlanungsdatenbankParameterFile.Ready();
+                string own = PlanungsdatenbankParameterFile.Ready(app);
                 if (own == null) return false;
                 _sharedParamPath = own;
                 return true;

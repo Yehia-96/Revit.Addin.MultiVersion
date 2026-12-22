@@ -74,6 +74,13 @@ namespace Revit.Addin._2024.Services.Planungsdatenbank
 
             /// <summary>Each parameter's IFC Pset (PARAMETER_PREFIXES.md, "The workbook"). The manager may still retitle it.</summary>
             internal const string Pset = "Parameterset, Pset, Bauteilliste";
+
+            /// <summary>
+            /// Revit's discipline, as the Discipline field of its parameter dialog shows it, in English or German, for a Datentyp
+            /// that's one of Revit's data types (PARAMETER_PREFIXES.md, P8). Empty, or without the column, it's Allgemein, the
+            /// dialog's own first choice.
+            /// </summary>
+            internal const string Discipline = "Disziplin";
         }
 
         /// <summary>Column headers read from the <c>Parametername</c> row.</summary>

@@ -1,3 +1,4 @@
+using Autodesk.Revit.ApplicationServices;
 using Autodesk.Revit.Attributes;
 using Autodesk.Revit.DB;
 using Autodesk.Revit.UI;
@@ -59,7 +60,7 @@ namespace Revit.Addin._2027.Commands
                 LoadComparison comparison;
                 try
                 {
-                    comparison = Compare(path, new LoadedValues(document), settings, link);
+                    comparison = Compare(path, document, settings, link);
                 }
                 catch (LinkDatabaseException ex)
                 {
@@ -83,13 +84,14 @@ namespace Revit.Addin._2027.Commands
             }
         }
 
-        private static LoadComparison Compare(string path, LoadedValues values, ConnectionSettings settings, ModelLink link)
+        private static LoadComparison Compare(string path, Document document, ConnectionSettings settings, ModelLink link)
         {
             Mouse.OverrideCursor = Cursors.Wait;
             try
             {
+                var values = new LoadedValues(document);
                 LoadedProject database = DatabaseLoad.From(ReadProject(settings, link), values.Convert, LoadedValues.KindOf);
-                return LoadComparison.Of(ReadWorkbook(path, values), database);
+                return LoadComparison.Of(ReadWorkbook(path, document.Application, values), database);
             }
             finally
             {
@@ -110,11 +112,11 @@ namespace Revit.Addin._2027.Commands
             return data;
         }
 
-        private static LoadedProject ReadWorkbook(string path, LoadedValues values)
+        private static LoadedProject ReadWorkbook(string path, Application application, LoadedValues values)
         {
             try
             {
-                return ExcelLoad.Read(path, values.Convert, LoadedValues.KindOf);
+                return ExcelLoad.Read(path, application, values.Convert, LoadedValues.KindOf);
             }
             catch (Exception ex)
             {

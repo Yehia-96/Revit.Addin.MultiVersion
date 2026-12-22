@@ -1288,7 +1288,8 @@ release, like the others. Details: REVIT_LINK.md, "Studio's two paths (the add-i
 
 *Final version, 2026-11-19. Items 1, 2 and 3 are built and the questions are answered (see "What the
 database session built"). Item 4 is prepared and waits for CADSQL (2026-11-24), item 5 isn't wanted for now, item 6 is built
-and in dev (2026-11-24), and so are item 7 (2026-11-25) and item 8 (2026-12-01). Item 9 (2026-12-05) waits for P4's install.*
+and in dev (2026-11-24), and so are item 7 (2026-11-25) and item 8 (2026-12-01). Item 9 (2026-12-05) waits for P4's install.
+Item 10 is done (2026-12-05); item 11 is asked for (2026-12-19, corrected on 2026-12-22).*
 
 **What the link needs, in order**
 1. **Now: the `revit` views.** The SQL is ready in the add-in repo (branch `database-link`):
@@ -1405,6 +1406,39 @@ and in dev (2026-11-24), and so are item 7 (2026-11-25) and item 8 (2026-12-01).
    with the same name the first keeps it, and a later ParameterId says nothing about the Parameter-ID. On dev 110 of the 116 rows
    have a Pset; the 6 without are the rows the import leaves out. Studio doesn't write a Pset file. The link reads both since P6
    (built 2026-12-05), so `AddParameterPset` has to be on CADSQL before the link's release.
+11. **For P8 (PARAMETER_PREFIXES.md; asked on 2026-12-19, corrected on 2026-12-22, the prompts through Yehia): each parameter's
+   Disziplin, and Revit's data type from its Datentyp.** There's no Parametertyp any more. The Revit block's Datentyp has the name
+   of one of Revit's data types ("Apparent Power", "Länge") or one of the list's codes (`[double]`), and a new column Disziplin the
+   discipline, empty for Allgemein; both in English or German.
+   - In `revit.Parameters`, the Disziplin and Revit's data type as the sheet has them, NULL for a row with a code, so the link can
+     make and fill these parameters as the import does. `DataType` and `Unit` stay as they are.
+   - In the master shared parameter file, the DATATYPE Revit itself writes for the type, and TEXT for one Revit hasn't under its
+     Disziplin, as the import makes it. One GUID with two types clashes where a family and a project meet.
+   - In Studio, on Yehia's word: a table of data types, each linked with its discipline, which the app can extend; and a parameter's
+     data type field offers the types of the discipline chosen.
+   - Without Revit's names in the sheet, today's rule from O and P stays.
+
+   **In dev since 2026-12-22** (`20261222084615_AddRevitDataTypes`; not walked in Studio or committed there yet):
+   `revit.Parameters` has two columns more, `Discipline` and `RevitDataType`, both `nvarchar(100)`. The other eleven are as they were.
+   - Both NULL for one of the list's codes: `DataType` and `Unit` decide, as before. All 116 rows on dev are so until a workbook that
+     names Revit's data types is imported there.
+   - Otherwise always Revit's German names, whichever language the sheet has: `Elektro` and `Scheinleistung`. A type Revit hasn't
+     under its Disziplin comes as `Allgemein` and `Text`, as the import makes it.
+   - A data type added in Studio has its own name there, which Revit doesn't know: Allgemein / Text for the link.
+   - The master file gets 19 of Revit's 166 codes for now, and leaves a parameter of another type out, listed in Studio, until this
+     session has the types Revit can't read back (PARAMETER_PREFIXES.md, "Open").
+
+   **The link reads neither column yet** (Yehia, 2026-12-22: "the database link hasnt had these changes applied to it yet correct?").
+   Today that changes nothing, as no parameter on dev has a Revit type. For one that has:
+   - Add takes it from Studio's master file, so it already gets its type there.
+   - Apply writes its value only in one of the list's own units (`m`, `cm`, `mm`, `m²`, `m³`, `°`, `N`, `kN`, `kg`, `t`). In any other, as
+     `kVA`, it's listed under "Not applied".
+   - Compare with Excel takes the workbook's side by its new types, but the database's side by `DataType` and `Unit`, so the two can
+     differ in kind. The IFC's Pset file from the database goes by `DataType` and `Unit` too.
+
+   The link's part of P8 is these: the two columns read, values in every unit Revit has for the type, and Compare and the Pset file by
+   the same types as the import. Studio's side is ready for it. It uses the import's code, so it's best after the import's walk; the
+   tests' copy of the views follows then.
 
 Step 3 (linking a model to its project) needs only `revit.Projects`. It can start once the views exist
 in dev MH_Database.
@@ -2281,3 +2315,10 @@ Still open:
   add-in folder, checked against the build).
 - **2026-12-08, walked and committed** (Yehia: "works now, commit and push"): Link the model…'s pick from the model's name,
   tried in the install with the Sign in card; committed and pushed on database-link after ba0926b. Master stays 0cdb2be.
+- **2026-12-19, asked: P8's Disziplin and Parametertyp** (PARAMETER_PREFIXES.md's P8, built in the Excel import the same day):
+  item 11 under "Needs from the database", with the prompt through Yehia. The link still takes each type from DataType and Unit.
+- **2026-12-22, item 11 corrected**, with a second prompt through Yehia, as he redesigned P8: no Parametertyp, Revit's data type in
+  the Datentyp instead, and a data type table in Studio by discipline. Compare with Excel goes by the types the workbook names; the
+  link itself is as before.
+- **2026-12-22, item 11 is in dev**, with 19 of Revit's codes in the master file (Yehia: "you can pass along the emessage to the
+  database session"). The database session's answer came directly. Nothing changed in the link.

@@ -117,6 +117,17 @@ public sealed class IfcPsetFileTests
     [InlineData("[url]", "[-]", "URIReference")]
     [InlineData("[date]", "[-]", "Date")]
     [InlineData("[Date]", "", "Date")]
+    // The IFC session's table (MH-PSETS.md, its reply of 2026-12-19).
+    [InlineData("[double]", "[m²]", "Area")]
+    [InlineData("[double]", "[m2]", "Area")]
+    [InlineData("[double]", "[m³]", "Volume")]
+    [InlineData("[double]", "[m3]", "Volume")]
+    [InlineData("[double]", "[°]", "PlaneAngle")]
+    [InlineData("[double]", "[grad]", "PlaneAngle")]
+    [InlineData("[double]", "[N]", "Force")]
+    [InlineData("[double]", "[kN]", "Force")]
+    [InlineData("[double]", "[kg]", "Mass")]
+    [InlineData("[double]", "[t]", "Mass")]
     public void From_GivesEachDataTypeItsIfcType(string type, string unit, string ifcType)
     {
         IfcPsetFile file = Made(Row(7, "BAU", "SPE", "Wert", type, unit, Element, "Bauteilinformation"));
@@ -124,22 +135,87 @@ public sealed class IfcPsetFileTests
         Assert.Equal("→Wert→" + ifcType + "→BAU-SPE-Wert", Body(file)[1]);
     }
 
-    // MH-PSETS.md, section 3: another unit would need its own IFC type, and there's none yet.
+    // Another unit would need its own IFC type, and the table has none yet: until both sides add it, it's listed.
     [Theory]
-    [InlineData("[m²]")]
-    [InlineData("[m³]")]
-    [InlineData("[°]")]
+    [InlineData("[m/s]")]
+    [InlineData("[kW]")]
+    [InlineData("[%]")]
     public void From_LeavesOutANumber_InAUnitTheIfcHasNoTypeFor(string unit)
     {
         IfcPsetFile file = Made(
-            Row(7, "BAU", "GEO", "Fläche", "[double]", unit, Element, "Bauteilinformation"),
+            Row(7, "BAU", "GEO", "Wert", "[double]", unit, Element, "Bauteilinformation"),
             Row(8, "BAU", "GEO", "Dicke", "[double]", "[m]", Element, "Bauteilinformation"));
 
         Assert.Equal(new[] { "PropertySet:→Bauteilinformation→I→IfcElement", "→Dicke→Length→BAU-GEO-Dicke" }, Body(file));
         string problem = Assert.Single(file.Problems);
-        Assert.StartsWith("Parameterliste, row 7 (Nr 1): \"BAU-GEO-Fläche\" isn't in the IFC: ", problem);
+        Assert.StartsWith("Parameterliste, row 7 (Nr 1): \"BAU-GEO-Wert\" isn't in the IFC: ", problem);
         Assert.Contains(unit, problem);
     }
+
+    // A row whose Datentyp is one of Revit's data types (P8): by what the type holds, a measure by its Einheit as a [double]'s.
+    [Theory]
+    [InlineData("Text", "[-]", "", "Text")]
+    [InlineData("Mehrzeiliger Text", "[-]", "", "Text")]
+    [InlineData("URL", "[-]", "", "URIReference")]
+    [InlineData("Ganzzahl", "[-]", "", "Integer")]
+    [InlineData("Yes/No", "[-]", "", "Boolean")]
+    [InlineData("Zahl", "[-]", "", "Real")]
+    [InlineData("Länge", "[m]", "", "Length")]
+    [InlineData("Length", "[mm]", "Common", "Length")]
+    [InlineData("Fläche", "[m²]", "", "Area")]
+    [InlineData("Winkel", "[°]", "", "PlaneAngle")]
+    [InlineData("Winkel", "[grad]", "", "PlaneAngle")]
+    [InlineData("Last", "[kN]", "Tragwerk", "Force")]
+    [InlineData("Stabdurchmesser", "[mm]", "Tragwerk", "Length")]
+    [InlineData("Pipe Size", "[mm]", "Piping", "Length")]
+    // Made as Allgemein / Text, as Revit hasn't it.
+    [InlineData("Zeichenkette", "[-]", "", "Text")]
+    [InlineData("Stabdurchmesser", "[mm]", "", "Text")]
+    public void From_GivesRevitsDataTypes_TheirIfcType(string dataType, string unit, string discipline, string ifcType)
+    {
+        ParameterListResult list = ListOf(null, Typed(Row(7, "BAU", "SPE", "Wert", dataType, unit, Element, "Bauteilinformation"), discipline));
+
+        IfcPsetFile file = IfcPsetFile.From(list, Writer, Written, Workbook, Saved, ListedTypes.Of(list, () => RevitTypesAsShown.German));
+
+        Assert.Equal("→Wert→" + ifcType + "→BAU-SPE-Wert", Body(file)[1]);
+        Assert.Empty(file.Problems);
+    }
+
+    [Fact]
+    public void From_LeavesOutOneOfRevitsMeasures_InAUnitTheIfcHasNoTypeFor()
+    {
+        ParameterListResult list = ListOf(null,
+            Typed(Row(7, "BAU", "SPE", "Leistung", "Scheinleistung", "[kVA]", Element, "Bauteilinformation"), "Elektro"));
+
+        IfcPsetFile file = IfcPsetFile.From(list, Writer, Written, Workbook, Saved, ListedTypes.Of(list, () => RevitTypesAsShown.German));
+
+        Assert.Empty(Body(file));
+        Assert.Contains("the IFC export has no type for Scheinleistung in [kVA]", Assert.Single(file.Problems));
+    }
+
+    // Made with its type, but the import writes no values: nothing to give the IFC, and a Länge in [kg] or a Last in [t] would go
+    // there as a mass.
+    [Theory]
+    [InlineData("Länge", "[kg]", "")]
+    [InlineData("Last", "[t]", "Tragwerk")]
+    [InlineData("Länge", "", "")]
+    [InlineData("Apparent Power", "[-]", "Electrical")]
+    public void From_LeavesOutOneOfRevitsMeasures_WhoseEinheitRevitHasntForIt(string dataType, string unit, string discipline)
+    {
+        ParameterListResult list = ListOf(null, Typed(Row(7, "BAU", "SPE", "Wert", dataType, unit, Element, "Bauteilinformation"), discipline));
+
+        IfcPsetFile file = IfcPsetFile.From(list, Writer, Written, Workbook, Saved, ListedTypes.Of(list, () => RevitTypesAsShown.German));
+
+        Assert.Empty(Body(file));
+        string problem = Assert.Single(file.Problems);
+        Assert.Equal("Parameterliste, row 7 (Nr 1): \"BAU-SPE-Wert\" isn't in the IFC: it has no Einheit that Revit has for " + dataType + ".",
+            problem);
+    }
+
+    // The row with a Disziplin, as the list reads it.
+    private static ParameterListRow Typed(ParameterListRow row, string discipline) =>
+        new(row.SheetRow, row.Number, row.PsetId, row.ParameterSet, row.GroupId, row.Group, row.Name, row.Category, row.SheetRevitName,
+            row.DataType, row.Unit, row.Pset, discipline);
 
     // An empty Pset keeps a parameter out of the IFC, as meant (MH-PSETS.md, section 6): a note, not a problem.
     [Fact]
@@ -350,7 +426,7 @@ public sealed class IfcPsetFileTests
             Row(19, "MAT", "BOD", "Kategorie", "[string]", "[-]", Material, "Material – Boden"),
             Row(20, "IDE", "DAR", "Darstellung-ID", "[string]", "[-]", Element, ""));
 
-        string[] types = { "Text", "Integer", "Length", "Real", "Boolean", "URIReference", "Date" };
+        string[] types = { "Text", "Integer", "Length", "Real", "Boolean", "URIReference", "Date", "Area", "Volume", "PlaneAngle", "Force", "Mass" };
         var blocks = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         int properties = 0;
@@ -386,9 +462,10 @@ public sealed class IfcPsetFileTests
             }
         }
 
+        // Fläche in [m²] is an Area since the IFC session's table (2026-12-19).
         Assert.Equal(5, blocks.Count);
-        Assert.Equal(7, properties);
-        Assert.Equal(7, file.Problems.Count);
+        Assert.Equal(8, properties);
+        Assert.Equal(6, file.Problems.Count);
         Assert.Single(file.Notes);
     }
 
@@ -503,7 +580,7 @@ public sealed class IfcPsetFileTests
         {
             string path = MadeBefore(folder);
             ParameterListResult list = ListOf(null, Dicke,
-                Row(8, "BAU", "GEO", "Fläche", "[double]", "[m²]", Element, "Bauteilinformation"),
+                Row(8, "BAU", "GEO", "Geschwindigkeit", "[double]", "[m/s]", Element, "Bauteilinformation"),
                 Row(9, "IDE", "DAR", "Darstellung-ID", "[string]", "[-]", Element, ""));
             var problems = new List<string> { "From the load." };
             var notes = new List<string>();

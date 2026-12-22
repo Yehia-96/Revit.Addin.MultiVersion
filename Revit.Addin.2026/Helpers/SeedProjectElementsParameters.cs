@@ -348,8 +348,7 @@ namespace Revit.Addin._2026.Helpers
         // The workbook's value as the parameter can take it; null when it can't.
         private static ParameterValue ValueFor(Document projectDoc, Parameter parameter, ParamMetaData meta, string value)
         {
-            return ParamMetaData.Fitting(
-                parameter, ParamMetaData.ConvertValue(projectDoc, meta.DataTypeRevit, value, meta.Unit), value);
+            return ParamMetaData.ValueFor(projectDoc, parameter, meta, value);
         }
 
         // The parameters an element has a value for in the workbook, and can't take: it lacks them, or has them

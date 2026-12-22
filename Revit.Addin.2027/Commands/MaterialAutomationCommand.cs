@@ -25,7 +25,7 @@ namespace Revit.Addin._2027.Commands
 
             try
             {
-                if (WorkbookLoader.ReloadIfChanged())
+                if (WorkbookLoader.ReloadIfChanged(app))
                     TaskDialog.Show("Info", "The Excel file has changed, so it was read again.\n\n" + WorkbookLoader.Summary());
             }
             catch (InvalidOperationException ex)
@@ -45,7 +45,7 @@ namespace Revit.Addin._2027.Commands
                         // A Planungsdatenbank's parameters are in the add-in's own file, and Revit's own setting is put back
                         // afterwards (PARAMETER_PREFIXES.md). The Material-Bauteilliste's are in the one Revit has.
                         bool planungsdatenbank = WorkbookLoader.LoadedFormat == ExcelFormat.Planungsdatenbank;
-                        string file = planungsdatenbank ? PlanungsdatenbankParameterFile.Ready() : sharedParamPath;
+                        string file = planungsdatenbank ? PlanungsdatenbankParameterFile.Ready(app) : sharedParamPath;
                         if (file == null) return;
 
                         var notAdded = new List<string>();

@@ -63,6 +63,11 @@
     <Compile Include="..\Revit.Addin.2027\DatabaseLink\IfcPsetChanges.cs" Link="ExcelImport\IfcPsetChanges.cs" />
     <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\PrefixedNames.cs" Link="ExcelImport\PrefixedNames.cs" />
     <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\ParametersToAdd.cs" Link="ExcelImport\ParametersToAdd.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\RevitTypeCatalog.cs" Link="ExcelImport\RevitTypeCatalog.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\UnitSymbols.cs" Link="ExcelImport\UnitSymbols.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\ListedTypes.cs" Link="ExcelImport\ListedTypes.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\RevitTypeNames.cs" Link="ExcelImport\RevitTypeNames.cs" />
+    <Compile Include="..\Revit.Addin.2027\Services\Planungsdatenbank\TypeTrials.cs" Link="ExcelImport\TypeTrials.cs" />
     <Compile Include="..\Revit.Addin.2027\Tables\Services\ExcelTableRows.cs" Link="ExcelImport\ExcelTableRows.cs" />
     <Compile Include="..\Revit.Addin.2027\Tables\Models\TableColumn.cs" Link="ExcelImport\TableColumn.cs" />
     <Compile Include="..\Revit.Addin.2027\Tables\Models\TableRow.cs" Link="ExcelImport\TableRow.cs" />

@@ -1,3 +1,4 @@
+using Autodesk.Revit.ApplicationServices;
 using ClosedXML.Excel;
 using MH.RevitTools.Database.Comparing;
 using Revit.Addin._2027.Services;
@@ -17,9 +18,11 @@ namespace Revit.Addin._2027.DatabaseLink.Compare
     {
         public const string Source = "Excel";
 
-        /// <param name="convert">Puts a value into Revit's form.</param>
-        /// <param name="kindOf">What Revit makes of a data type with a unit, e.g. Length.</param>
-        public static LoadedProject Read(string path, ConvertLoaded convert, Func<string, string, string> kindOf)
+        /// <param name="application">Tries the Revit data types the workbook names, as the import does.</param>
+        /// <param name="convert">Puts a value of the parameter into Revit's form.</param>
+        /// <param name="kindOf">What Revit makes of the parameter, e.g. Length.</param>
+        public static LoadedProject Read(
+            string path, Application application, Func<ParamMetaData, string, LoadedValue> convert, Func<ParamMetaData, string> kindOf)
         {
             // From a copy, so the workbook may stay open in Excel.
             string copy = Path.Combine(Path.GetTempPath(), "MH.RevitTools." + Guid.NewGuid().ToString("N") + ".xlsx");
@@ -29,7 +32,7 @@ namespace Revit.Addin._2027.DatabaseLink.Compare
                 using (FileStream to = File.Create(copy))
                     from.CopyTo(to);
 
-                PlanungsdatenbankParseResult result = PlanungsdatenbankParser.Read(copy);
+                PlanungsdatenbankParseResult result = PlanungsdatenbankParser.Read(copy, application);
                 using (var workbook = new XLWorkbook(copy))
                 {
                     return Put(result, ColumnsOf(workbook, PlanungsdatenbankLayout.Sheets.Objects),
@@ -44,7 +47,7 @@ namespace Revit.Addin._2027.DatabaseLink.Compare
 
         private static LoadedProject Put(
             PlanungsdatenbankParseResult result, WorkbookColumns objectColumns, WorkbookColumns materialColumns,
-            ConvertLoaded convert, Func<string, string, string> kindOf)
+            Func<ParamMetaData, string, LoadedValue> convert, Func<ParamMetaData, string> kindOf)
         {
             var project = new LoadedProjectBuilder(Source);
             Dictionary<string, string> objectKeys = Parameters(project, result.ParameterDefinitions, objectColumns, kindOf);
@@ -54,7 +57,7 @@ namespace Revit.Addin._2027.DatabaseLink.Compare
             {
                 project.Object(row.Key);
                 foreach (KeyValuePair<string, string> value in row.Value)
-                    project.ObjectValue(row.Key, objectKeys[value.Key], Convert(convert, result.ParameterDefinitions[value.Key], value.Value));
+                    project.ObjectValue(row.Key, objectKeys[value.Key], convert(result.ParameterDefinitions[value.Key], value.Value));
             }
             // The Materialname it makes of the row's Material-ID; it remarks on an ID it doesn't know.
             foreach (KeyValuePair<string, string> madeOf in result.ElementMaterial)
@@ -65,7 +68,7 @@ namespace Revit.Addin._2027.DatabaseLink.Compare
                 result.MaterialFields.TryGetValue(row.Key, out PlanungsdatenbankMaterial fields);
                 project.Material(row.Key, fields?.Name ?? "", fields?.Type ?? "", fields?.SurfacePattern ?? "", fields?.CutPattern ?? "");
                 foreach (KeyValuePair<string, string> value in row.Value)
-                    project.MaterialValue(row.Key, materialKeys[value.Key], Convert(convert, result.MaterialParameterDefinitions[value.Key], value.Value));
+                    project.MaterialValue(row.Key, materialKeys[value.Key], convert(result.MaterialParameterDefinitions[value.Key], value.Value));
             }
             foreach (string problem in result.Problems)
                 project.Remark(problem);
@@ -74,7 +77,7 @@ namespace Revit.Addin._2027.DatabaseLink.Compare
 
         // Adds the parameters, and gives each one's key by the name the Excel reader uses.
         private static Dictionary<string, string> Parameters(
-            LoadedProjectBuilder project, Dictionary<string, ParamMetaData> definitions, WorkbookColumns columns, Func<string, string, string> kindOf)
+            LoadedProjectBuilder project, Dictionary<string, ParamMetaData> definitions, WorkbookColumns columns, Func<ParamMetaData, string> kindOf)
         {
             var byName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (KeyValuePair<string, ParamMetaData> definition in definitions)
@@ -82,13 +85,10 @@ namespace Revit.Addin._2027.DatabaseLink.Compare
                 // The Excel reader keeps the Parameter-ID as the description.
                 string key = columns.KeyOf(definition.Value.Description, definition.Key);
                 byName.Add(definition.Key, key);
-                project.Parameter(new LoadedParameter(key, definition.Key, kindOf(definition.Value.Datatype, definition.Value.Unit)));
+                project.Parameter(new LoadedParameter(key, definition.Key, kindOf(definition.Value)));
             }
             return byName;
         }
-
-        private static LoadedValue Convert(ConvertLoaded convert, ParamMetaData definition, string raw) =>
-            convert(definition.Datatype, definition.Unit, raw);
 
         private static WorkbookColumns ColumnsOf(XLWorkbook workbook, string sheetName)
         {

@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
+using Revit.Addin._2027.Services.Planungsdatenbank;
 
 namespace MH.RevitTools.Database.Tests.ExcelImport;
 
@@ -51,6 +53,13 @@ public sealed class ExcelImportYearsTests
     [InlineData("PrefixedNames.cs.txt")]
     [InlineData("ParametersToAdd.cs.txt")]
     [InlineData("ExcelTableRows.cs.txt")]
+    [InlineData("RevitTypeCatalog.cs.txt")]
+    [InlineData("UnitSymbols.cs.txt")]
+    [InlineData("ListedTypes.cs.txt")]
+    [InlineData("RevitTypesFromRevit.cs.txt")]
+    [InlineData("RevitTypeNames.cs.txt")]
+    [InlineData("TypeTrials.cs.txt")]
+    [InlineData("TypeTrialFile.cs.txt")]
     public void TheFileIsAmongThem(string file) => Assert.Contains(file, Directory.GetFiles(Folder("2027")).Select(Path.GetFileName));
 
     // 2024's project lists its files.
@@ -75,8 +84,29 @@ public sealed class ExcelImportYearsTests
     [InlineData(@"Services\Planungsdatenbank\PrefixedNames.cs")]
     [InlineData(@"Services\Planungsdatenbank\ParametersToAdd.cs")]
     [InlineData(@"Tables\Services\ExcelTableRows.cs")]
+    [InlineData(@"Services\Planungsdatenbank\RevitTypeCatalog.cs")]
+    [InlineData(@"Services\Planungsdatenbank\UnitSymbols.cs")]
+    [InlineData(@"Services\Planungsdatenbank\ListedTypes.cs")]
+    [InlineData(@"Services\Planungsdatenbank\RevitTypesFromRevit.cs")]
+    [InlineData(@"Services\Planungsdatenbank\RevitTypeNames.cs")]
+    [InlineData(@"Services\Planungsdatenbank\TypeTrials.cs")]
+    [InlineData(@"Services\Planungsdatenbank\TypeTrialFile.cs")]
     public void The2024Project_HasTheFile(string file) =>
         Assert.Contains("<Compile Include=\"" + file + "\" />", File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AddinUpdate", "2024", "Revit.Addin.2024.csproj.txt")));
+
+    // One type Revit can't read back makes all of a shared parameter file unreadable, and every later run fails on it (2026-12-22):
+    // so each type a workbook names is tried first, the add-in's own file is opened before it's used, and one that new parameters
+    // made unreadable goes back to what it was. The files are the same in every year (EveryYearHasTheSame).
+    [Fact]
+    public void AFileRevitCantRead_IsntMade_AndIsntUsed()
+    {
+        Assert.Contains("type => Trials.Passes(type.TypeId, typeId => TypeTrialFile.ComesBack(app, typeId))", Read("2027", "RevitTypesFromRevit.cs.txt"));
+        Assert.Contains("if (there && CanRead(app, path)) return path;", Read("2027", "PlanungsdatenbankParameterFile.cs.txt"));
+
+        string seeder = Read("2027", "SharedParameterSeeder.cs.txt");
+        Assert.Contains("missing = names.Missing(NamesIn(OpenAgain(app, spPath, before)));", seeder);
+        Assert.Contains("OwnParameterFile.PutBack(path, before)", seeder);
+    }
 
     // A value of another kind than the parameter isn't written, or Parameter.SetMultiple throws and nothing of the run is: a
     // Bauteilnummer that a family has as a text, or Revit's own "Typ".
@@ -87,10 +117,96 @@ public sealed class ExcelImportYearsTests
     public void OnlyWhatFitsIsWritten(string year)
     {
         string text = Read(year, Path.Combine("Own", "SeedProjectElementsParameters.cs.txt"));
+        string meta = Read(year, Path.Combine("Own", "ParamMetaData.cs.txt"));
 
-        Assert.Equal(2, text.Split("ParamMetaData.ConvertValue(").Length);
-        Assert.Matches(@"ParamMetaData\.Fitting\(\s+parameter, ParamMetaData\.ConvertValue\(", text);
-        Assert.Contains("public static ParameterValue Fitting(", Read(year, Path.Combine("Own", "ParamMetaData.cs.txt")));
+        // Each value goes through ValueFor, which fits it; converted by itself, one that doesn't fit would be written.
+        Assert.Equal(2, text.Split("ParamMetaData.ValueFor(").Length);
+        Assert.DoesNotContain("ParamMetaData.ConvertValue(", text);
+        Assert.Contains("return Fitting(parameter, ConvertValue(doc, meta, raw), raw);", meta);
+        Assert.Contains("public static ParameterValue Fitting(", meta);
+    }
+
+    // The Revit data type the Parameterliste's Datentyp names under its Disziplin makes the parameter, and its values are
+    // converted from the unit its Einheit chose (PARAMETER_PREFIXES.md, P8); for the list's own, as [double], Datentyp and
+    // Einheit decide as before. ListedTypesTests has the rule; the years' own files have to use it.
+    [Theory]
+    [InlineData("2024")]
+    [InlineData("2026")]
+    [InlineData("2027")]
+    public void EveryYear_TakesTheTypeTheListNames(string year)
+    {
+        string meta = Read(year, Path.Combine("Own", "ParamMetaData.cs.txt"));
+
+        Assert.Contains("get { return Spec ?? SpecMap(Datatype, Unit); }", meta);
+        Assert.Contains("public static ParameterValue ConvertValue(Document doc, ParamMetaData meta, string raw)", meta);
+    }
+
+    // A [double] in [N] or [kN] is Revit's Last, in [kg] or [t] its Masse, as the IFC session's table has them (MH-PSETS.md, its
+    // reply of 2026-12-19), and the values are converted from that unit.
+    [Theory]
+    [InlineData("2024")]
+    [InlineData("2026")]
+    [InlineData("2027")]
+    public void EveryYear_MakesForceAndMass(string year)
+    {
+        string meta = Read(year, Path.Combine("Own", "ParamMetaData.cs.txt"));
+
+        Assert.Contains("case \"n\":\n                        case \"kn\":\n                            return SpecTypeId.Force;", meta);
+        Assert.Contains("case \"kg\":\n                        case \"t\":\n                            return SpecTypeId.Mass;", meta);
+        Assert.Contains("spec == SpecTypeId.Force || spec == SpecTypeId.Mass;", meta);
+        Assert.Contains("case \"kn\": return UnitTypeId.Kilonewtons;", meta);
+        Assert.Contains("case \"t\": return UnitTypeId.Tonnes;", meta);
+    }
+
+    // An Einheit such as [grad] or [t] means the same beside one of Revit's data types (UnitSymbols) as beside a [double].
+    [Theory]
+    [InlineData("2024")]
+    [InlineData("2026")]
+    [InlineData("2027")]
+    public void EveryYear_ReadsTheListsUnitsAlike_BesideACodeAndARevitType(string year)
+    {
+        string meta = Read(year, Path.Combine("Own", "ParamMetaData.cs.txt"));
+        string cases = meta.Split("ForgeTypeId SourceUnit(string unit)")[1].Split("default: return null;")[0];
+        RevitUnit[] shown =
+        {
+            new("grad", "Gradians"), new("T", "usTonnesMass"), new("m", "Meters"), new("cm", "Centimeters"), new("mm", "Millimeters"),
+            new("m²", "SquareMeters"), new("m³", "CubicMeters"), new("°", "Degrees"), new("N", "Newtons"), new("kN", "Kilonewtons"),
+            new("kg", "Kilograms"), new("t", "Tonnes"),
+        };
+
+        var written = new List<string>();
+        int read = 0;
+        foreach (Match match in Regex.Matches(cases, "case \"([^\"]+)\":(?: return UnitTypeId\\.(\\w+);)?"))
+        {
+            written.Add(match.Groups[1].Value);
+            if (!match.Groups[2].Success) continue;
+            Assert.All(written, unit => Assert.Equal(match.Groups[2].Value, UnitSymbols.Find("[" + unit + "]", shown)?.UnitId));
+            read += written.Count;
+            written.Clear();
+        }
+        Assert.Equal(13, read);
+    }
+
+    // P8 lets the Parameterliste name another type for a parameter a model has already, which keeps its own: a value converted for
+    // the new type would go in wrong, unseen. And a Ja/Nein takes "Ja" for yes.
+    [Theory]
+    [InlineData("2024")]
+    [InlineData("2026")]
+    [InlineData("2027")]
+    public void EveryYear_PutsAValueIn_ForTheTypeTheParameterHas(string year)
+    {
+        string meta = Read(year, Path.Combine("Own", "ParamMetaData.cs.txt"));
+        string elements = Read(year, Path.Combine("Own", "SeedProjectElementsParameters.cs.txt"));
+
+        Assert.Contains("return ParamMetaData.ValueFor(projectDoc, parameter, meta, value);", elements);
+        Assert.Contains("ForgeTypeId own = parameter.Definition.GetDataType();", meta);
+        Assert.Contains("Helpers.SeedMaterialParameters.TryParseBoolLike(raw, out yes)", meta);
+        Assert.Contains("if (parameter.StorageType == StorageType.Double && own != meta.DataTypeRevit)", meta);
+        Assert.Contains("|| !UnitUtils.IsValidUnit(own, unit)) return null;", meta);
+        // A measure whose row has no unit Revit takes isn't guessed to be in the project's.
+        Assert.Contains("if (meta.SpecUnit == null || !double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value))", meta);
+        // The Material-Bauteilliste states no unit, and goes by as it always did.
+        Assert.Contains("bool statesUnits = meta.Spec != null || meta.Unit != null;", meta);
     }
 
     // A Planungsdatenbank's matched element gets every parameter of the Objektdatenbank, into its family or onto its category

@@ -4,6 +4,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Autodesk.Revit.ApplicationServices;
 using ClosedXML.Excel;
 
 namespace Revit.Addin._2027.Services.Planungsdatenbank
@@ -61,6 +62,11 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
         internal ParameterListResult Parameterliste { get; set; }
 
         /// <summary>
+        /// The Revit data types the Parameterliste's rows name (P8), for the IFC export's file too; none when no row names one.
+        /// </summary>
+        internal ListedTypes ListedTypes { get; set; }
+
+        /// <summary>
         /// Always empty for this format, and deliberately so. The old workbook marked whole
         /// parameters as modeller-owned in a dedicated row; this one marks individual cells, and
         /// those are already excluded from <see cref="FamilyData"/>. Kept so a caller can treat
@@ -110,6 +116,7 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
             MaterialFields = new Dictionary<string, PlanungsdatenbankMaterial>(StringComparer.OrdinalIgnoreCase);
             PreviousNames = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             Parameterliste = new ParameterListResult(new ParameterListRow[0], new string[0], new string[0]);
+            ListedTypes = ListedTypes.None;
             ParametersToIgnore = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             Problems = new List<string>();
             Notes = new List<string>();
@@ -153,8 +160,9 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
         /// <summary>
         /// Reads the workbook at <paramref name="path"/>.
         /// </summary>
+        /// <param name="app">Tries the Revit data types the Parameterliste names (<see cref="TypeTrials"/>).</param>
         /// <exception cref="InvalidDataException">A required sheet or label row is missing.</exception>
-        internal static PlanungsdatenbankParseResult Read(string path)
+        internal static PlanungsdatenbankParseResult Read(string path, Application app)
         {
             if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Path is empty.", "path");
             if (!File.Exists(path)) throw new FileNotFoundException("Workbook not found.", path);
@@ -169,8 +177,10 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
             {
                 ParameterListResult list = ReadParameterList(workbook, result);
                 result.Parameterliste = list;
-                ReadObjects(workbook, list, result, materialIdByFamilyKey);
-                ReadMaterials(workbook, list, result);
+                ListedTypes types = ReadListedTypes(list, app, result);
+                result.ListedTypes = types;
+                ReadObjects(workbook, list, types, result, materialIdByFamilyKey);
+                ReadMaterials(workbook, list, types, result);
             }
 
             ResolveElementMaterials(materialIdByFamilyKey, result);
@@ -204,6 +214,23 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
             result.Notes.AddRange(list.Notes);
             result.Notes.Add(PlanungsdatenbankLayout.Sheets.Parameters + ": " + list.Parameters.Count + " parameters.");
             return list;
+        }
+
+        /// <summary>
+        /// The Revit data types the Parameterliste's Datentyp names, under each row's Disziplin (PARAMETER_PREFIXES.md, P8), for
+        /// both sheets; why a parameter is made as Allgemein / Text instead goes with the workbook's problems, once. When no row
+        /// names one, as in a workbook from before, every type comes from Datentyp and Einheit, as before, and Revit's aren't read.
+        /// </summary>
+        private static ListedTypes ReadListedTypes(ParameterListResult list, Application app, PlanungsdatenbankParseResult result)
+        {
+            ListedTypes types = ListedTypes.Of(list, () => RevitTypesFromRevit.Catalog(app));
+            result.Problems.AddRange(types.Problems);
+            if (types.Found + types.AsText > 0)
+                result.Notes.Add(PlanungsdatenbankLayout.Sheets.Parameters + ": " + types.Found + " parameters have the Revit data type " +
+                    "their " + PlanungsdatenbankLayout.Labels.DataType + " names" +
+                    (types.AsText > 0 ? ", " + types.AsText + " are made as text instead" : string.Empty) + "; the others have " +
+                    "theirs from the list's own " + PlanungsdatenbankLayout.Labels.DataType + " and " + PlanungsdatenbankLayout.Labels.Unit + ".");
+            return types;
         }
 
         // --- shared column handling -----------------------------------------------------------
@@ -272,6 +299,7 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
             ParamMetaData.ParamTarget target,
             Dictionary<string, ParamMetaData> definitions,
             ParameterListResult parameterList,
+            ListedTypes types,
             PlanungsdatenbankParseResult result)
         {
             var prepared = new List<Column>();
@@ -320,16 +348,30 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
                     continue;
                 }
 
+                // The Revit data type its Datentyp names under its Disziplin, and the unit its values are converted from (P8);
+                // null for one of the list's own, as [double], which decides with the Einheit as before.
+                RevitTypeChoice chosen = types.For(name);
+
                 string type = listed.DataType;
                 string group = listed.Group;
                 result.DataTypesSeen.Add(type);
                 result.ParameterGroupsSeen.Add(group.Length == 0 ? "(blank)" : group);
-                if (!ParamMetaData.IsKnownDatatype(type)) unknownTypes.Add(type);
+                if (chosen == null && !ParamMetaData.IsKnownDatatype(type)) unknownTypes.Add(type);
                 if (!ParamMetaData.IsKnownGroup(group)) unknownGroups.Add(group.Length == 0 ? "(blank)" : group);
 
                 var meta = new ParamMetaData(name, group, type);
                 meta.Target = target;
                 meta.Unit = listed.Unit;
+                if (chosen != null && chosen.IsFallback)
+                {
+                    // Allgemein / Text, as its own can't be (Yehia, 2026-12-19); ReadListedTypes has said why.
+                    meta.Spec = Autodesk.Revit.DB.SpecTypeId.String.Text;
+                }
+                else if (chosen != null)
+                {
+                    meta.Spec = new Autodesk.Revit.DB.ForgeTypeId(chosen.Type.TypeId);
+                    if (chosen.Unit != null) meta.SpecUnit = new Autodesk.Revit.DB.ForgeTypeId(chosen.Unit.UnitId);
+                }
 
                 // Revit's parameter Description: the stable Parameter-ID, the column's own, as Compare with Excel finds the
                 // column by it.
@@ -369,6 +411,7 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
         private static void ReadObjects(
             XLWorkbook workbook,
             ParameterListResult list,
+            ListedTypes types,
             PlanungsdatenbankParseResult result,
             Dictionary<string, string> materialIdByFamilyKey)
         {
@@ -391,7 +434,7 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
 
             List<Column> columns = PrepareColumns(
                 sheet, PlanungsdatenbankLayout.Sheets.Objects, identity,
-                ParamMetaData.ParamTarget.FamilyElement, result.ParameterDefinitions, list, result);
+                ParamMetaData.ParamTarget.FamilyElement, result.ParameterDefinitions, list, types, result);
 
             // Values.
             int firstDataRow = sheet.FirstDataRow();
@@ -483,7 +526,8 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
 
         // --- Materialdatenbank ----------------------------------------------------------------
 
-        private static void ReadMaterials(XLWorkbook workbook, ParameterListResult list, PlanungsdatenbankParseResult result)
+        private static void ReadMaterials(
+            XLWorkbook workbook, ParameterListResult list, ListedTypes types, PlanungsdatenbankParseResult result)
         {
             if (!SheetGrid.HasSheet(workbook, PlanungsdatenbankLayout.Sheets.Materials))
             {
@@ -502,7 +546,7 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
 
             List<Column> columns = PrepareColumns(
                 sheet, PlanungsdatenbankLayout.Sheets.Materials, identity,
-                ParamMetaData.ParamTarget.Material, result.MaterialParameterDefinitions, list, result);
+                ParamMetaData.ParamTarget.Material, result.MaterialParameterDefinitions, list, types, result);
 
             // The material's own fields, read from their columns: the parameters' names are the prefixed ones.
             int nameColumn = TryFindColumn(sheet, nameRow, PlanungsdatenbankLayout.Headers.MaterialName);

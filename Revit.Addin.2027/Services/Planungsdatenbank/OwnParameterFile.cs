@@ -16,6 +16,9 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
     {
         internal const string FileName = "MH Parameterliste.txt";
 
+        /// <summary>What <see cref="SetAside"/> leaves beside it.</summary>
+        internal const string UnreadableFileName = "MH Parameterliste (unreadable).txt";
+
         // An empty one, as Revit and Studio write it.
         private const string Empty =
             "# This is a Revit shared parameter file.\r\n" +
@@ -42,6 +45,33 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
             if (File.Exists(path)) return;
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             File.WriteAllText(path, Empty, Encoding.Unicode);
+        }
+
+        /// <summary>
+        /// Makes way for a new one when Revit can't read it any more: it's kept beside it, over the last such one, to be looked at.
+        /// </summary>
+        internal static void SetAside(string path)
+        {
+            File.Copy(path, Path.Combine(Path.GetDirectoryName(path), UnreadableFileName), true);
+            File.Delete(path);
+        }
+
+        /// <summary>
+        /// Gives it the bytes it had, when Revit can't read it with the new parameters in it. The rest of the sentence that says so
+        /// comes back: whether it worked, too. One that can't be written now stays unreadable, and the next run offers a new one.
+        /// </summary>
+        internal static string PutBack(string path, byte[] before)
+        {
+            try
+            {
+                File.WriteAllBytes(path, before);
+                return "so none of them was kept, and the file is as it was before.";
+            }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+            {
+                return "and the file couldn't be put back as it was (" + ex.Message.Trim().TrimEnd('.') +
+                    "). The next time, the add-in offers to make a new one.";
+            }
         }
     }
 }

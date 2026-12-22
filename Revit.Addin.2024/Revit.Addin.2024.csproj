@@ -460,6 +460,13 @@
     <Compile Include="Services\Planungsdatenbank\IfcPsetFile.cs" />
     <Compile Include="Services\Planungsdatenbank\PrefixedNames.cs" />
     <Compile Include="Services\Planungsdatenbank\ParametersToAdd.cs" />
+    <Compile Include="Services\Planungsdatenbank\RevitTypeCatalog.cs" />
+    <Compile Include="Services\Planungsdatenbank\UnitSymbols.cs" />
+    <Compile Include="Services\Planungsdatenbank\ListedTypes.cs" />
+    <Compile Include="Services\Planungsdatenbank\RevitTypesFromRevit.cs" />
+    <Compile Include="Services\Planungsdatenbank\RevitTypeNames.cs" />
+    <Compile Include="Services\Planungsdatenbank\TypeTrials.cs" />
+    <Compile Include="Services\Planungsdatenbank\TypeTrialFile.cs" />
     <Compile Include="Helpers\PreviousParameters.cs" />
     <Compile Include="Helpers\PreviousParameterRemoval.cs" />
     <Compile Include="Services\FillPattern.cs" />

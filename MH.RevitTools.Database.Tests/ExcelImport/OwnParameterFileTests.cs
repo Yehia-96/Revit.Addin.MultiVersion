@@ -67,5 +67,81 @@ public sealed class OwnParameterFileTests
         }
     }
 
+    // One Revit can't read any more makes way for a new one, and stays beside it to be looked at: the last such one.
+    [Fact]
+    public void SetAside_KeepsTheFile_BesideWhereItWas()
+    {
+        string folder = Folder();
+        try
+        {
+            string path = OwnParameterFile.In(folder);
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            string aside = Path.Combine(Path.GetDirectoryName(path), "MH Parameterliste (unreadable).txt");
+
+            foreach (string unreadable in new[] { "the first", "the second" })
+            {
+                File.WriteAllText(path, unreadable);
+
+                OwnParameterFile.SetAside(path);
+
+                Assert.False(File.Exists(path));
+                Assert.Equal(unreadable, File.ReadAllText(aside));
+            }
+            Assert.Equal("MH Parameterliste (unreadable).txt", OwnParameterFile.UnreadableFileName);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    // Revit couldn't open it with the new parameters in it: byte for byte what it was, and the message says so.
+    [Fact]
+    public void PutBack_MakesItWhatItWas()
+    {
+        string folder = Folder();
+        try
+        {
+            string path = OwnParameterFile.In(folder);
+            OwnParameterFile.Create(path);
+            byte[] before = File.ReadAllBytes(path);
+            File.AppendAllText(path, "what Revit can't read, and longer than it was", Encoding.Unicode);
+
+            string how = OwnParameterFile.PutBack(path, before);
+
+            Assert.Equal(before, File.ReadAllBytes(path));
+            Assert.Equal("so none of them was kept, and the file is as it was before.", how);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    // One that can't be written now, as the antivirus has it open, stays unreadable: the next run offers a new one. The message
+    // is still about the file, not only about why it couldn't be put back.
+    [Fact]
+    public void PutBack_SaysWhenItCant_RatherThanThrow()
+    {
+        string folder = Folder();
+        try
+        {
+            string path = OwnParameterFile.In(folder);
+            OwnParameterFile.Create(path);
+            byte[] before = File.ReadAllBytes(path);
+
+            string how;
+            using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                how = OwnParameterFile.PutBack(path, before);
+
+            Assert.StartsWith("and the file couldn't be put back as it was (", how);
+            Assert.EndsWith("). The next time, the add-in offers to make a new one.", how);
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
     private static string Folder() => Path.Combine(Path.GetTempPath(), "MH.RevitTools.Tests." + Guid.NewGuid().ToString("N"));
 }

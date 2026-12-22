@@ -50,6 +50,8 @@ public sealed class ParameterListTests
         return changed;
     }
 
+    private const int ParameterName = 7;
+
     // Columns M to Q: the Revit block.
     private const int Category = 13;
     private const int RevitName = 14;
@@ -408,6 +410,211 @@ public sealed class ParameterListTests
         Assert.Equal("BAU-GEO-Dicke", Assert.Single(result.Parameters).RevitName);
     }
 
+    // P8 (PARAMETER_PREFIXES.md): Datentyp (O) one of Revit's data types, in English or German, and the Disziplin in a column after
+    // Q, under "Revit" as Q is.
+    private static string[] Typed(string[] row, string dataType, string discipline) =>
+        WithDiscipline(With(row, RevitType, dataType), discipline);
+
+    private static string[] WithDiscipline(string[] row, string discipline) => row.Concat(new[] { discipline }).ToArray();
+
+    // A colleague's workbook from before: every type comes from Datentyp and Einheit, as before, and nothing's said.
+    [Fact]
+    public void Read_ABookFromBefore_ReadsAsBefore()
+    {
+        ParameterListResult result = Sheet.Of(Status("1"), Dicke).Read();
+
+        Assert.Empty(result.Problems);
+        Assert.Empty(result.Notes);
+        Assert.All(result.Parameters, parameter =>
+        {
+            Assert.False(parameter.NamesRevitType);
+            Assert.Equal("", parameter.Discipline);
+        });
+    }
+
+    [Fact]
+    public void Read_TakesEachRowsDatentypAndDisziplin()
+    {
+        ParameterListResult result = Sheet.Of(Typed(Dicke, "Länge", "Allgemein"), WithDiscipline(Status("1"), ""))
+            .WithDisciplineColumn().Read();
+
+        Assert.Empty(result.Problems);
+        Assert.Empty(result.Notes);
+        ParameterListRow dicke = result.Parameters[0];
+        Assert.Equal("Länge", dicke.DataType);
+        Assert.Equal("Allgemein", dicke.Discipline);
+        Assert.True(dicke.NamesRevitType);
+        Assert.False(result.Parameters[1].NamesRevitType);
+    }
+
+    // Without the Disziplin, each of Revit's data types is looked up under Allgemein, as Revit's dialog starts with it.
+    [Fact]
+    public void Read_TakesRevitsDataTypes_WithoutTheDisziplin()
+    {
+        ParameterListResult result = Sheet.Of(With(Dicke, RevitType, "Length")).Read();
+
+        Assert.Empty(result.Problems);
+        Assert.Empty(result.Notes);
+        ParameterListRow dicke = Assert.Single(result.Parameters);
+        Assert.True(dicke.NamesRevitType);
+        Assert.Equal("", dicke.Discipline);
+    }
+
+    // Where the manager puts it doesn't matter, as long as it's under "Revit".
+    [Fact]
+    public void Read_FindsTheDisziplin_ByItsTitle()
+    {
+        ParameterListResult result = Sheet.Of(Typed(Dicke, "Länge", "Allgemein")).WithDisciplineColumn().WithColumnInFront().Read();
+
+        Assert.Equal("Allgemein", Assert.Single(result.Parameters).Discipline);
+    }
+
+    [Fact]
+    public void Read_TakesTheDisziplin_OnlyUnderRevit_AndSaysSo()
+    {
+        string[] blocks = Blocks.Concat(new[] { "Datenbank" }).ToArray();
+
+        ParameterListResult result = Sheet.Of(Typed(Dicke, "Länge", "Tragwerk")).WithDisciplineColumn().WithBlocks(blocks).Read();
+
+        Assert.Equal("", Assert.Single(result.Parameters).Discipline);
+        string problem = Assert.Single(result.Problems);
+        Assert.Contains("\"Disziplin\" under \"Datenbank\"", problem);
+        Assert.Contains("under Allgemein", problem);
+    }
+
+    // The office may keep a Disziplin of its own under "Datenbank": it matters only once a row names one of Revit's data types.
+    [Fact]
+    public void Read_SaysNothing_OfADisziplinUnderDatenbank_WhenNoRowNamesARevitType()
+    {
+        string[] blocks = Blocks.Concat(new[] { "Datenbank" }).ToArray();
+
+        ParameterListResult result = Sheet.Of(WithDiscipline(Dicke, "Tragwerk")).WithDisciplineColumn().WithBlocks(blocks).Read();
+
+        Assert.Single(result.Parameters);
+        Assert.Empty(result.Problems);
+    }
+
+    // [double] in [m] is a Länge under Allgemein whatever the Disziplin says: likely a row half changed, so it's said, and the
+    // parameter is made all the same.
+    [Fact]
+    public void Read_SaysSo_WhenADisziplinIsBesideTheListsOwnDataType()
+    {
+        ParameterListResult result = Sheet.Of(WithDiscipline(Dicke, "Tragwerk"), WithDiscipline(Status("1"), ""))
+            .WithDisciplineColumn().Read();
+
+        Assert.Equal(2, result.Parameters.Count);
+        Assert.False(result.Parameters[0].NamesRevitType);
+        string problem = Assert.Single(result.Problems);
+        Assert.Contains("counts only beside one of Revit's data types in Datentyp", problem);
+        Assert.Contains("changes nothing for BAU-GEO-Dicke (Tragwerk, [double]).", problem);
+    }
+
+    // The list's own data types come out under Allgemein, so a column filled with it asks for nothing else.
+    [Theory]
+    [InlineData("Allgemein")]
+    [InlineData("common")]
+    public void Read_SaysNothing_OfAllgemein_BesideTheListsOwnDataType(string discipline)
+    {
+        ParameterListResult result = Sheet.Of(WithDiscipline(Dicke, discipline), WithDiscipline(Status("1"), discipline))
+            .WithDisciplineColumn().Read();
+
+        Assert.Equal(2, result.Parameters.Count);
+        Assert.Empty(result.Problems);
+        Assert.Empty(result.Notes);
+    }
+
+    // A whole column filled beside the list's own data types is one line, not one for each row.
+    [Fact]
+    public void Read_SaysADisziplinWithoutEffect_Once_AndCountsTheRest()
+    {
+        string[][] rows = Enumerable.Range(1, 7)
+            .Select(i => WithDiscipline(With(With(Dicke, ParameterName, "Dicke" + i), RevitName, "BAU-GEO-Dicke" + i), "Rohre")).ToArray();
+
+        ParameterListResult result = Sheet.Of(rows).WithDisciplineColumn().Read();
+
+        Assert.Equal(7, result.Parameters.Count);
+        string problem = Assert.Single(result.Problems);
+        Assert.Contains("BAU-GEO-Dicke5 (Rohre, [double]) and 2 more.", problem);
+        Assert.DoesNotContain("Dicke6", problem);
+    }
+
+    // The list's own are known here; Revit's are looked up as the import runs, and one Revit hasn't is made as text then.
+    [Theory]
+    [InlineData("Zeichenkette")]
+    [InlineData("Apparent Power")]
+    public void Read_TakesAnyNameWithoutBrackets_AsOneOfRevitsDataTypes(string dataType)
+    {
+        ParameterListResult result = Sheet.Of(With(Dicke, RevitType, dataType)).Read();
+
+        Assert.Empty(result.Problems);
+        Assert.True(Assert.Single(result.Parameters).NamesRevitType);
+    }
+
+    [Theory]
+    [InlineData("[105]")]
+    [InlineData("[Länge]")]
+    [InlineData("Länge]")]
+    public void Read_LeavesOutADataTypeInBrackets_TheListHasnt(string dataType)
+    {
+        ParameterListResult result = Sheet.Of(With(Dicke, RevitType, dataType)).Read();
+
+        Assert.Empty(result.Parameters);
+        Assert.Contains("which the add-in doesn't know", Assert.Single(result.Problems));
+    }
+
+    [Theory]
+    [InlineData("[double]", false)]
+    [InlineData("[String]", false)]
+    [InlineData(" [ url ] ", false)]
+    [InlineData("[integer]", false)]
+    [InlineData("double", false)]
+    [InlineData("string", false)]
+    [InlineData("boolean", false)]
+    [InlineData("Integer", true)]
+    [InlineData("url", true)]
+    [InlineData("Länge", true)]
+    [InlineData("Apparent Power", true)]
+    [InlineData("Text", true)]
+    [InlineData("[105]", false)]
+    [InlineData("[Länge]", false)]
+    [InlineData("", false)]
+    [InlineData(null, false)]
+    public void IsRevitDataType_IsAnyWithoutBrackets_ButTheListsOwnRevitHasnt(string dataType, bool isRevits)
+    {
+        Assert.Equal(isRevits, ParameterList.IsRevitDataType(dataType));
+    }
+
+    [Fact]
+    public void Read_LeavesOutRowsOfOneName_WithAnotherDisziplin()
+    {
+        ParameterListResult result = Sheet.Of(Typed(Status("1"), "Geschwindigkeit", "HLK"), Typed(Status("76"), "Geschwindigkeit", "Rohre"))
+            .WithDisciplineColumn().Read();
+
+        Assert.Empty(result.Parameters);
+        Assert.Contains("none is taken", Assert.Single(result.Problems));
+    }
+
+    // The list's own data types are the same type under any Disziplin, as in a workbook where only one of the two rows is filled.
+    [Fact]
+    public void Read_TakesAlikeRowsOnce_WhateverTheDisziplin_BesideTheListsOwnDataType()
+    {
+        ParameterListResult result = Sheet.Of(WithDiscipline(Status("1"), "Allgemein"), WithDiscipline(Status("76"), ""))
+            .WithDisciplineColumn().Read();
+
+        Assert.Single(result.Parameters);
+        Assert.Empty(result.Problems);
+    }
+
+    [Fact]
+    public void Read_TakesAlikeRowsOnce_WithTheirDisziplin()
+    {
+        ParameterListResult result = Sheet.Of(Typed(Status("1"), "Ganzzahl", "Allgemein"), Typed(Status("76"), "Ganzzahl", "allgemein"))
+            .WithDisciplineColumn().Read();
+
+        Assert.Equal("Allgemein", Assert.Single(result.Parameters).Discipline);
+        Assert.Empty(result.Problems);
+    }
+
     [Fact]
     public void Read_ListsEachProblem_AndReadsOn()
     {
@@ -446,6 +653,14 @@ public sealed class ParameterListTests
         internal Sheet WithColumnInFront()
         {
             _columnInFront = true;
+            return this;
+        }
+
+        // A column after Q; the row above it is empty, as under merged cells, so it's in Q's block.
+        internal Sheet WithDisciplineColumn()
+        {
+            if (_blocks.Length == Blocks.Length) _blocks = _blocks.Concat(new[] { "" }).ToArray();
+            _titles = _titles.Concat(new[] { "Disziplin" }).ToArray();
             return this;
         }
 
