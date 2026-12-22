@@ -6,7 +6,8 @@
 -- AddRevitMaterialFields (its View), and revit.StudioSettings since 2026-12-01 in
 -- AddRevitStudioSettings (step 14). revit.Parameters and revit.ParameterCategories are as
 -- RevitViewsNeedTheRevitName has them (Studio's step 22, 2026-12-04), revit.Parameters with the Code and Pset of
--- AddParameterPset (2026-12-05, for the IFC export's file: PARAMETER_PREFIXES.md, P6). This copy lets the add-in's tests build the
+-- AddParameterPset (2026-12-05, for the IFC export's file: PARAMETER_PREFIXES.md, P6) and the Discipline and RevitDataType of
+-- AddRevitDataTypes (2026-12-22, P8). This copy lets the add-in's tests build the
 -- same views on stand-in tables with known rows (Link/StandInTables.sql). When a migration changes a
 -- view, change it here the same way. The tests over dev MH_Database read the real views instead.
 --
@@ -30,7 +31,8 @@ GO
 -- The dictionary's parameters that go to Revit: those with a RevitCategory and a RevitName. Guid is the
 -- parameter's GUID in the master shared parameter file. RevitName is the name Revit shows: its set, group
 -- and name, e.g. BAU-GEO-Dicke, and Bauteil_ID as it is. Target is Studio's; the add-in no longer reads it,
--- as a parameter goes where revit.ParameterCategories says (PARAMETER_PREFIXES.md, P4).
+-- as a parameter goes where revit.ParameterCategories says (PARAMETER_PREFIXES.md, P4). Discipline and RevitDataType:
+-- the data type the Parameterliste's Datentyp names, by Revit's German names; both NULL when it's one of the list's own (P8).
 CREATE OR ALTER VIEW revit.Parameters AS
 SELECT p.ParameterId,
        p.SharedParameterGuid AS Guid,
@@ -42,10 +44,14 @@ SELECT p.ParameterId,
        NULLIF(LTRIM(RTRIM(p.Unit)), N'') AS Unit,
        CASE WHEN LTRIM(RTRIM(p.RevitCategory)) = N'Material' THEN N'Material' ELSE N'Object' END AS Target,
        NULLIF(LTRIM(RTRIM(p.Code)), N'') AS Code,
-       NULLIF(LTRIM(RTRIM(p.Pset)), N'') AS Pset
+       NULLIF(LTRIM(RTRIM(p.Pset)), N'') AS Pset,
+       d.Name AS Discipline,
+       t.Name AS RevitDataType
 FROM dbo.Parameters p
 LEFT JOIN dbo.ParameterSets s ON s.ParameterSetId = p.ParameterSetId
 LEFT JOIN dbo.ParameterGroups g ON g.ParameterGroupId = p.ParameterGroupId
+LEFT JOIN dbo.RevitDataTypes t ON t.RevitDataTypeId = p.RevitDataTypeId
+LEFT JOIN dbo.RevitDisciplines d ON d.RevitDisciplineId = t.RevitDisciplineId
 WHERE NULLIF(LTRIM(RTRIM(p.RevitCategory)), N'') IS NOT NULL
   AND NULLIF(LTRIM(RTRIM(p.RevitName)), N'') IS NOT NULL;
 GO

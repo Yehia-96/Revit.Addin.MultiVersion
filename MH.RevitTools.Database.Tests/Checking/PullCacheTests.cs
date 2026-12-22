@@ -104,21 +104,42 @@ public sealed class PullCacheTests : IDisposable
         Assert.Null(keptGuete.Pset);
     }
 
+    // The type its values and the IFC export's file go by (PARAMETER_PREFIXES.md, P8).
+    [Fact]
+    public void APull_KeepsEachParametersDisciplineAndRevitDataType()
+    {
+        var cache = new PullCache(_folder, Office);
+        var leistung = new LinkParameter(115, Guid.NewGuid(), "BAU-SPE-Leistung", "BAU", "SPE", "Leistung", "Double", "kVA",
+            new[] { "OST_GenericModel" }, "00115", "Bauteilinformation", "Elektro", "Scheinleistung");
+        var data = new LinkProjectData(UlmData.ProjectId, 7, new[] { leistung, UlmData.Dicke }, null, null, null, null);
+
+        Assert.True(cache.TrySave(data, UlmLink, ReadAt, out string problem), problem);
+        LinkProjectData kept = cache.Load(UlmLink).Data;
+
+        LinkParameter keptLeistung = kept.Parameters.Single(p => p.ParameterId == 115);
+        Assert.Equal("Elektro", keptLeistung.Discipline);
+        Assert.Equal("Scheinleistung", keptLeistung.RevitDataType);
+        LinkParameter keptDicke = kept.Parameters.Single(p => p.ParameterId == UlmData.Dicke.ParameterId);
+        Assert.Null(keptDicke.Discipline);
+        Assert.Null(keptDicke.RevitDataType);
+    }
+
     // Version 2 didn't have what objects are made of, and would say that nothing differs; 3 had each parameter's Target; 4 had
-    // no Code or Pset, so the IFC export's file would lose every property set.
+    // no Code or Pset, so the IFC export's file would lose every property set; 5 had no Discipline or RevitDataType.
     [Theory]
     [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
+    [InlineData(5)]
     public void APullOfAnEarlierLayout_IsntUsed(int earlier)
     {
         var cache = new PullCache(_folder, Office);
         cache.TrySave(Everything(), UlmLink, ReadAt, out _);
         string path = cache.PathFor(UlmData.ProjectId), text = File.ReadAllText(path);
-        Assert.Contains("\"Version\":5,", text);
+        Assert.Contains("\"Version\":6,", text);
         Assert.DoesNotContain("\"Target\"", text);
 
-        File.WriteAllText(path, text.Replace("\"Version\":5,", "\"Version\":" + earlier + ","));
+        File.WriteAllText(path, text.Replace("\"Version\":6,", "\"Version\":" + earlier + ","));
 
         Assert.Null(cache.Load(UlmLink));
     }

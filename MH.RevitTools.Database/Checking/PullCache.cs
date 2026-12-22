@@ -23,8 +23,9 @@ namespace MH.RevitTools.Database.Checking
     public sealed class PullCache
     {
         // Bumped when the file's layout changes; older files are then ignored and written anew. 4: no Target, as a
-        // parameter goes where its categories say (PARAMETER_PREFIXES.md, P4). 5: each parameter's Code and Pset (P6).
-        private const int Version = 5;
+        // parameter goes where its categories say (PARAMETER_PREFIXES.md, P4). 5: each parameter's Code and Pset (P6). 6: its
+        // Discipline and RevitDataType (P8).
+        private const int Version = 6;
 
         // A project is a few thousand values; anything far bigger isn't ours.
         private const long MaxFileBytes = 64L * 1024 * 1024;
@@ -257,6 +258,8 @@ namespace MH.RevitTools.Database.Checking
             public List<string> Categories;
             public string Code;
             public string Pset;
+            public string Discipline;
+            public string RevitDataType;
 
             public static ParameterLine From(LinkParameter parameter) => new ParameterLine
             {
@@ -271,10 +274,13 @@ namespace MH.RevitTools.Database.Checking
                 Categories = parameter.Categories.ToList(),
                 Code = parameter.Code,
                 Pset = parameter.Pset,
+                Discipline = parameter.Discipline,
+                RevitDataType = parameter.RevitDataType,
             };
 
             public LinkParameter ToParameter() =>
-                new LinkParameter(Id, Guid, RevitName, SetCode, GroupCode, Name, DataType, Unit, Categories, Code, Pset);
+                new LinkParameter(Id, Guid, RevitName, SetCode, GroupCode, Name, DataType, Unit, Categories, Code, Pset, Discipline,
+                    RevitDataType);
         }
 
         private sealed class MaterialLine

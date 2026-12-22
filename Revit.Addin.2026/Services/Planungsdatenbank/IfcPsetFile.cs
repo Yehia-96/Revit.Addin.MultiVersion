@@ -240,7 +240,7 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
             if (chosen != null && chosen.Kind == RevitTypeKind.Measure && chosen.Unit == null)
                 return "it has no " + PlanungsdatenbankLayout.Labels.Unit + " that Revit has for " + parameter.DataType + ".";
             if (type == null)
-                return "the IFC export has no type for " + parameter.DataType + " in " + parameter.Unit + ".";
+                return "the IFC export has no type for " + parameter.DataType + (parameter.Unit.Length > 0 ? " in " + parameter.Unit : "") + ".";
             if (Unwritable(parameter.Name) || Unwritable(parameter.Pset) || Unwritable(parameter.RevitName))
                 return "its name, Revit name or Pset has a tab or a line break, which the file can't hold.";
             if (parameter.Name.StartsWith("#", StringComparison.Ordinal) ||

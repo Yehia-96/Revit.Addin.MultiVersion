@@ -58,7 +58,10 @@ public sealed class DatabaseIfcPsetsTests
     private static string BodyOf(string text) => string.Join("\r\n", text.Split("\r\n").Skip(2));
 
     private static IReadOnlyList<string> WriteFor(string path, params LinkParameter[] parameters) =>
-        DatabaseIfcPsets.WriteFor(parameters, path, Writer, Written, Database, Read, out _, out _);
+        WriteFor(path, ListedTypes.None, parameters);
+
+    private static IReadOnlyList<string> WriteFor(string path, ListedTypes types, params LinkParameter[] parameters) =>
+        DatabaseIfcPsets.WriteFor(parameters, path, Writer, Written, Database, Read, types, out _, out _);
 
     // Yehia, 2026-12-05: the export chooses which file to read; both say the same for the same parameters.
     [Fact]
@@ -81,6 +84,75 @@ public sealed class DatabaseIfcPsetsTests
             Assert.Equal("IFC property sets from the MH database written to " + path + ".", said[0]);
             Assert.Equal(
                 "IFC property sets: 1 parameter(s) have no Pset, so they aren't in the IFC: ADR-KAT-Adresse-ID.", Assert.Single(said.Skip(1)));
+        }
+        finally
+        {
+            Directory.Delete(folder, true);
+        }
+    }
+
+    // P8: with Revit's data types too, each parameter has the IFC type the workbook's file gives it, and what can't go in there
+    // doesn't here. The database says only Double of a length and of an apparent power, whatever their units.
+    [Fact]
+    public void TheFile_HasTheWorkbooksLines_ForParametersOfRevitsDataTypes()
+    {
+        (string Name, string DataType, string Unit, string Discipline, string RevitDataType)[] all =
+        {
+            ("Dicke", "Double", "m", "Allgemein", "Länge"),
+            ("Nummer", "Integer", null, "Allgemein", "Ganzzahl"),
+            ("Durchmesser", "Double", "mm", "Rohre", "Rohrdimension"),
+            ("Faktor", "Double", "m", "Allgemein", "Zahl"),
+            ("Hinweis", "String", null, "Allgemein", "Mehrzeiliger Text"),
+            ("Geprüft", "Boolean", null, "Allgemein", "Ja/Nein"),
+            ("Klasse", "Double", "m", "Tragwerk", "Betonklasse"),
+            ("Leistung", "Double", "kVA", "Elektro", "Scheinleistung"),
+            ("Gewicht", "Double", "kg", "Allgemein", "Länge"),
+            ("Winkel", "Double", null, "Allgemein", "Winkel"),
+            ("Baustoff", "String", null, "Allgemein", "Material"),
+            // The list's own beside them, as the database writes those: without the sheet's brackets they'd be Revit's too.
+            ("Anzahl", "Integer", null, null, null),
+            ("Seite", "Url", null, null, null),
+        };
+        LinkParameter[] parameters = all.Select((each, i) => new LinkParameter(200 + i, Guid.NewGuid(), "BAU-GEO-" + each.Name, "BAU", "GEO",
+            each.Name, each.DataType, each.Unit, new[] { GenericModels }, (100 + i).ToString("00000"), "Bauteilinformation", each.Discipline,
+            each.RevitDataType)).ToArray();
+        var sheet = new ParameterListResult(all.Select((each, i) => new ParameterListRow(106 + i, (100 + i).ToString("00000"), "BAU", "", "GEO",
+            "", each.Name, Element, "BAU-GEO-" + each.Name, each.RevitDataType ?? "[" + each.DataType.ToLowerInvariant() + "]",
+            "[" + (each.Unit ?? "-") + "]", "Bauteilinformation", each.Discipline)), new string[0], new string[0]);
+        string folder = Folder();
+        try
+        {
+            string path = DatabaseIfcPsets.In(folder);
+            IfcPsetFile workbooks = IfcPsetFile.From(sheet, Writer, Written, @"C:\Daten\Planungsdatenbank.xlsx", Read,
+                ListedTypes.Of(sheet, () => RevitTypesAsShown.German));
+
+            ListedTypes types = DatabaseTypes.Of(parameters, () => RevitTypesAsShown.German);
+            IReadOnlyList<string> said = WriteFor(path, types, parameters);
+
+            string text = File.ReadAllText(path, Encoding.UTF8);
+            Assert.Equal(BodyOf(workbooks.Text), BodyOf(text));
+            Assert.Equal(
+                "PropertySet:\tBauteilinformation\tI\tIfcElement\r\n"
+                + "\tDicke\tLength\tBAU-GEO-Dicke\r\n"
+                + "\tNummer\tInteger\tBAU-GEO-Nummer\r\n"
+                + "\tDurchmesser\tLength\tBAU-GEO-Durchmesser\r\n"
+                + "\tFaktor\tReal\tBAU-GEO-Faktor\r\n"
+                + "\tHinweis\tText\tBAU-GEO-Hinweis\r\n"
+                + "\tGeprüft\tBoolean\tBAU-GEO-Geprüft\r\n"
+                + "\tKlasse\tText\tBAU-GEO-Klasse\r\n"
+                + "\tAnzahl\tInteger\tBAU-GEO-Anzahl\r\n"
+                + "\tSeite\tURIReference\tBAU-GEO-Seite\r\n",
+                BodyOf(text));
+            // Why a parameter is text, or gets no values, and then what isn't in the file.
+            Assert.StartsWith("MH database, Parameterliste, Nr 00106: \"BAU-GEO-Klasse\" has the Datentyp \"Betonklasse\", which Revit "
+                + "hasn't under Tragwerk, so it's made as Allgemein / Text.", said[1]);
+            Assert.Equal(types.Problems.Select(problem => "MH database, " + problem).Concat(new[]
+            {
+                "MH database, Nr 00107: \"BAU-GEO-Leistung\" isn't in the IFC: the IFC export has no type for Scheinleistung in kVA.",
+                "MH database, Nr 00108: \"BAU-GEO-Gewicht\" isn't in the IFC: it has no Einheit that Revit has for Länge.",
+                "MH database, Nr 00109: \"BAU-GEO-Winkel\" isn't in the IFC: it has no Einheit that Revit has for Winkel.",
+                "MH database, Nr 00110: \"BAU-GEO-Baustoff\" isn't in the IFC: the IFC export has no type for Material.",
+            }), said.Skip(1));
         }
         finally
         {
@@ -124,7 +196,7 @@ public sealed class DatabaseIfcPsetsTests
             string first = File.ReadAllText(path, Encoding.UTF8);
 
             IReadOnlyList<string> again = DatabaseIfcPsets.WriteFor(new[] { BauteilId, Dicke }, path, Writer, Written.AddHours(1),
-                Database, Read.AddHours(1), out bool tryAgain, out IReadOnlyList<IfcPsetChange> none);
+                Database, Read.AddHours(1), ListedTypes.None, out bool tryAgain, out IReadOnlyList<IfcPsetChange> none);
 
             Assert.Equal("The IFC property set file " + path + " stays as it was: its property sets are the same.", again[0]);
             Assert.False(tryAgain);
@@ -228,7 +300,7 @@ public sealed class DatabaseIfcPsetsTests
             string path = DatabaseIfcPsets.In(folder);
 
             IReadOnlyList<string> said = DatabaseIfcPsets.WriteFor(new[] { renamed, wall, Adresse }, path, Writer, Written, Database,
-                Read, out bool tryAgain, out _);
+                Read, ListedTypes.None, out bool tryAgain, out _);
 
             Assert.False(File.Exists(path));
             Assert.False(tryAgain);
@@ -254,7 +326,8 @@ public sealed class DatabaseIfcPsetsTests
     {
         string path = DatabaseIfcPsets.In(string.Empty);
 
-        IReadOnlyList<string> said = DatabaseIfcPsets.WriteFor(new[] { Dicke }, path, Writer, Written, Database, Read, out bool tryAgain, out _);
+        IReadOnlyList<string> said = DatabaseIfcPsets.WriteFor(new[] { Dicke }, path, Writer, Written, Database, Read, ListedTypes.None,
+            out bool tryAgain, out _);
 
         Assert.False(File.Exists(path));
         Assert.True(tryAgain);
@@ -268,8 +341,8 @@ public sealed class DatabaseIfcPsetsTests
         string folder = Folder();
         try
         {
-            DatabaseIfcPsets.WriteFor(new[] { Dicke }, DatabaseIfcPsets.In(folder), Writer, Written, Database, Read, out bool tryAgain,
-                out _);
+            DatabaseIfcPsets.WriteFor(new[] { Dicke }, DatabaseIfcPsets.In(folder), Writer, Written, Database, Read, ListedTypes.None,
+                out bool tryAgain, out _);
 
             Assert.False(tryAgain);
             Assert.True(File.Exists(DatabaseIfcPsets.In(folder)));
@@ -292,7 +365,7 @@ public sealed class DatabaseIfcPsetsTests
             WriteFor(path, Dicke, Koordinaten, Adresse);
 
             IReadOnlyList<string> said = DatabaseIfcPsets.WriteFor(new[] { moved, Koordinaten, BauteilId, Adresse }, path, Writer,
-                Written.AddHours(1), Database, Read.AddHours(1), out bool tryAgain, out IReadOnlyList<IfcPsetChange> changes);
+                Written.AddHours(1), Database, Read.AddHours(1), ListedTypes.None, out bool tryAgain, out IReadOnlyList<IfcPsetChange> changes);
 
             Assert.False(tryAgain);
             // In the new file's order: by Parameter-ID, Bauteil_ID's 00001 first.
@@ -322,7 +395,7 @@ public sealed class DatabaseIfcPsetsTests
             string path = DatabaseIfcPsets.In(folder);
 
             IReadOnlyList<string> said = DatabaseIfcPsets.WriteFor(new[] { Dicke, BauteilId }, path, Writer, Written, Database, Read,
-                out bool tryAgain, out IReadOnlyList<IfcPsetChange> changes);
+                ListedTypes.None, out bool tryAgain, out IReadOnlyList<IfcPsetChange> changes);
 
             Assert.Equal(new[] { "IFC property sets from the MH database written to " + path + "." }, said);
             Assert.False(tryAgain);
@@ -351,7 +424,7 @@ public sealed class DatabaseIfcPsetsTests
             using (File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read))
             {
                 DatabaseIfcPsets.WriteFor(new[] { moved }, path, Writer, Written.AddHours(1), Database, Read.AddHours(1),
-                    out tryAgain, out changes);
+                    ListedTypes.None, out tryAgain, out changes);
             }
 
             Assert.True(tryAgain);

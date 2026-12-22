@@ -643,7 +643,8 @@ public sealed class LoadComparisonTests
                 new LinkObjectMaterial("BT-1102-01", null, "0101-Beton", null, null),
             });
 
-        LoadedProject project = DatabaseLoad.From(data, Convert, (dataType, unit) => dataType + "/" + unit);
+        LoadedProject project = DatabaseLoad.From(data, (parameter, raw) => Convert(parameter.DataType, parameter.Unit, raw),
+            parameter => parameter.DataType + "/" + parameter.Unit);
 
         Assert.Equal("database", project.Source);
         Assert.Equal("Double/m", project.Parameters[Dicke].Kind);
@@ -656,5 +657,29 @@ public sealed class LoadComparisonTests
         Assert.False(project.Parameters[Dicke].IsOfMaterials);
         Assert.Equal("Solid", project.Materials["MB-1"].Facts["surface pattern"]);
         Assert.Equal(new[] { Festigkeit }, project.Materials["MB-1"].Values.Keys);
+    }
+
+    // P8: a parameter with one of Revit's data types is a Double in the database as any other, so only the parameter itself says
+    // what Revit makes of it: of an object's value and of a material's.
+    [Fact]
+    public void TheDatabasesSide_IsMadeByTheParameter_WithItsRevitDataType()
+    {
+        static LinkParameter Of(int id, string set, string name, string unit, string category, string discipline, string dataType) =>
+            new(id, Guid.NewGuid(), set + "-SPE-" + name, set, "SPE", name, "Double", unit, new[] { category }, null, null, discipline, dataType);
+        LinkParameter leistung = Of(115, "BAU", "Leistung", "kVA", "OST_GenericModel", "Elektro", "Scheinleistung");
+        LinkParameter gewicht = Of(116, "MAT", "Gewicht", "kN", LinkParameter.MaterialsCategory, "Tragwerk", "Gewicht");
+        var data = new LinkProjectData(UlmData.ProjectId, 1, new[] { leistung, gewicht },
+            new[] { new LinkObjectValue("BT-1101-01", 115, "51", null, null) },
+            new[] { new LinkMaterial("MB-1", "Beton", "BET", "Beton", null, null) },
+            new[] { new LinkMaterialValue("MB-1", 116, "25", null, null) }, null);
+
+        LoadedProject project = DatabaseLoad.From(data,
+            (parameter, raw) => Text(raw + " " + parameter.Unit + " as " + parameter.RevitDataType),
+            parameter => parameter.Discipline + " / " + parameter.RevitDataType);
+
+        Assert.Equal("Elektro / Scheinleistung", project.Parameters["BAU-SPE-Leistung"].Kind);
+        Assert.Equal("Tragwerk / Gewicht", project.Parameters["MAT-SPE-Gewicht"].Kind);
+        Assert.Equal("51 kVA as Scheinleistung", project.Objects["BT-1101-01"].Values["BAU-SPE-Leistung"].Shown);
+        Assert.Equal("25 kN as Gewicht", project.Materials["MB-1"].Values["MAT-SPE-Gewicht"].Shown);
     }
 }

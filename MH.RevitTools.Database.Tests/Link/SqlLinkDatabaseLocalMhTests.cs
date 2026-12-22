@@ -84,6 +84,16 @@ public sealed class SqlLinkDatabaseLocalMhTests
         Assert.All(data.Parameters.Where(p => p.Pset != null), p => Assert.Equal(p.Pset.Trim(), p.Pset));
     }
 
+    // Studio's AddRevitDataTypes (2026-12-22, P8): a parameter has both or neither, neither while its Datentyp is one of the
+    // list's own.
+    [Fact]
+    public void Parameters_HaveADisciplineWithEachRevitDataType()
+    {
+        LinkProjectData data = Database.GetProjectData(Ulm.ProjectId);
+
+        Assert.All(data.Parameters, p => Assert.Equal(p.RevitDataType == null, p.Discipline == null));
+    }
+
     [Fact]
     public void GetParameters_IsTheDictionary_EachOnARevitCategory()
     {

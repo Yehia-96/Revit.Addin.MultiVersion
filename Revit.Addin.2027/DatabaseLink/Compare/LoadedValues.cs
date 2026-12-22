@@ -10,7 +10,8 @@ namespace Revit.Addin._2027.DatabaseLink.Compare
 {
     /// <summary>
     /// What Revit makes of a value: the conversion the Excel import uses, data type and unit included
-    /// (<see cref="ParamMetaData"/>), applied to the Excel's values and the database's alike. API context.
+    /// (<see cref="ParamMetaData"/>), applied to the Excel's values and the database's (<see cref="DatabaseDefinitions"/>)
+    /// alike. API context.
     /// </summary>
     internal sealed class LoadedValues
     {
@@ -20,14 +21,6 @@ namespace Revit.Addin._2027.DatabaseLink.Compare
         public LoadedValues(Document document)
         {
             _document = document ?? throw new ArgumentNullException(nameof(document));
-        }
-
-        /// <summary>A value of a data type and unit as the database gives them.</summary>
-        public LoadedValue Convert(string dataType, string unit, string raw)
-        {
-            string text = (raw ?? "").Trim();
-            ForgeTypeId spec = ParamMetaData.SpecMap(dataType, unit);
-            return Loaded(spec, ParamMetaData.ConvertValue(_document, spec, text, unit), text, unit);
         }
 
         /// <summary>
@@ -40,10 +33,10 @@ namespace Revit.Addin._2027.DatabaseLink.Compare
             return Loaded(definition.DataTypeRevit, ParamMetaData.ConvertValue(_document, definition, text), text, definition.Unit);
         }
 
-        /// <summary>E.g. "Length" for a double in metres, "Text" for a string.</summary>
-        public static string KindOf(string dataType, string unit) => KindOf(ParamMetaData.SpecMap(dataType, unit));
-
-        /// <summary>As the Excel import makes the parameter: e.g. "Pipe Size" for a Datentyp of Rohrdimension (P8).</summary>
+        /// <summary>
+        /// As the Excel import makes the parameter: e.g. "Length" for a double in metres, "Text" for a string, and "Pipe Size"
+        /// for a Datentyp of Rohrdimension (P8).
+        /// </summary>
         public static string KindOf(ParamMetaData definition) => KindOf(definition.DataTypeRevit);
 
         private static string KindOf(ForgeTypeId spec)

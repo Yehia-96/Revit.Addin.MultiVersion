@@ -6,7 +6,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Security;
-using System.Text;
 
 namespace Revit.Addin._2027.DatabaseLink
 {
@@ -24,8 +23,6 @@ namespace Revit.Addin._2027.DatabaseLink
 
         // What the problems start with, as "Parameterliste" does for the workbook's.
         private const string Source = "MH database";
-
-        private const string MaterialCategory = "Material";
 
         /// <summary>Beside the import's file, in <c>%LOCALAPPDATA%\MH\RevitTools\</c>.</summary>
         internal static string DefaultPath
@@ -52,10 +49,10 @@ namespace Revit.Addin._2027.DatabaseLink
             var problems = new List<string>();
             foreach (LinkParameter parameter in InSheetOrder(parameters))
             {
-                ParameterListRow row = RowOf(parameter);
+                ParameterListRow row = DatabaseTypes.RowOf(parameter);
                 // The file names the parameter in Revit by the rule; Studio names it so too, and one it named otherwise isn't
                 // in the model under the file's name.
-                if (!string.Equals(row.RevitName, Composed(parameter.RevitName).Trim(), StringComparison.Ordinal))
+                if (!string.Equals(row.RevitName, DatabaseTypes.Composed(parameter.RevitName).Trim(), StringComparison.Ordinal))
                 {
                     problems.Add(LeftOut(row, parameter) + "its Revit name isn't its set, group and name (\"" + row.RevitName + "\").");
                     continue;
@@ -80,6 +77,10 @@ namespace Revit.Addin._2027.DatabaseLink
         /// <param name="written">Now, in local time.</param>
         /// <param name="database">Which database, e.g. "CADSQL · MH_Database".</param>
         /// <param name="read">When the database was read, in local time.</param>
+        /// <param name="types">
+        /// The Revit data types the parameters name (<see cref="DatabaseTypes.Of"/>, P8): one whose type isn't among them can't
+        /// go into the file.
+        /// </param>
         /// <param name="tryAgain">The file couldn't be written, as when the IFC export has it open: worth trying again.</param>
         /// <param name="changes">
         /// The parameters whose property set the new file changed, for the pane (<see cref="IfcPsetChanges"/>): none when it
@@ -87,12 +88,14 @@ namespace Revit.Addin._2027.DatabaseLink
         /// </param>
         /// <returns>
         /// What happened, a line each, for the trace: first whether it was written, then each parameter's changed property set,
-        /// then what it left out and why.
+        /// then what it left out and why, and which data types can't be used.
         /// </returns>
         internal static IReadOnlyList<string> WriteFor(IReadOnlyList<LinkParameter> parameters, string path, string writer,
-            DateTime written, string database, DateTime read, out bool tryAgain, out IReadOnlyList<IfcPsetChange> changes)
+            DateTime written, string database, DateTime read, ListedTypes types, out bool tryAgain,
+            out IReadOnlyList<IfcPsetChange> changes)
         {
             if (parameters == null) throw new ArgumentNullException(nameof(parameters));
+            if (types == null) throw new ArgumentNullException(nameof(types));
 
             tryAgain = false;
             changes = new IfcPsetChange[0];
@@ -103,7 +106,7 @@ namespace Revit.Addin._2027.DatabaseLink
 
             ParameterListResult list = ListOf(parameters);
             IfcPsetFile file = IfcPsetFile.From(list, writer, written,
-                "the MH database " + database + " (read " + IfcPsetFile.Minute(read) + ")", Source);
+                "the MH database " + database + " (read " + IfcPsetFile.Minute(read) + ")", Source, types);
 
             string before = TextAt(path);
             var lines = new List<string>();
@@ -130,6 +133,7 @@ namespace Revit.Addin._2027.DatabaseLink
                 }
             }
             lines.AddRange(list.Problems);
+            lines.AddRange(types.Problems.Select(problem => Source + ", " + problem));
             lines.AddRange(file.Problems);
             lines.AddRange(file.Notes);
             return lines;
@@ -143,24 +147,6 @@ namespace Revit.Addin._2027.DatabaseLink
                 .OrderBy(parameter => parameter.Code == null ? 1 : 0)
                 .ThenBy(parameter => parameter.Code, StringComparer.Ordinal)
                 .ThenBy(parameter => parameter.ParameterId);
-        }
-
-        // A row as the import reads the sheet: no sheet row, its Nr the Code; the Kategorie Material for materials, the Revit
-        // category itself for elements, as only Material tells the sides apart; the Datentyp as the sheet spells it.
-        private static ParameterListRow RowOf(LinkParameter parameter)
-        {
-            string categories = string.Join(";", parameter.Categories
-                .Select(category => category == LinkParameter.MaterialsCategory ? MaterialCategory : category));
-            return new ParameterListRow(0, parameter.Code, Composed(parameter.SetCode), string.Empty, Composed(parameter.GroupCode),
-                string.Empty, Composed(parameter.Name), categories, Composed(parameter.RevitName), DataTypeOf(parameter.DataType),
-                parameter.Unit, Composed(parameter.Pset));
-        }
-
-        // Studio's Datentyp: String, Integer, Double, Boolean, Date and Url as the sheet's, without its brackets; Coordinates is
-        // the sheet's gpx, which the IFC export takes as text.
-        private static string DataTypeOf(string dataType)
-        {
-            return string.Equals((dataType ?? string.Empty).Trim(), "Coordinates", StringComparison.OrdinalIgnoreCase) ? "gpx" : dataType;
         }
 
         // The file there, to see whether it holds these property sets already, and which it held; null when there's none, or it
@@ -195,11 +181,6 @@ namespace Revit.Addin._2027.DatabaseLink
         private static string LeftOut(ParameterListRow row, LinkParameter parameter)
         {
             return Source + ", " + row.Where + ": \"" + parameter.RevitName + "\" isn't in the IFC: ";
-        }
-
-        private static string Composed(string text)
-        {
-            return (text ?? string.Empty).Normalize(NormalizationForm.FormC);
         }
     }
 }

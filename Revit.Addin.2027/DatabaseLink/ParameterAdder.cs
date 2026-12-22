@@ -135,10 +135,10 @@ namespace Revit.Addin._2027.DatabaseLink
             string restoreProblem;
             try
             {
-                Dictionary<Guid, ExternalDefinition> definitions = MasterFileDefinitions.Open(application, masterFileCopy);
+                string whyNot;
+                Dictionary<Guid, ExternalDefinition> definitions = MasterFileDefinitions.Open(application, masterFileCopy, out whyNot);
                 result = definitions == null
-                    ? ParameterAddResult.Failed("Revit couldn't open the copy of the master shared parameter file, "
-                        + masterFileCopy + ". Nothing was changed.")
+                    ? ParameterAddResult.Failed(whyNot + ", " + masterFileCopy + ". Nothing was changed.")
                     : change(definitions);
             }
             finally

@@ -12,15 +12,30 @@ namespace Revit.Addin._2027.DatabaseLink
     /// </summary>
     internal static class MasterFileDefinitions
     {
+        private const string CantOpen = "Revit couldn't open the copy of the master shared parameter file";
+
         /// <summary>
-        /// Points Revit at the copy and reads its definitions by GUID; null when Revit couldn't open it. Revit's setting stays on
-        /// the copy, so call <see cref="RestoreUsersFile"/> in a finally, with the setting as it was before.
+        /// Points Revit at the copy and reads its definitions by GUID. Revit's setting stays on the copy, so call
+        /// <see cref="RestoreUsersFile"/> in a finally, with the setting as it was before.
         /// </summary>
-        public static Dictionary<Guid, ExternalDefinition> Open(Application application, string masterFileCopy)
+        /// <param name="whyNot">
+        /// That Revit couldn't open it, for a result of null, with Revit's own word when it gives one. Revit opens none of the file
+        /// when a single parameter in it has a type this Revit can't read: "Error in readParamDatabase" (P8's guard).
+        /// </param>
+        public static Dictionary<Guid, ExternalDefinition> Open(Application application, string masterFileCopy, out string whyNot)
         {
-            application.SharedParametersFilename = masterFileCopy;
-            DefinitionFile file = application.OpenSharedParameterFile();
-            return file == null ? null : ByGuid(file);
+            try
+            {
+                application.SharedParametersFilename = masterFileCopy;
+                DefinitionFile file = application.OpenSharedParameterFile();
+                whyNot = file == null ? CantOpen : null;
+                return file == null ? null : ByGuid(file);
+            }
+            catch (Exception ex) when (RevitErrors.IsRefusal(ex))
+            {
+                whyNot = CantOpen + " (" + ex.Message.Trim().TrimEnd('.') + ")";
+                return null;
+            }
         }
 
         /// <summary>Puts the user's shared parameter file setting back: null when it went; otherwise what to tell them.</summary>

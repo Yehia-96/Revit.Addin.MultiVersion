@@ -90,6 +90,24 @@ public sealed class SqlLinkDatabaseTableTests : IClassFixture<StandInDatabaseFix
         Assert.False(bezeichnung.IsOnElements);
     }
 
+    // Studio's AddRevitDataTypes (P8): the data type the Parameterliste names, and its discipline; neither for one of the
+    // list's own, as Dicke's [double].
+    [Fact]
+    public void GetProjectData_GivesEachParametersRevitDataType_WithItsDiscipline()
+    {
+        LinkProjectData data = _database.GetProjectData(13);
+
+        LinkParameter wall = data.Parameters.Single(p => p.ParameterId == 8);
+        Assert.Equal("Allgemein", wall.Discipline);
+        Assert.Equal("Länge", wall.RevitDataType);
+        Assert.Equal("Double", wall.DataType);
+        Assert.Equal("cm", wall.Unit);
+        LinkParameter dicke = data.Parameters.Single(p => p.ParameterId == 61);
+        Assert.Null(dicke.Discipline);
+        Assert.Null(dicke.RevitDataType);
+        Assert.Equal("Länge", _database.GetParameters().Single(p => p.ParameterId == 8).RevitDataType);
+    }
+
     [Fact]
     public void GetParameters_IsTheSameDictionaryAsInTheProjectData()
     {

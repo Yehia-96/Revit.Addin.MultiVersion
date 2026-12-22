@@ -42,6 +42,18 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
                 type => Trials.Passes(type.TypeId, typeId => TypeTrialFile.ComesBack(app, typeId)));
         }
 
+        /// <summary>
+        /// Gives the parameter the Revit type its Datentyp names, and a measure the unit its values are converted from; Text when
+        /// the type can't be found or used (<see cref="RevitTypeChoice.Text"/>). Null, for a Datentyp of the list's own, as
+        /// [double], leaves the type to that and the Einheit, as before.
+        /// </summary>
+        internal static void SetType(ParamMetaData parameter, RevitTypeChoice chosen)
+        {
+            if (chosen == null) return;
+            parameter.Spec = chosen.IsFallback ? SpecTypeId.String.Text : new ForgeTypeId(chosen.Type.TypeId);
+            parameter.SpecUnit = chosen.Unit == null ? null : new ForgeTypeId(chosen.Unit.UnitId);
+        }
+
         // Null for a type Revit can't describe: no row can name it either. One such type mustn't cost the others, which a
         // row naming one would then lose too (ListedTypes makes them all text when there are none).
         private static RevitType TypeOf(ForgeTypeId spec)
@@ -103,8 +115,8 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
             return UnitUtils.IsMeasurableSpec(spec) ? RevitTypeKind.Measure : RevitTypeKind.Other;
         }
 
-        // Each symbol once: the first unit that shows it has it.
-        private static List<RevitUnit> UnitsOf(ForgeTypeId spec)
+        /// <summary>The units Revit has for a measure, by symbol, each symbol once: the first unit that shows it has it.</summary>
+        internal static List<RevitUnit> UnitsOf(ForgeTypeId spec)
         {
             // ForgeTypeId's == leaves the version out.
             IList<ForgeTypeId> valid = UnitUtils.GetValidUnits(spec);

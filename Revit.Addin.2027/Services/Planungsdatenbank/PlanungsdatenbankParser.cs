@@ -362,16 +362,8 @@ namespace Revit.Addin._2027.Services.Planungsdatenbank
                 var meta = new ParamMetaData(name, group, type);
                 meta.Target = target;
                 meta.Unit = listed.Unit;
-                if (chosen != null && chosen.IsFallback)
-                {
-                    // Allgemein / Text, as its own can't be (Yehia, 2026-12-19); ReadListedTypes has said why.
-                    meta.Spec = Autodesk.Revit.DB.SpecTypeId.String.Text;
-                }
-                else if (chosen != null)
-                {
-                    meta.Spec = new Autodesk.Revit.DB.ForgeTypeId(chosen.Type.TypeId);
-                    if (chosen.Unit != null) meta.SpecUnit = new Autodesk.Revit.DB.ForgeTypeId(chosen.Unit.UnitId);
-                }
+                // Allgemein / Text when its own can't be (Yehia, 2026-12-19); ReadListedTypes has said why.
+                RevitTypesFromRevit.SetType(meta, chosen);
 
                 // Revit's parameter Description: the stable Parameter-ID, the column's own, as Compare with Excel finds the
                 // column by it.

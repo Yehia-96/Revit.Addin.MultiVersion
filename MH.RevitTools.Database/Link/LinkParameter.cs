@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Text;
 
 namespace MH.RevitTools.Database.Link
 {
@@ -25,7 +26,9 @@ namespace MH.RevitTools.Database.Link
             string unit,
             IEnumerable<string> categories,
             string code = null,
-            string pset = null)
+            string pset = null,
+            string discipline = null,
+            string revitDataType = null)
         {
             ParameterId = parameterId;
             Guid = guid;
@@ -34,10 +37,12 @@ namespace MH.RevitTools.Database.Link
             GroupCode = groupCode ?? "";
             Name = name ?? "";
             DataType = dataType ?? "";
-            Unit = TrimmedOrNull(unit);
+            Unit = TrimmedOrNull(unit)?.Normalize(NormalizationForm.FormC);
             Categories = new ReadOnlyCollection<string>((categories ?? Enumerable.Empty<string>()).ToList());
             Code = TrimmedOrNull(code);
             Pset = TrimmedOrNull(pset);
+            Discipline = TrimmedOrNull(discipline);
+            RevitDataType = TrimmedOrNull(revitDataType);
             IsOnMaterials = Categories.Contains(MaterialsCategory, StringComparer.Ordinal);
             IsOnElements = Categories.Count == 0
                 || Categories.Any(category => !string.Equals(category, MaterialsCategory, StringComparison.Ordinal));
@@ -63,11 +68,26 @@ namespace MH.RevitTools.Database.Link
         /// <summary>The dictionary name. With the set and group codes it is the lookup key, e.g. BAU-GEO-Dicke.</summary>
         public string Name { get; }
 
-        /// <summary>String, Integer, Double, Boolean, Date, Url or Coordinates.</summary>
+        /// <summary>
+        /// What its values are, whatever its <see cref="RevitDataType"/>: String, Integer, Double, Boolean, Date, Url or Coordinates.
+        /// </summary>
         public string DataType { get; }
 
-        /// <summary>Spelled like the Excel's Einheit (m, cm, mm, m2, m3, grad); null when there is none.</summary>
+        /// <summary>
+        /// Spelled like the Excel's Einheit (m, cm, mm, m2, m3, grad, kVA), in Unicode's composed form, as Revit's symbols are
+        /// compared; null when there is none.
+        /// </summary>
         public string Unit { get; }
+
+        /// <summary>Revit's discipline that has the <see cref="RevitDataType"/>, by its German name, e.g. Elektro; null without one.</summary>
+        public string Discipline { get; }
+
+        /// <summary>
+        /// The one of Revit's data types that the Parameterliste's Datentyp names, by its German name, e.g. Scheinleistung
+        /// (PARAMETER_PREFIXES.md, P8). Null when the Datentyp is one of the list's own, as [double]: then <see cref="DataType"/>
+        /// and <see cref="Unit"/> say the type.
+        /// </summary>
+        public string RevitDataType { get; }
 
         /// <summary>The Revit categories it goes on, as BuiltInCategory names such as OST_GenericModel.</summary>
         public IReadOnlyList<string> Categories { get; }

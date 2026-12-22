@@ -90,7 +90,11 @@ namespace Revit.Addin._2027.Commands
             try
             {
                 var values = new LoadedValues(document);
-                LoadedProject database = DatabaseLoad.From(ReadProject(settings, link), values.Convert, LoadedValues.KindOf);
+                LinkProjectData data = ReadProject(settings, link);
+                var definitions = new DatabaseDefinitions(data.Parameters, document.Application);
+                LoadedProject database = DatabaseLoad.From(data,
+                    (parameter, raw) => values.Convert(definitions.Of(parameter), raw),
+                    parameter => LoadedValues.KindOf(definitions.Of(parameter)));
                 return LoadComparison.Of(ReadWorkbook(path, document.Application, values), database);
             }
             finally

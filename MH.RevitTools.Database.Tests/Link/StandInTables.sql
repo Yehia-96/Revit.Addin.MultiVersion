@@ -9,11 +9,14 @@ CREATE TABLE dbo.Objects (
     BauteilNummer int NULL, BauteilUnterNummer int NULL);
 CREATE TABLE dbo.ParameterSets (ParameterSetId int NOT NULL PRIMARY KEY, Code nvarchar(3) NOT NULL);
 CREATE TABLE dbo.ParameterGroups (ParameterGroupId int NOT NULL PRIMARY KEY, Code nvarchar(3) NOT NULL);
+CREATE TABLE dbo.RevitDisciplines (RevitDisciplineId int NOT NULL PRIMARY KEY, Name nvarchar(100) NOT NULL);
+CREATE TABLE dbo.RevitDataTypes (
+    RevitDataTypeId int NOT NULL PRIMARY KEY, RevitDisciplineId int NOT NULL, Name nvarchar(100) NOT NULL);
 CREATE TABLE dbo.Parameters (
     ParameterId int NOT NULL PRIMARY KEY, Name nvarchar(200) NOT NULL, DataType nvarchar(max) NOT NULL,
     Unit nvarchar(max) NOT NULL, ParameterSetId int NULL, ParameterGroupId int NULL, RevitCategory nvarchar(50) NULL,
     SharedParameterGuid uniqueidentifier NOT NULL, RevitName nvarchar(250) NULL, Code nvarchar(5) NULL,
-    Pset nvarchar(255) NULL);
+    Pset nvarchar(255) NULL, RevitDataTypeId int NULL);
 CREATE TABLE dbo.ProjectObjectParameters (
     ProjectId int NOT NULL, ObjectEntityId int NOT NULL, ParameterId int NOT NULL, Value nvarchar(2000) NOT NULL);
 CREATE TABLE dbo.MaterialCategories (
@@ -65,6 +68,10 @@ INSERT dbo.Parameters (ParameterId, Name, DataType, Unit, ParameterSetId, Parame
 -- neither yet.
 UPDATE dbo.Parameters SET Code = N'00061', Pset = N' Bauteilinformation ' WHERE ParameterId = 61;
 UPDATE dbo.Parameters SET Code = N'00140', Pset = N'  ' WHERE ParameterId = 140;
+-- Revit's data types by discipline (Studio's AddRevitDataTypes, P8), a few of its rows. Only Wandstärke's Datentyp names one.
+INSERT dbo.RevitDisciplines VALUES (1, N'Allgemein'), (4, N'Elektro');
+INSERT dbo.RevitDataTypes VALUES (11, 1, N'Länge'), (124, 4, N'Scheinleistung');
+UPDATE dbo.Parameters SET RevitDataTypeId = 11 WHERE ParameterId = 8;
 INSERT dbo.ProjectObjectParameters VALUES
     (13, 69, 61, N'0.3'),
     (13, 392, 61, N'[Modeller]'),

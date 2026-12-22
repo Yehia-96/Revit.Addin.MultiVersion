@@ -11,6 +11,7 @@ using Revit.Addin._2027.Commands;
 using Revit.Addin._2027.DatabaseLink.Apply;
 using Revit.Addin._2027.DatabaseLink.Families;
 using Revit.Addin._2027.DatabaseLink.SignIn;
+using Revit.Addin._2027.Services.Planungsdatenbank;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -24,10 +25,10 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
     /// the <see cref="CheckLoop"/>'s thread, compares the model with the database's values inside Revit whenever
     /// either changes, shows the result in the pane and as the button's dot (step 5), applies the changes the user
     /// asks for (step 6) and creates the project's materials the model doesn't have (step 10). After each full read it writes
-    /// the IFC export's property sets from the database (<see cref="DatabaseIfcPsets"/>, PARAMETER_PREFIXES.md, P6). The
+    /// the IFC export's property sets from the database (<see cref="IfcPsetWriter"/>, PARAMETER_PREFIXES.md, P6). The
     /// database is read only while someone is signed in to it (step 8). A model that isn't linked yet is linked by the project
     /// number in its name when one project has it (<see cref="LinkByName"/>). Only Apply, Create and that link change the model;
-    /// nothing ever changes the database. Everything but the check, that file and reading the projects runs on Revit's main thread.
+    /// nothing ever changes the database. Everything but the check and reading the projects runs on Revit's main thread.
     /// </summary>
     internal sealed class LinkMonitor : IPaneActions, IDisposable
     {
@@ -42,6 +43,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         private readonly CheckLoop _loop;
         private readonly DispatcherTimer _settle;
         private readonly LinkByName _byName;
+        private readonly IfcPsetWriter _psets;
 
         private CheckSettings _settings;
         private Document _document;
@@ -58,10 +60,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         private LinkCondition _buttonCondition = LinkCondition.Checking;
         private int _buttonChanges;
 
-        // The data version the IFC property sets were last written for; the check's thread's alone.
-        private long _psetsVersion = -1;
-
-        // The parameters whose IFC property set the new files changed since the pane's Done, for the pane; the main thread's.
+        // The parameters whose IFC property set the new files changed since the pane's Done, for the pane.
         private IfcPsetChanges _psetChanges;
 
         // Why the shown model's name didn't link it (LinkByName); empty for nothing.
@@ -78,6 +77,10 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             _settle.Tick += OnModelSettled;
             _revit = new RevitQueue(dispatcher);
             _byName = new LinkByName(_revit, dispatcher, OnNameNoteChanged);
+            _psets = new IfcPsetWriter(
+                work => _revit.Run("writing the IFC property sets",
+                    application => work(() => RevitTypesFromRevit.Catalog(application.Application))),
+                DatabaseIfcPsets.DefaultPath, "MH RevitTools " + typeof(LinkMonitor).Assembly.GetName().Version, AddPsetChanges);
             var checker = new LinkChecker(
                 ConnectionFiles.Read,
                 ConnectionFiles.Open,
@@ -469,43 +472,11 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
 
         // ---- The check (from its thread, moved to the main thread) ----
 
+        // Each on its own, so the property sets are written even when the pane can't show the check.
         private void OnChecked(CheckOutcome outcome)
         {
             Post("taking a check", () => Take(outcome));
-            WriteIfcPsets(outcome);
-        }
-
-        // The IFC export's property sets from the database (PARAMETER_PREFIXES.md, P6), on the check's thread, after the pane
-        // has the check: a file of the add-in's own, never the model. Only after the database itself was read, once for each
-        // read; a pull kept from an earlier session isn't one. A file that couldn't be written, as when the export has it open,
-        // is tried again at the next check. Which parameters' property sets a new file changed, the pane lists; everything else
-        // is for the trace, as the kept pull's problems are: the pane goes on.
-        private void WriteIfcPsets(CheckOutcome outcome)
-        {
-            if (outcome.Data == null || outcome.DataFromCache || outcome.DataVersion == _psetsVersion)
-                return;
-            bool tryAgain = false;
-            IReadOnlyList<IfcPsetChange> changes = null;
-            try
-            {
-                DateTime read = (outcome.DataReadAtUtc ?? outcome.CheckedAtUtc).ToLocalTime();
-                string writer = "MH RevitTools " + typeof(LinkMonitor).Assembly.GetName().Version;
-                foreach (string line in DatabaseIfcPsets.WriteFor(outcome.Data.Parameters, DatabaseIfcPsets.DefaultPath, writer,
-                    DateTime.Now, outcome.Where, read, out tryAgain, out changes))
-                    Trace.WriteLine("[Parameter Tools] " + line);
-            }
-            catch (Exception ex)
-            {
-                Trace.WriteLine("[Parameter Tools] The IFC property sets from the MH database weren't written: " + ex);
-            }
-            if (!tryAgain)
-                _psetsVersion = outcome.DataVersion;
-            if (changes != null && changes.Count > 0)
-            {
-                IReadOnlyList<IfcPsetChange> found = changes;
-                DateTime writtenUtc = DateTime.UtcNow;
-                Post("showing the IFC property sets' changes", () => AddPsetChanges(found, writtenUtc));
-            }
+            Post("writing the IFC property sets", () => _psets.Write(outcome));
         }
 
         // Until Done takes them off (AcknowledgePsetChanges), a newer file's changes join those the pane lists.

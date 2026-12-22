@@ -22,8 +22,6 @@ namespace Revit.Addin._2027.DatabaseLink
     /// </summary>
     internal static class FamilyParameterCleaner
     {
-        private const string CantOpenMasterFile = "Revit couldn't open the copy of the master shared parameter file";
-
         /// <param name="masterFileCopy">The local copy of the master shared parameter file, which defines the database's parameters.</param>
         /// <param name="parameters">The database's parameters that go to Revit: a used old parameter becomes one of them.</param>
         public static ParameterDeleteResult Remove(Application application, Document document, string masterFileCopy,
@@ -310,16 +308,7 @@ namespace Revit.Addin._2027.DatabaseLink
             private void Open()
             {
                 Opened = true;
-                try
-                {
-                    _definitions = MasterFileDefinitions.Open(_application, _masterFileCopy);
-                    if (_definitions == null)
-                        _whyNoFile = CantOpenMasterFile;
-                }
-                catch (Exception ex) when (RevitErrors.IsRefusal(ex))
-                {
-                    _whyNoFile = CantOpenMasterFile + " (" + ex.Message.Trim().TrimEnd('.') + ")";
-                }
+                _definitions = MasterFileDefinitions.Open(_application, _masterFileCopy, out _whyNoFile);
             }
         }
 

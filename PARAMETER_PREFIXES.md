@@ -9,9 +9,10 @@ and P7 (every parameter of the Objektdatenbank on every matched element): built 
 same day with DATABASE_LINK.md's link by the model's name (863116d); walked on 2026-12-19. P8 (each parameter's data type and
 discipline as Revit has them, from the list's Datentyp and a new column Disziplin) built on 2026-12-19, redesigned by Yehia the
 same day and rebuilt by 2026-12-22, with everything as before for a workbook without them. In the walk that day Revit couldn't open
-a file with all its data types in it, so a guard against that was built, and P8 walked with it and committed, all on 2026-12-22. The
-database link's part of P8 comes next (DATABASE_LINK.md, item 11). The Pset and "database only" parts also wait for the manager's
-updated Planungsdatenbank, with the columns under "The workbook".
+a file with all its data types in it, so a guard against that was built, and P8 walked with it and committed, all on 2026-12-22
+(bb3ce36). The database link's part of P8 was built, installed in 2027 and committed the same day (DATABASE_LINK.md, step 17); it isn't
+walked yet. The Pset and "database only" parts also wait for the manager's updated Planungsdatenbank, with the columns under "The
+workbook".
 Three sessions take part, each told by Yehia:
 - this one: the add-in, its Excel import in 2024, 2026 and 2027, and the database link in 2027;
 - the database session: Studio and MH_Database;
@@ -337,7 +338,8 @@ start: today's has everything but the "database only" column, which comes in whe
   Revit's data types (`Apparent Power`, `Länge`) and a new column, Disziplin, the discipline it's under, as in Revit's shared
   parameter dialog, in English or German; the import makes each parameter that way. The list's own codes (`[double]`, …) work as
   before. Checked on 2026-12-19 ("P8: the check") and built the same day (Yehia: "You should build it") with a second new column,
-  Parametertyp, which he then dropped; rebuilt by 2026-12-22, as under "P8: what's built", and walked and committed that day.
+  Parametertyp, which he then dropped; rebuilt by 2026-12-22, as under "P8: what's built", and walked and committed that day (bb3ce36).
+  The database link follows the same rules (DATABASE_LINK.md, step 17).
 - **P5. Release** (Yehia's): the import in the three years together, as a new version. Everyone updates before converting a model,
   as an older version would bring the old names back. The link's part goes out with the link.
 
@@ -802,7 +804,8 @@ Built on Yehia's word ("Build both now"), in the 2027 link and its library, with
   are, with the Parameter-ID ("MH database, Nr 00040: …"): a parameter whose Revit name isn't its set, group and name, and one
   with a Pset but no category the views know.
 - **When:** the Database pane writes it each time it reads the database anew (not from the pull kept on the PC), on its own
-  thread once the pane has the news, and only when the property sets would change: the first lines' dates don't count. A
+  thread once the pane has the news (since 2026-12-22 inside Revit, once it's idle, as only Revit knows its data types:
+  DATABASE_LINK.md, step 17), and only when the property sets would change: the first lines' dates don't count. A
   database that gives no parameters, none with a Pset, or none that can go into the IFC leaves the file as it is, as the export
   would drop every property set it had from it. A file that can't be written, as when the export has it open, is tried again at
   the next check. What it did and what it left out go to the add-in's trace, as the pane's other background notes do.
@@ -1010,8 +1013,8 @@ IFC session's table (MH-PSETS.md, section 3): `[m]`, `[mm]`, `[cm]` Length; `[m�
 Force; `[kg]`, `[t]` Mass. Any other unit, such as `[kVA]`, is left out and listed until both sides add it; so is a measure without
 an Einheit Revit has for it. One made as Allgemein / Text is Text.
 
-**Compare with Excel** goes by the chosen types too. **The database link** still takes each type from DataType and Unit; it follows
-once `revit.Parameters` has the Disziplin (DATABASE_LINK.md, item 11).
+**Compare with Excel** goes by the chosen types too, and so does **the database link** since its step 17 (DATABASE_LINK.md, built on
+2026-12-22).
 
 **Wrong before, and fixed on the way**
 - A number was converted for the list's type even when the model's parameter had another, and went in wrong, unseen.
@@ -1178,9 +1181,9 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
 
 ## Open
 
-- **P8** (under "P8: what's built"): the database link's part (DATABASE_LINK.md, item 11). Then the manager's Disziplin and Revit's
-  names in the real workbook, with more data types than these to come (Yehia, 2026-12-19: "this is a step that requires waiting for
-  the manager to add those data"), and Studio's and the IFC export's parts.
+- **P8** (under "P8: what's built"): the walk of the database link's part (DATABASE_LINK.md, step 17). Then the manager's Disziplin and
+  Revit's names in the real workbook, with more data types than these to come (Yehia, 2026-12-19: "this is a step that requires waiting
+  for the manager to add those data"), and Studio's and the IFC export's parts.
   - Both sessions had built the first version already, so each got a prompt that corrects it (2026-12-22): scratchpad
     `prompts\database-p8-2026-12-22.md`, with the list `revit-data-types-2027.tsv`, and `prompts\ifc-p8-2026-12-22.md`. The IFC
     session has answered (MH-PSETS.md, A7 to A9): nothing in its code changes for the new Datentyp. The reply to its A9 is
@@ -1191,9 +1194,9 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
     and only Revit can give them. All 166 are read, from the file Revit wrote on 2026-12-22 (scratchpad `scripts\fill-codes.js`;
     `prompts\revit-data-types-2027-all-codes.tsv`). One has a slash: `DISPLACEMENT/DEFLECTION` (Verschiebung/Durchbiegung).
   - **Studio's master file** began with 19 of them, 17 of which are in files Autodesk installs with Revit 2024, 2026 and 2027. Since
-    the walk it can have 152: all but the eight Revit 2027 can't read back and the six only 2027 has. The eight leave Studio's data
-    types. **Before the release, the walk's step 6 in Revit 2024 and 2026 too:** they read the master file as well, and one type they
-    can't read back would make it unreadable for everyone there.
+    the walk it has 152: all but the eight Revit 2027 can't read back and the six only 2027 has. The eight left Studio's data types
+    the same day. **Before the release, the walk's step 6 in Revit 2024 and 2026 too:** they read the master file as well, and one type
+    they can't read back would make it unreadable for everyone there. The database session waits for the ids of those that fail.
   - **For Yehia: the same types in every Revit version?** (the database session's question, 2026-12-22.) A type that one version
     hasn't, or can't read back, is Text there and the real type in another, with the same GUID: "Entsprechende Masse" and its five
     variants are Revit 2027's only, for one, and Studio writes TEXT for them. The suggestion: a type counts only when 2024, 2026 and
@@ -1480,5 +1483,7 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
   against the build. 2024 and 2026 compile only. Not walked or committed. He also asked whether the database link has P8: it hasn't
   (DATABASE_LINK.md, item 11).
 - **2026-12-22, walked and committed** (Yehia: "The walk is done, commit and push and start building the database link part"): P8 with
-  the guard, on database-link, pushed. The guard named eight types Revit 2027 can't read back ("A type Revit can't read back"); the
-  usual workbook gave its ten lines, and its new parameter file has 66 parameters, as text, whole numbers and lengths.
+  the guard, on database-link, pushed (bb3ce36). The guard named eight types Revit 2027 can't read back ("A type Revit can't read
+  back"); the usual workbook gave its ten lines, and its new parameter file has 66 parameters, as text, whole numbers and lengths.
+- **2026-12-22, the database link's part of P8 built** (his same words): DATABASE_LINK.md, step 17, with its own walk. Installed in 2027
+  and committed the same day, before that walk (Yehia: "Yes build and install and commit and push").

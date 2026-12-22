@@ -34,7 +34,8 @@ namespace MH.RevitTools.Database.Link
         // No Target: where a parameter goes comes from its categories (PARAMETER_PREFIXES.md, P4), so Studio may drop it. Code
         // and Pset for the IFC export's file (P6; Studio's 20261205104219_AddParameterPset).
         private const string ParametersQuery =
-            "SELECT ParameterId, Guid, RevitName, SetCode, GroupCode, Name, DataType, Unit, Code, Pset FROM revit.Parameters;";
+            "SELECT ParameterId, Guid, RevitName, SetCode, GroupCode, Name, DataType, Unit, Code, Pset, Discipline, RevitDataType"
+            + " FROM revit.Parameters;";
 
         // One batch, so the dictionary and the project's rows come in one round trip. The stamp is read
         // first and last: if it moved, something changed half-way and the read is repeated.
@@ -233,6 +234,8 @@ namespace MH.RevitTools.Database.Link
             int unit = reader.GetOrdinal("Unit");
             int code = reader.GetOrdinal("Code");
             int pset = reader.GetOrdinal("Pset");
+            int discipline = reader.GetOrdinal("Discipline");
+            int revitDataType = reader.GetOrdinal("RevitDataType");
 
             var parameters = new List<LinkParameter>();
             while (reader.Read())
@@ -251,7 +254,9 @@ namespace MH.RevitTools.Database.Link
                     TextOrNull(reader, unit),
                     parameterCategories,
                     TextOrNull(reader, code),
-                    TextOrNull(reader, pset)));
+                    TextOrNull(reader, pset),
+                    TextOrNull(reader, discipline),
+                    TextOrNull(reader, revitDataType)));
             }
             return parameters;
         }

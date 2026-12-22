@@ -26,6 +26,33 @@ public sealed class LinkParameterTests
         Assert.Null(On("OST_GenericModel").Pset);
     }
 
+    // P8: the data type the Parameterliste's Datentyp names, under its Disziplin, by Revit's German names as Studio has them.
+    [Fact]
+    public void DisciplineAndRevitDataType_AreTrimmed_AndBlankOnesAreNone()
+    {
+        var leistung = new LinkParameter(115, Guid.NewGuid(), "BAU-SPE-Leistung", "BAU", "SPE", "Leistung", "Double", "kVA",
+            new[] { "OST_GenericModel" }, "00115", "Bauteilinformation", " Elektro ", " Scheinleistung ");
+        var blank = new LinkParameter(62, Guid.NewGuid(), "BAU-GEO-Breite", "BAU", "GEO", "Breite", "Double", "m",
+            new[] { "OST_GenericModel" }, "00062", "Bauteilinformation", " ", "");
+
+        Assert.Equal("Elektro", leistung.Discipline);
+        Assert.Equal("Scheinleistung", leistung.RevitDataType);
+        Assert.Null(blank.Discipline);
+        Assert.Null(blank.RevitDataType);
+        Assert.Null(On("OST_GenericModel").Discipline);
+        Assert.Null(On("OST_GenericModel").RevitDataType);
+    }
+
+    // The Excel import composes every cell it reads, and Revit's symbols are composed: an Ω can be typed as the Ohm sign too.
+    [Fact]
+    public void TheUnit_IsTrimmed_AndInUnicodesComposedForm()
+    {
+        var widerstand = new LinkParameter(116, Guid.NewGuid(), "BAU-SPE-Widerstand", "BAU", "SPE", "Widerstand", "Double", " k\u2126 ",
+            new[] { "OST_GenericModel" });
+
+        Assert.Equal("k\u03A9", widerstand.Unit);
+    }
+
     [Fact]
     public void OnAModelCategory_GoesOnElementsOnly()
     {

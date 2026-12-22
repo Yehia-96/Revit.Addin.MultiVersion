@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using MH.RevitTools.Database.Changes;
+using MH.RevitTools.Database.Link;
 
 namespace MH.RevitTools.Database.Comparing
 {
@@ -187,8 +188,8 @@ namespace MH.RevitTools.Database.Comparing
         public IReadOnlyDictionary<string, LoadedValue> Values { get; }
     }
 
-    /// <summary>The value in Revit's form: the parameter's data type and unit, and the value as stored.</summary>
-    public delegate LoadedValue ConvertLoaded(string dataType, string unit, string raw);
+    /// <summary>The value in Revit's form: the parameter, whose data type and unit it is in, and the value as stored.</summary>
+    public delegate LoadedValue ConvertLoaded(LinkParameter parameter, string raw);
 
     /// <summary>Puts a source's project together.</summary>
     public sealed class LoadedProjectBuilder

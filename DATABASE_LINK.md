@@ -34,7 +34,9 @@ its name"); Yehia walked it ("Perfect, works now"), and it was committed with th
 working well"); the "Revit: …" rows wait for a pasted list. The pane's Sign in card for a model that isn't linked
 yet came after the walk and was committed on top, not walked (Yehia: "no need to walk this addition"). Then Link the model… began
 to pick the project from the model's name too: built and installed with the card; Yehia tried them ("works now"), and it was
-committed and pushed.
+committed and pushed. Step 17 (Revit's data types in the link, `PARAMETER_PREFIXES.md`'s P8) was built on 2026-12-22 (Yehia: "start
+building the database link part"), installed in 2027 and committed the same day ("Yes build and install and commit and push"); it isn't
+walked yet.
 
 The live link from the MH database into Revit, inside the "Parameter Tools" add-in (MH.RevitTools),
 in `Revit.Addin.2027` only. It only reads from the database. This file holds the plan, the status, and
@@ -1053,6 +1055,64 @@ deleting them when using the check for parameters and can zoom into each of this
   - **Walk:** Delete old parameters on the model of 2026-12-05 → Go through them in Revit → the rows without Show say what Revit
     makes of them → Copy the list and paste it into the chat.
 
+### 17. Revit's data types in the link (P8)
+Built on 2026-12-22 (Yehia: "The walk is done, commit and push and start building the database link part"), installed in 2027 and
+committed the same day ("Yes build and install and commit and push"); not walked yet. The link's part of `PARAMETER_PREFIXES.md`'s P8:
+a parameter whose Datentyp names one of Revit's data types comes out the same from the database as from the workbook.
+- **The database** gives such a parameter's `Discipline` and `RevitDataType` ("Needs from the database", item 11). Both are NULL for
+  one of the list's codes, as `[double]`, and for those everything is as before. While no parameter names a type, Revit isn't even
+  asked for its types.
+- **What Revit makes of a name** is decided by the import's own code (`ListedTypes`, `RevitTypeCatalog`, `UnitSymbols`), with the
+  database's parameter as the sheet's row (`DatabaseTypes`, under tests). So a type Revit hasn't, as one added in Studio, or can't read
+  back is Allgemein / Text here too.
+- **Add** needed nothing new: the parameter comes from Studio's master file, with the type it has there.
+- **The pane's list and Apply** (`RevitValues`) go by the type the model's parameter has, as the import does, since the database may
+  name another by now (item 11). They take every unit Revit has for that type: a Scheinleistung in kVA, a Rohrdimension in mm. Until
+  now only lengths, areas, volumes, angles, forces and masses were converted, and a value of any other measure was listed under "Not
+  applied". One without an Einheit still is.
+- **Compare with Excel** gives the database's side the types the workbook's side gets (`DatabaseDefinitions`).
+- **The IFC's property set file** goes by the same types too, so it has the same lines as the import's. As only Revit knows its types,
+  it's now written once Revit is idle, no longer right after the read (`IfcPsetWriter`, under tests). Of several reads that wait for
+  that, only the newest is written. An IFC export opened right after signing in may still find the file before.
+- **A master file Revit can't open:** Add, Replace and Delete old parameters say so in plain words, with the file and Revit's own
+  message, and change nothing. One parameter of a type Revit can't read is enough for that (P8's guard).
+- **The pull kept on the PC** has a new layout (version 6), so the pane reads the database once anew after the install.
+- **Release:** the link reads both columns, so Studio's `20261222084615_AddRevitDataTypes` and
+  `20261222145236_RemoveUnreadableRevitDataTypes` have to be on CADSQL before it, on top of `AddRevitStudioSettings` and
+  `AddParameterPset`. Without the columns the pane says that the database's revit views don't match the add-in. Studio's release
+  checklist says so too: the add-in's package never goes out before Studio's release.
+- **Checks:** 1706 tests pass without LocalDB; 2024, 2026 and 2027 compile. Outside Revit, each of the 158 types in Studio's list was
+  run with each of its units, in a German and an English Revit: the link and the import choose the same type and unit every time. With
+  the walk's workbook as Studio hands it on, the database's IFC file has exactly the workbook's lines. Reviewed, nothing serious; two
+  points fixed: why a type became text is in the trace now, and a unit is compared in Unicode's composed form, as the import does. The
+  tests that need LocalDB, dev's among them, are Yehia's to run. Nothing is tried in Revit yet.
+- **Studio's side of the walk,** tried by the database session on a throwaway copy of dev (2026-12-22): items 1 and 2 come out as below,
+  and after item 9 dev's master file is byte for byte the one it had until that day.
+- **Walk** (Revit 2027, after the install, on dev). It follows Studio's walk of its step 24: dev needs the Parameter dictionary of
+  "Planungsdatenbank - P8 test 2.xlsx" applied (item 4 there), and the usual workbook not imported again since. Studio's items 6 and 7
+  are this walk's 1 and 2, and its 9. The project is 1800-01 (Tunnel Hegne). The table under "The test copy" in `PARAMETER_PREFIXES.md`
+  has the ten parameters:
+  1. The master file with the new types: delete dev's,
+     `%LOCALAPPDATA%\MH Database Studio\Development share\PLDB\01.Datenbank\MH_Parameter.txt`, then Studio's Catalog → Parameters →
+     Revit file → Write to the share now: 116 parameters, none left out, none keeping another type. **Only ever dev's file:** the
+     office's must stay, as models and families have the types it had.
+  2. The value: in Studio give the project's BT-1101-01 the Durchmesser 33. Its Betonstahl 51 is there already.
+  3. A model linked to the project, the pane, Check now: at the bottom of the Changes tab "IFC PROPERTY SETS CHANGED · 2 PARAMETERS",
+     `BAU-KAT-Bauteilunternummer` (a Masse without an Einheit) and `BAU-SPE-Betonstahl Mat-Nr.` (kVA, which the IFC export has no type
+     for), both "no longer in a property set (was in Bauteilinformation)".
+  4. A new model with a Generic Model in it: link it to the project, Check parameters → Add. Under Manage → Project Parameters the ten
+     have the table's Discipline and Data type: Durchmesser is Piping / Pipe Size, Betonstahl Mat-Nr. Electrical / Apparent Power.
+  5. Type BT-1101-01 into the element's Bauteil_ID: the pane lists "33 m" and "51 kVA", and Bauteilunternummer under "Not applied".
+     Apply: Properties shows both, in the project's own units (33000 mm; kVA or VA).
+  6. Type another Betonstahl Mat-Nr. into the element: the pane lists it again, and Apply brings the 51 kVA back.
+  7. Compare with Excel, with the test copy: none of the ten is under "Parameters Revit takes differently", and neither value under
+     "Object values that differ".
+  8. A model with the parameters from before: they keep their types, and the values go in by those, 33 m into the Länge and 51 into
+     the text.
+  9. Back to normal: import the usual workbook's Parameter dictionary in Studio, then delete and write dev's master file as in 1; not
+     deleted, it keeps the new types of three parameters. The two parameters drop out of the pane's list, or after Done come as "now in
+     Bauteilinformation". Don't go on with the model of 4: its parameters keep the new types.
+
 ### After step 11: the final product as the latest commit
 Done on 2026-12-01 (Yehia: "Yes, merge"): master is the merge of `database-link` and `release-5.3.0`. Yehia, 2026-11-25: "Onnce we finalize step 11, we wanna have a commit of the database-link merged with the release-5.3 so that we have
 the final product as the latest commit".
@@ -1289,7 +1349,7 @@ release, like the others. Details: REVIT_LINK.md, "Studio's two paths (the add-i
 *Final version, 2026-11-19. Items 1, 2 and 3 are built and the questions are answered (see "What the
 database session built"). Item 4 is prepared and waits for CADSQL (2026-11-24), item 5 isn't wanted for now, item 6 is built
 and in dev (2026-11-24), and so are item 7 (2026-11-25) and item 8 (2026-12-01). Item 9 (2026-12-05) waits for P4's install.
-Item 10 is done (2026-12-05); item 11 is asked for (2026-12-19, corrected on 2026-12-22).*
+Item 10 is done (2026-12-05). Item 11 (asked on 2026-12-19, corrected on 2026-12-22) is in dev, and the link reads it since step 17.*
 
 **What the link needs, in order**
 1. **Now: the `revit` views.** The SQL is ready in the add-in repo (branch `database-link`):
@@ -1420,25 +1480,23 @@ Item 10 is done (2026-12-05); item 11 is asked for (2026-12-19, corrected on 202
 
    **In dev since 2026-12-22** (`20261222084615_AddRevitDataTypes`; not walked in Studio or committed there yet):
    `revit.Parameters` has two columns more, `Discipline` and `RevitDataType`, both `nvarchar(100)`. The other eleven are as they were.
-   - Both NULL for one of the list's codes: `DataType` and `Unit` decide, as before. All 116 rows on dev are so until a workbook that
-     names Revit's data types is imported there.
+   - Both NULL for one of the list's codes: `DataType` and `Unit` decide, as before. On dev 115 of the 116 rows are so until a workbook
+     that names Revit's data types is imported there.
    - Otherwise always Revit's German names, whichever language the sheet has: `Elektro` and `Scheinleistung`. A type Revit hasn't
      under its Disziplin comes as `Allgemein` and `Text`, as the import makes it.
    - A data type added in Studio has its own name there, which Revit doesn't know: Allgemein / Text for the link.
-   - The master file gets 19 of Revit's 166 codes for now, and leaves a parameter of another type out, listed in Studio, until this
-     session has the types Revit can't read back (PARAMETER_PREFIXES.md, "Open").
+   - The master file has Revit's code for each of the 152 data types in the database, all read back by Revit 2027. It began with 19; the
+     rest came with the walk of P8's guard the same day. The eight types Revit 2027 can't read back are out of the database since then
+     (`20261222145236_RemoveUnreadableRevitDataTypes`), and the six that only 2027 has aren't in it: a sheet that names one of them gets
+     Allgemein / Text, listed in Studio.
+   - **The view and the master file can name different types.** The view says what the dictionary has now; the file keeps the DATATYPE a
+     parameter got first, as Revit can't change it. Dev has one such case: `MAT-BET-Herstellung` is Allgemein / Text in the view and
+     `ELECTRICAL_APPARENT_POWER` in dev's file, which was deleted and written anew at 13:12 that day while the parameter had that type.
+   - The database session says so before either column changes. Before the office's release it waits for the 135 codes that Revit 2024 and
+     2026 haven't read yet (PARAMETER_PREFIXES.md, "Open"): the id of each that fails, or word that none does.
 
-   **The link reads neither column yet** (Yehia, 2026-12-22: "the database link hasnt had these changes applied to it yet correct?").
-   Today that changes nothing, as no parameter on dev has a Revit type. For one that has:
-   - Add takes it from Studio's master file, so it already gets its type there.
-   - Apply writes its value only in one of the list's own units (`m`, `cm`, `mm`, `m²`, `m³`, `°`, `N`, `kN`, `kg`, `t`). In any other, as
-     `kVA`, it's listed under "Not applied".
-   - Compare with Excel takes the workbook's side by its new types, but the database's side by `DataType` and `Unit`, so the two can
-     differ in kind. The IFC's Pset file from the database goes by `DataType` and `Unit` too.
-
-   The link's part of P8 is these: the two columns read, values in every unit Revit has for the type, and Compare and the Pset file by
-   the same types as the import. Studio's side is ready for it. It uses the import's code, so it's best after the import's walk; the
-   tests' copy of the views follows then.
+   **The link reads both since step 17** (2026-12-22), so both migrations have to be on CADSQL before the link's release. The tests' copy
+   of the views follows them.
 
 Step 3 (linking a model to its project) needs only `revit.Projects`. It can start once the views exist
 in dev MH_Database.
@@ -1454,7 +1512,7 @@ first. Making the views SCHEMABINDING would do the same job more bluntly.
 | View | One row is | Columns |
 |---|---|---|
 | `revit.Projects` | one project | ProjectId, ProjectNumber, ProjectSubNumber, Name |
-| `revit.Parameters` | one dictionary parameter that goes to Revit (one that has a RevitCategory and, since Studio's step 22, a RevitName) | ParameterId, Guid (NULL until the dictionary has it), RevitName (its set, group and name, e.g. BAU-GEO-Dicke; Bauteil_ID as it is), SetCode, GroupCode, Name, DataType, Unit (NULL for none), Code (the Parameter-ID, e.g. 00025; read since P6, item 10), Pset (NULL for none; read since P6), Target (Object or Material; no longer read since P4, item 9) |
+| `revit.Parameters` | one dictionary parameter that goes to Revit (one that has a RevitCategory and, since Studio's step 22, a RevitName) | ParameterId, Guid (NULL until the dictionary has it), RevitName (its set, group and name, e.g. BAU-GEO-Dicke; Bauteil_ID as it is), SetCode, GroupCode, Name, DataType, Unit (NULL for none), Code (the Parameter-ID, e.g. 00025; read since P6, item 10), Pset (NULL for none; read since P6), Discipline and RevitDataType (Revit's data type and its discipline, by Revit's German names; both NULL for one of the list's codes; read since step 17, item 11), Target (Object or Material; no longer read since P4, item 9) |
 | `revit.ParameterCategories` | one parameter on one Revit category | ParameterId, Category (Revit's BuiltInCategory name, e.g. OST_GenericModel) |
 | `revit.ObjectValues` | one value on one object of a project | ProjectId, BauteilId, ParameterId, Value, ChangedAtUtc, ChangedBy |
 | `revit.Materials` | one material of a project | ProjectId, MaterialId, MaterialName, MaterialGroupCode, MaterialGroup, SurfacePattern, CutPattern |
@@ -2322,3 +2380,8 @@ Still open:
   link itself is as before.
 - **2026-12-22, item 11 is in dev**, with 19 of Revit's codes in the master file (Yehia: "you can pass along the emessage to the
   database session"). The database session's answer came directly. Nothing changed in the link.
+- **2026-12-22, 152 codes in the master file.** The walk of P8's guard named the eight types Revit 2027 can't read back. The database
+  session got them with the whole list, and took both into dev the same day (item 11).
+- **2026-12-22, step 17 built** (Yehia: "The walk is done, commit and push and start building the database link part"): the link's part
+  of P8. 1706 tests pass without LocalDB; 2024, 2026 and 2027 compile. Reviewed, its two points fixed. Later that day installed in 2027,
+  committed and pushed, before its walk (Yehia: "Yes build and install and commit and push").
