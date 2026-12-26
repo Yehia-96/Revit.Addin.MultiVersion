@@ -267,13 +267,130 @@ public sealed class ConnectionFileTests : IDisposable
         Assert.Null(result.MasterParameterFile);
     }
 
+    // Since step 14 it only counts instead of Studio's setting, for Check parameters: the database link keeps working, and
+    // Check parameters says what's wrong.
+    [Theory]
+    [InlineData("""{ "server": "s", "database": "d", "windowsSignIn": true, "masterParameterFile": 5 }""", "something other than text")]
+    [InlineData("""{ "server": "s", "database": "d", "windowsSignIn": true, "masterParameterFile": "C:\\a", "MasterParameterFile": "C:\\b" }""", "more than once")]
+    public void Read_MasterParameterFileThatIsWrong_KeepsTheLink_AndSaysWhatsWrong(string json, string said)
+    {
+        string path = WriteFile(json);
+
+        ConnectionFileResult result = ConnectionFile.Read(path);
+
+        Assert.True(result.IsLoaded, result.Problem);
+        Assert.Null(result.MasterParameterFile);
+        Assert.Contains("\"masterParameterFile\"", result.MasterParameterFileProblem);
+        Assert.Contains(said, result.MasterParameterFileProblem);
+        Assert.StartsWith("The connection file " + path + " ", result.MasterParameterFileProblem);
+        Assert.Null(result.ProductFilesRootProblem);
+    }
+
     [Fact]
-    public void Read_MasterParameterFileThatIsNoText_SaysSo()
+    public void Read_GoodMasterParameterFile_HasNoProblem()
     {
         ConnectionFileResult result = ConnectionFile.Read(WriteFile(
-            """{ "server": "s", "database": "d", "windowsSignIn": true, "masterParameterFile": 5 }"""));
+            """{ "server": "s", "database": "d", "windowsSignIn": true, "masterParameterFile": "C:\\a\\MH_Parameter.txt" }"""));
 
-        Assert.False(result.IsLoaded);
-        Assert.Contains("\"masterParameterFile\"", result.Problem);
+        Assert.Equal(@"C:\a\MH_Parameter.txt", result.MasterParameterFile);
+        Assert.Null(result.MasterParameterFileProblem);
+    }
+
+    [Fact]
+    public void MasterParameterFile_AndItsProblem_StayWithThePassword()
+    {
+        ConnectionFileResult wrong = ConnectionFile.Read(WriteFile("""{ "server": "s", "database": "d", "login": "l", "masterParameterFile": 5 }"""));
+
+        Assert.NotNull(wrong.MasterParameterFileProblem);
+        Assert.Equal(wrong.MasterParameterFileProblem, wrong.WithPassword(FakePassword).MasterParameterFileProblem);
+        Assert.Equal(wrong.MasterParameterFileProblem, wrong.WithRefusedPassword().MasterParameterFileProblem);
+
+        ConnectionFileResult right = ConnectionFile.Read(WriteFile("""{ "server": "s", "database": "d", "login": "l", "masterParameterFile": "C:\\a.txt" }"""));
+
+        Assert.Equal(@"C:\a.txt", right.WithPassword(FakePassword).MasterParameterFile);
+        Assert.Equal(@"C:\a.txt", right.WithRefusedPassword().MasterParameterFile);
+    }
+
+    [Fact]
+    public void Read_ProductFilesRoot_FillsInEnvironmentVariables()
+    {
+        string path = WriteFile("""
+            {
+              "server": "(localdb)\\MSSQLLocalDB",
+              "database": "MH_Database",
+              "windowsSignIn": true,
+              "productFilesRoot": " %LOCALAPPDATA%\\Test share\\PLDB\\01.Datenbank\\01.Daten\\01.Produkt "
+            }
+            """);
+
+        ConnectionFileResult result = ConnectionFile.Read(path);
+
+        Assert.True(result.IsLoaded);
+        string expected = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Test share", "PLDB", "01.Datenbank", "01.Daten", "01.Produkt");
+        Assert.Equal(expected, result.ProductFilesRoot);
+    }
+
+    [Theory]
+    [InlineData("""{ "server": "s", "database": "d", "windowsSignIn": true }""")]
+    [InlineData("""{ "server": "s", "database": "d", "windowsSignIn": true, "productFilesRoot": " " }""")]
+    [InlineData("""{ "server": "s", "database": "d", "windowsSignIn": true, "productFilesRoot": null }""")]
+    public void Read_WithoutProductFilesRoot_StillLoads(string json)
+    {
+        ConnectionFileResult result = ConnectionFile.Read(WriteFile(json));
+
+        Assert.True(result.IsLoaded);
+        Assert.Null(result.ProductFilesRoot);
+    }
+
+    // It's only for the Families tab, so the database link keeps working, and the tab says what's wrong.
+    [Theory]
+    [InlineData("""{ "server": "s", "database": "d", "windowsSignIn": true, "productFilesRoot": true }""", "something other than text")]
+    [InlineData("""{ "server": "s", "database": "d", "windowsSignIn": true, "productFilesRoot": ["C:\\a"] }""", "something other than text")]
+    [InlineData("""{ "server": "s", "database": "d", "windowsSignIn": true, "productFilesRoot": "C:\\a", "ProductFilesRoot": "C:\\b" }""", "more than once")]
+    public void Read_ProductFilesRootThatIsWrong_KeepsTheLink_AndSaysWhatsWrong(string json, string said)
+    {
+        string path = WriteFile(json);
+
+        ConnectionFileResult result = ConnectionFile.Read(path);
+
+        Assert.True(result.IsLoaded, result.Problem);
+        Assert.Null(result.Problem);
+        Assert.Null(result.ProductFilesRoot);
+        Assert.Contains("\"productFilesRoot\"", result.ProductFilesRootProblem);
+        Assert.Contains(said, result.ProductFilesRootProblem);
+        Assert.StartsWith("The connection file " + path + " ", result.ProductFilesRootProblem);
+    }
+
+    [Fact]
+    public void Read_GoodProductFilesRoot_HasNoProblem()
+    {
+        ConnectionFileResult result = ConnectionFile.Read(WriteFile(
+            """{ "server": "s", "database": "d", "windowsSignIn": true, "productFilesRoot": "C:\\a" }"""));
+
+        Assert.Null(result.ProductFilesRootProblem);
+    }
+
+    [Fact]
+    public void ProductFilesRootProblem_StaysWithThePassword()
+    {
+        ConnectionFileResult result = ConnectionFile.Read(WriteFile(
+            """{ "server": "s", "database": "d", "login": "l", "productFilesRoot": 5 }"""));
+
+        Assert.NotNull(result.ProductFilesRootProblem);
+        Assert.Equal(result.ProductFilesRootProblem, result.WithPassword(FakePassword).ProductFilesRootProblem);
+        Assert.Equal(result.ProductFilesRootProblem, result.WithRefusedPassword().ProductFilesRootProblem);
+    }
+
+    // The password is entered in Revit and kept for the connection; the product files' folder stays as the file says.
+    [Fact]
+    public void ProductFilesRoot_StaysWithThePassword()
+    {
+        ConnectionFileResult result = ConnectionFile.Read(WriteFile("""
+            { "server": "s", "database": "d", "login": "l", "productFilesRoot": "\\\\server\\share\\01.Produkt" }
+            """));
+
+        Assert.Equal(@"\\server\share\01.Produkt", result.WithPassword(FakePassword).ProductFilesRoot);
+        Assert.Equal(@"\\server\share\01.Produkt", result.WithRefusedPassword().ProductFilesRoot);
     }
 }

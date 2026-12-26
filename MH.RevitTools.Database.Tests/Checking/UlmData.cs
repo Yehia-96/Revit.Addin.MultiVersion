@@ -12,15 +12,15 @@ internal static class UlmData
     private static readonly string[] GenericModels = { "OST_GenericModel" };
     private static readonly string[] Materials = { "OST_Materials" };
 
-    public static readonly LinkParameter Dicke = new(61, new Guid("6f0c4b8e-0000-4000-8000-000000000061"), "Dicke", "BAU", "GEO", "Dicke", "Double", "m", LinkTarget.Object, GenericModels);
-    public static readonly LinkParameter Guete = new(70, new Guid("6f0c4b8e-0000-4000-8000-000000000070"), "Betonstahl Güte", "BAU", "SPE", "Betonstahl Güte", "String", null, LinkTarget.Object, GenericModels);
-    public static readonly LinkParameter Bewehrt = new(80, new Guid("6f0c4b8e-0000-4000-8000-000000000080"), "Bewehrt", "BAU", "SPE", "Bewehrt", "Boolean", null, LinkTarget.Object, GenericModels);
-    public static readonly LinkParameter Bauteil = new(103, new Guid("6f0c4b8e-0000-4000-8000-000000000103"), "Bauteil", "BAU", "KAT", "Bauteil", "String", null, LinkTarget.Object, GenericModels);
-    public static readonly LinkParameter Teilelement = new(104, new Guid("6f0c4b8e-0000-4000-8000-000000000104"), "Teilelement", "BAU", "KAT", "Teilelement", "String", null, LinkTarget.Object, GenericModels);
-    public static readonly LinkParameter BauteilId = new(97, new Guid("6f0c4b8e-0000-4000-8000-000000000097"), "Bauteil_ID", "IDE", "KAT", "Bauteil_ID", "String", null, LinkTarget.Object, GenericModels);
-    public static readonly LinkParameter Bauteilnummer = new(105, new Guid("6f0c4b8e-0000-4000-8000-000000000105"), "Bauteilnummer", "BAU", "KAT", "Bauteilnummer", "Integer", null, LinkTarget.Object, GenericModels);
-    public static readonly LinkParameter MaterialId = new(34, new Guid("6f0c4b8e-0000-4000-8000-000000000034"), "Material-ID", "IDE", "KAT", "Material-ID", "String", null, LinkTarget.Material, Materials);
-    public static readonly LinkParameter Festigkeit = new(120, new Guid("6f0c4b8e-0000-4000-8000-000000000120"), "Festigkeitsklasse", "MAT", "BET", "Festigkeitsklasse", "String", null, LinkTarget.Material, Materials);
+    public static readonly LinkParameter Dicke = new(61, new Guid("6f0c4b8e-0000-4000-8000-000000000061"), "Dicke", "BAU", "GEO", "Dicke", "Double", "m", GenericModels);
+    public static readonly LinkParameter Guete = new(70, new Guid("6f0c4b8e-0000-4000-8000-000000000070"), "Betonstahl Güte", "BAU", "SPE", "Betonstahl Güte", "String", null, GenericModels);
+    public static readonly LinkParameter Bewehrt = new(80, new Guid("6f0c4b8e-0000-4000-8000-000000000080"), "Bewehrt", "BAU", "SPE", "Bewehrt", "Boolean", null, GenericModels);
+    public static readonly LinkParameter Bauteil = new(103, new Guid("6f0c4b8e-0000-4000-8000-000000000103"), "Bauteil", "BAU", "KAT", "Bauteil", "String", null, GenericModels);
+    public static readonly LinkParameter Teilelement = new(104, new Guid("6f0c4b8e-0000-4000-8000-000000000104"), "Teilelement", "BAU", "KAT", "Teilelement", "String", null, GenericModels);
+    public static readonly LinkParameter BauteilId = new(97, new Guid("6f0c4b8e-0000-4000-8000-000000000097"), "Bauteil_ID", "IDE", "KAT", "Bauteil_ID", "String", null, GenericModels);
+    public static readonly LinkParameter Bauteilnummer = new(105, new Guid("6f0c4b8e-0000-4000-8000-000000000105"), "Bauteilnummer", "BAU", "KAT", "Bauteilnummer", "Integer", null, GenericModels);
+    public static readonly LinkParameter MaterialId = new(34, new Guid("6f0c4b8e-0000-4000-8000-000000000034"), "Material-ID", "IDE", "KAT", "Material-ID", "String", null, Materials);
+    public static readonly LinkParameter Festigkeit = new(120, new Guid("6f0c4b8e-0000-4000-8000-000000000120"), "Festigkeitsklasse", "MAT", "BET", "Festigkeitsklasse", "String", null, Materials);
 
     public static readonly IReadOnlyList<LinkParameter> Dictionary = new[] { Dicke, Guete, Bewehrt, Bauteil, Teilelement, BauteilId, Bauteilnummer, MaterialId, Festigkeit };
 

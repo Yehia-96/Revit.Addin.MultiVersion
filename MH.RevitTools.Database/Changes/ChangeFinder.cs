@@ -82,7 +82,14 @@ namespace MH.RevitTools.Database.Changes
 
         /// <summary>True for the Bauteil_ID, which identifies an element and which the link never writes.</summary>
         public static bool IsIdentity(LinkParameter parameter) =>
-            parameter != null && (IdentityNames.Contains(parameter.RevitName) || IdentityNames.Contains(parameter.Name));
+            parameter != null && (IdentityNames.Contains(parameter.RevitName.Trim()) || IdentityNames.Contains(parameter.Name.Trim()));
+
+        /// <summary>
+        /// A model's parameter that is its Bauteil_ID, whatever its GUID: called exactly Bauteil_ID or Bauteil-ID, the names
+        /// the pane and the import ask Revit for (ElementKey), so it's the one they read.
+        /// </summary>
+        public static bool IsIdentityName(string name) =>
+            name != null && IdentityNames.Any(identity => string.Equals(identity, name, StringComparison.Ordinal));
 
         /// <summary>
         /// The database's value as the pane shows it: with its unit ("0.3 m", "12 m²", "90°"), and Yes or No
@@ -474,12 +481,12 @@ namespace MH.RevitTools.Database.Changes
                 return rows;
             }
 
-            // An object's values for parameters of materials (its Material-ID) aren't even listed: they're copies of what
-            // it's made of, from before the database held that once. Listed are placeholders, and a material's values for
-            // parameters of elements.
+            // An object's values for parameters only of materials (its Material-ID) aren't even listed: they're copies of
+            // what it's made of, from before the database held that once. Listed are placeholders, and a material's values
+            // for parameters of elements.
             private bool LeftOut(LinkParameter parameter, string value, LinkTarget target)
             {
-                if (target == LinkTarget.Object && parameter.Target == LinkTarget.Material)
+                if (target == LinkTarget.Object && !parameter.IsOnElements)
                     return true;
                 if (Placeholders.IsPlaceholder(value))
                 {
@@ -488,7 +495,7 @@ namespace MH.RevitTools.Database.Changes
                         _notApplied.Placeholder(placeholder, parameter);
                     return true;
                 }
-                if (parameter.Target == target)
+                if (parameter.GoesOn(target))
                     return false;
                 _notApplied.OfElements(parameter);
                 return true;

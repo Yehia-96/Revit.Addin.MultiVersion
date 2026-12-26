@@ -10,8 +10,9 @@ namespace Revit.Addin._2027.DatabaseLink
     /// <summary>
     /// Lists the elements Revit deletes together with the parameters Replace would delete, by name, kind,
     /// id and where they are, and asks before anything goes (Yehia, 2026-11-22): delete them and replace,
-    /// replace only the parameters that go on their own, show them in a new view, or cancel. It only asks;
-    /// Replace does the deleting.
+    /// replace only the parameters that go on their own, go through them one by one in Revit (step 16), or
+    /// cancel. Deleting the old names asks the same, in its own words (P4c). It only asks; Check parameters does
+    /// the deleting.
     /// </summary>
     public partial class AlsoDeletedWindow : Window
     {
@@ -23,6 +24,7 @@ namespace Revit.Addin._2027.DatabaseLink
             if (deletions == null) throw new ArgumentNullException(nameof(deletions));
 
             InitializeComponent();
+            Title = ParameterCheckTexts.DeletionWindowTitle(deletions);
             TitleText.Text = ParameterCheckTexts.DeletionTitle(deletions);
             IntroText.Text = ParameterCheckTexts.DeletionIntro(deletions);
             DeleteButton.Content = ParameterCheckTexts.DeleteAndReplaceButton(deletions);
@@ -31,12 +33,9 @@ namespace Revit.Addin._2027.DatabaseLink
             OthersButton.Content = others;
             OthersButton.Visibility = others.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
 
-            ShowButton.Content = ParameterCheckTexts.ShowInViewButton(deletions);
-            ShowNoteText.Text = ParameterCheckTexts.ShowInViewNote(deletions);
-            ShowButton.IsEnabled = ShowNoteText.Text.Length == 0;
-            ShowButton.ToolTip = ShowButton.IsEnabled
-                ? "Makes a 3D view with just these elements and opens it. Check parameters closes; open it again to replace."
-                : ShowNoteText.Text;
+            GoThroughButton.Content = ParameterCheckTexts.GoThroughButton(deletions);
+            GoThroughNoteText.Text = ParameterCheckTexts.GoThroughNote(deletions);
+            GoThroughButton.ToolTip = ParameterCheckTexts.GoThroughTip(deletions);
 
             // Each element once, grouped by the parameter it goes with; one that several take names them all.
             Rows.ItemsSource = deletions.Elements
@@ -54,8 +53,8 @@ namespace Revit.Addin._2027.DatabaseLink
         /// <summary>The answer; Cancel unless a button said otherwise.</summary>
         public ReplaceChoice Choice { get; private set; } = ReplaceChoice.Cancel;
 
-        /// <summary>True when the user asked to see the elements in a new view; nothing is replaced then.</summary>
-        public bool ShowRequested { get; private set; }
+        /// <summary>True when the user asked to go through the elements in Revit; nothing is replaced then.</summary>
+        public bool GoThroughRequested { get; private set; }
 
         /// <summary>Shows the list over the owner; once it's closed, the window holds the answer.</summary>
         public static AlsoDeletedWindow Ask(Window owner, ReplaceDeletions deletions)
@@ -77,10 +76,10 @@ namespace Revit.Addin._2027.DatabaseLink
             DialogResult = true;
         }
 
-        private void OnShow(object sender, RoutedEventArgs e)
+        private void OnGoThrough(object sender, RoutedEventArgs e)
         {
             Choice = ReplaceChoice.Cancel;
-            ShowRequested = true;
+            GoThroughRequested = true;
             DialogResult = true;
         }
 

@@ -85,7 +85,8 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
         /// Numeric cells are formatted with the invariant culture. <c>GetString()</c> uses the
         /// current culture, so on a German-locale machine - which is every machine in this office -
         /// a thickness of 0.5 would come back as "0,5", and every later
-        /// <c>double.Parse(..., InvariantCulture)</c> would fail on it.
+        /// <c>double.Parse(..., InvariantCulture)</c> would fail on it. A date likewise: it comes as
+        /// 2027-03-31 (<see cref="WorkbookDates"/>), where <c>GetString()</c> gives 31.03.2027 00:00:00.
         /// </remarks>
         internal string Text(int row, int column)
         {
@@ -97,6 +98,12 @@ namespace Revit.Addin._2026.Services.Planungsdatenbank
                 double number;
                 if (cell.TryGetValue(out number))
                     return number.ToString("R", CultureInfo.InvariantCulture);
+            }
+            if (cell.DataType == XLDataType.DateTime)
+            {
+                DateTime date;
+                string text = cell.TryGetValue(out date) ? WorkbookDates.Text(date) : null;
+                if (text != null) return text;
             }
 
             string raw = cell.GetString();

@@ -45,6 +45,12 @@ namespace Revit.Addin._2026.Services
         // could not treat them as lengths.
         public string Unit { get; set; }
 
+        // The Revit data type the Parameterliste's Datentyp names under its Disziplin (PARAMETER_PREFIXES.md, P8), and for a
+        // measure the unit of its Einheit, which its values are converted from. Null when the Datentyp is one of the list's own,
+        // as [double]: the type then comes from Datatype and Unit, as before.
+        public ForgeTypeId Spec { get; set; }
+        public ForgeTypeId SpecUnit { get; set; }
+
         public ParamMetaData(string name, string group, string type)
             {
                 Name = name;
@@ -62,7 +68,7 @@ namespace Revit.Addin._2026.Services
 
             public ForgeTypeId DataTypeRevit
             {
-                get { return SpecMap(Datatype, Unit); }
+                get { return Spec ?? SpecMap(Datatype, Unit); }
             }
 
         // Static methods to map parameter datatype to Revit ForgeTypeIds
@@ -127,6 +133,15 @@ namespace Revit.Addin._2026.Services
                         case "°":
                         case "grad":
                             return SpecTypeId.Angle;
+
+                        // The IFC session's table (MH-PSETS.md, its reply of 2026-12-19): Revit's Last
+                        // and Masse, both under Tragwerk.
+                        case "n":
+                        case "kn":
+                            return SpecTypeId.Force;
+                        case "kg":
+                        case "t":
+                            return SpecTypeId.Mass;
                     }
                 }
                 return SpecMap(name);
@@ -279,7 +294,8 @@ namespace Revit.Addin._2026.Services
                     return ConvertValue(doc, spec, raw);
 
                 bool measured = spec == SpecTypeId.Length || spec == SpecTypeId.Area ||
-                                spec == SpecTypeId.Volume || spec == SpecTypeId.Angle;
+                                spec == SpecTypeId.Volume || spec == SpecTypeId.Angle ||
+                                spec == SpecTypeId.Force || spec == SpecTypeId.Mass;
                 if (!measured)
                     return ConvertValue(doc, spec, raw);
 
@@ -288,6 +304,65 @@ namespace Revit.Addin._2026.Services
                     return new StringParameterValue(raw);
 
                 return new DoubleParameterValue(UnitUtils.ConvertToInternalUnits(value, sourceUnit));
+            }
+
+        /// <summary>
+        /// A workbook value as this parameter takes it. When the Parameterliste names its type (P8) a measure is converted from
+        /// the unit the row's Einheit chose, whatever the type; else as the four-argument form, from the Datatype and Unit.
+        /// </summary>
+        public static ParameterValue ConvertValue(Document doc, ParamMetaData meta, string raw)
+            {
+                if (meta.Spec == null) return ConvertValue(doc, meta.DataTypeRevit, raw, meta.Unit);
+                if (string.IsNullOrWhiteSpace(raw) || meta.Spec == SpecTypeId.Number || !UnitUtils.IsMeasurableSpec(meta.Spec))
+                    return ConvertValue(doc, meta.Spec, raw);
+
+                // As text, which no measure takes, when it isn't a number, or the row has no unit Revit takes for the type: the
+                // three-argument form would guess the project's.
+                double value;
+                if (meta.SpecUnit == null || !double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value))
+                    return new StringParameterValue(raw);
+                return new DoubleParameterValue(UnitUtils.ConvertToInternalUnits(value, meta.SpecUnit));
+            }
+
+        /// <summary>
+        /// A workbook value as the model's parameter takes it, or null when it can't. The type the parameter has counts: one from
+        /// before keeps it when the Parameterliste names another since (PARAMETER_PREFIXES.md, P8), and a number converted for the
+        /// new type would go in wrong, unseen.
+        /// <para>
+        /// The Material-Bauteilliste states no unit, and its values go in as they always did.
+        /// </para>
+        /// </summary>
+        public static ParameterValue ValueFor(Document doc, Parameter parameter, ParamMetaData meta, string raw)
+            {
+                bool statesUnits = meta.Spec != null || meta.Unit != null;
+                if (statesUnits && !string.IsNullOrWhiteSpace(raw))
+                {
+                    ForgeTypeId own = parameter.Definition.GetDataType();
+                    if (own == SpecTypeId.Boolean.YesNo)
+                    {
+                        // "Ja" too, which the three-argument form takes for no.
+                        bool yes;
+                        return Helpers.SeedMaterialParameters.TryParseBoolLike(raw, out yes)
+                            ? new IntegerParameterValue(yes ? 1 : 0)
+                            : null;
+                    }
+                    if (parameter.StorageType == StorageType.Double && own != meta.DataTypeRevit)
+                        return NumberFor(own, meta, raw);
+                }
+                return Fitting(parameter, ConvertValue(doc, meta, raw), raw);
+            }
+
+        // A number for a parameter of another type than the workbook gives it: a plain number as it stands, a measure from the
+        // row's unit. Null when the type hasn't that unit.
+        private static ParameterValue NumberFor(ForgeTypeId own, ParamMetaData meta, string raw)
+            {
+                double value;
+                if (!double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return null;
+                if (own == SpecTypeId.Number) return new DoubleParameterValue(value);
+
+                ForgeTypeId unit = meta.SpecUnit ?? SourceUnit(meta.Unit);
+                if (unit == null || !UnitUtils.IsMeasurableSpec(own) || !UnitUtils.IsValidUnit(own, unit)) return null;
+                return new DoubleParameterValue(UnitUtils.ConvertToInternalUnits(value, unit));
             }
 
         /// <summary>Revit unit for a workbook unit such as "[m]", or null when it is not one we convert from.</summary>
@@ -304,6 +379,10 @@ namespace Revit.Addin._2026.Services
                     case "m3": return UnitTypeId.CubicMeters;
                     case "°":
                     case "grad": return UnitTypeId.Degrees;
+                    case "n": return UnitTypeId.Newtons;
+                    case "kn": return UnitTypeId.Kilonewtons;
+                    case "kg": return UnitTypeId.Kilograms;
+                    case "t": return UnitTypeId.Tonnes;
                     default: return null;
                 }
             }

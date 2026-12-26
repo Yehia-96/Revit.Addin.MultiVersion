@@ -68,13 +68,21 @@
             </Style.Triggers>
         </Style>
 
-        <!-- Replace deletes the model's parameters, so its button wears the Other GUID red. -->
+        <!-- Replace and Delete old parameters delete the model's parameters, so their buttons wear the Other GUID red. -->
         <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
             <Setter Property="Foreground" Value="#A33022"/>
             <Setter Property="Background" Value="#FFFFFF"/>
             <Setter Property="BorderBrush" Value="#E2A59D"/>
             <Setter Property="Height" Value="30"/>
             <Setter Property="Padding" Value="12,0"/>
+            <Style.Triggers>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Foreground" Value="#5B6578"/>
+                    <Setter Property="Background" Value="#ECEEF2"/>
+                    <Setter Property="BorderBrush" Value="#C9CFD8"/>
+                    <Setter Property="Cursor" Value="Arrow"/>
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <!-- The segmented tabs: All · Missing · Other GUID · Ready -->
@@ -163,11 +171,25 @@
             </StackPanel>
         </DockPanel>
 
-        <!-- What's wrong with the master file or the database, or what Add did -->
-        <Border x:Name="Banner" Grid.Row="1" Margin="24,0,24,12" Padding="12,10" CornerRadius="8" BorderThickness="1"
-                Visibility="Collapsed">
-            <TextBlock x:Name="BannerText" TextWrapping="Wrap" FontSize="12.5" Foreground="#1F2630"/>
-        </Border>
+        <StackPanel Grid.Row="1">
+            <!-- What's wrong with the master file or the database, or what Add, Replace or Delete old parameters did -->
+            <Border x:Name="Banner" Margin="24,0,24,12" Padding="12,10" CornerRadius="8" BorderThickness="1"
+                    Visibility="Collapsed">
+                <TextBlock x:Name="BannerText" TextWrapping="Wrap" FontSize="12.5" Foreground="#1F2630"/>
+            </Border>
+
+            <!-- The model's 5.3.x names, and Delete old parameters (P4c) -->
+            <Border x:Name="OldNamesBanner" Margin="24,0,24,12" Padding="12,10" CornerRadius="8" BorderThickness="1"
+                    Visibility="Collapsed">
+                <DockPanel>
+                    <Button x:Name="DeleteOldButton" DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center"
+                            Style="{StaticResource DangerButton}" Content="Delete old parameters…" Click="OnDeleteOld"
+                            ToolTipService.ShowOnDisabled="True"/>
+                    <TextBlock x:Name="OldNamesText" TextWrapping="Wrap" FontSize="12.5" Foreground="#1F2630"
+                               VerticalAlignment="Center"/>
+                </DockPanel>
+            </Border>
+        </StackPanel>
 
         <!-- The tabs, and how many are ready -->
         <DockPanel Grid.Row="2" Margin="24,0,24,12">

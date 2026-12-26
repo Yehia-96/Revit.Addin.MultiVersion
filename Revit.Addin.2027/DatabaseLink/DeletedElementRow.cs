@@ -11,12 +11,17 @@ namespace Revit.Addin._2027.DatabaseLink
         public DeletedElementRow(DeletedElement element, string parameter)
         {
             if (element == null) throw new ArgumentNullException(nameof(element));
+            Element = element;
             Name = element.Name;
             Note = element.Note;
             Kind = element.Kind;
             Id = element.Id.ToString(CultureInfo.InvariantCulture);
             Parameter = parameter ?? "";
+            ShowTip = DeletedElementTexts.ShowTip(element);
         }
+
+        /// <summary>The element as the trial found it, for Show.</summary>
+        public DeletedElement Element { get; }
 
         public string Name { get; }
 
@@ -32,5 +37,10 @@ namespace Revit.Addin._2027.DatabaseLink
 
         /// <summary>The model's parameter it goes with.</summary>
         public string Parameter { get; }
+
+        /// <summary>What its Show button does; it has none when no view shows it.</summary>
+        public string ShowTip { get; }
+
+        public Visibility ShowVisibility => Element.Show == DeletedElementShow.None ? Visibility.Collapsed : Visibility.Visible;
     }
 }

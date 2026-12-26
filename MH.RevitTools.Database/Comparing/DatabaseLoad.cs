@@ -10,9 +10,9 @@ namespace MH.RevitTools.Database.Comparing
     {
         public const string Source = "database";
 
-        /// <param name="convert">Puts a value into Revit's form.</param>
-        /// <param name="kindOf">What Revit makes of a data type with a unit, e.g. Length.</param>
-        public static LoadedProject From(LinkProjectData data, ConvertLoaded convert, Func<string, string, string> kindOf)
+        /// <param name="convert">Puts a parameter's value into Revit's form.</param>
+        /// <param name="kindOf">What Revit makes of a parameter, e.g. Length.</param>
+        public static LoadedProject From(LinkProjectData data, ConvertLoaded convert, Func<LinkParameter, string> kindOf)
         {
             if (data == null)
                 throw new ArgumentNullException(nameof(data));
@@ -26,8 +26,8 @@ namespace MH.RevitTools.Database.Comparing
             foreach (LinkParameter parameter in data.Parameters)
             {
                 byId[parameter.ParameterId] = parameter;
-                project.Parameter(new LoadedParameter(KeyOf(parameter), parameter.RevitName, kindOf(parameter.DataType, parameter.Unit),
-                    parameter.Target == LinkTarget.Material));
+                // Of materials when it goes on materials only: an object's value for it is a copy of what it's made of.
+                project.Parameter(new LoadedParameter(KeyOf(parameter), parameter.RevitName, kindOf(parameter), !parameter.IsOnElements));
             }
 
             foreach (LinkObjectValue value in data.ObjectValues)
@@ -35,8 +35,8 @@ namespace MH.RevitTools.Database.Comparing
                 project.Object(value.BauteilId);
                 LinkParameter parameter;
                 // Not the copies of what it's made of, which the link leaves out too.
-                if (byId.TryGetValue(value.ParameterId, out parameter) && parameter.Target == LinkTarget.Object && !Placeholders.IsPlaceholder(value.Value))
-                    project.ObjectValue(value.BauteilId, KeyOf(parameter), convert(parameter.DataType, parameter.Unit, value.Value));
+                if (byId.TryGetValue(value.ParameterId, out parameter) && parameter.IsOnElements && !Placeholders.IsPlaceholder(value.Value))
+                    project.ObjectValue(value.BauteilId, KeyOf(parameter), convert(parameter, value.Value));
             }
             foreach (LinkObjectMaterial material in data.ObjectMaterials)
                 project.ObjectMaterial(material.BauteilId, material.MaterialName);
@@ -46,7 +46,7 @@ namespace MH.RevitTools.Database.Comparing
             {
                 LinkParameter parameter;
                 if (byId.TryGetValue(value.ParameterId, out parameter) && !Placeholders.IsPlaceholder(value.Value))
-                    project.MaterialValue(value.MaterialId, KeyOf(parameter), convert(parameter.DataType, parameter.Unit, value.Value));
+                    project.MaterialValue(value.MaterialId, KeyOf(parameter), convert(parameter, value.Value));
             }
             return project.Build();
         }

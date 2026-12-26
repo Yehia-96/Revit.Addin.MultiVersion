@@ -22,8 +22,10 @@ namespace MH.RevitTools.Database.Checking
     /// </summary>
     public sealed class PullCache
     {
-        // Bumped when the file's layout changes; older files are then ignored and written anew.
-        private const int Version = 3;
+        // Bumped when the file's layout changes; older files are then ignored and written anew. 4: no Target, as a
+        // parameter goes where its categories say (PARAMETER_PREFIXES.md, P4). 5: each parameter's Code and Pset (P6). 6: its
+        // Discipline and RevitDataType (P8).
+        private const int Version = 6;
 
         // A project is a few thousand values; anything far bigger isn't ours.
         private const long MaxFileBytes = 64L * 1024 * 1024;
@@ -253,8 +255,11 @@ namespace MH.RevitTools.Database.Checking
             public string Name;
             public string DataType;
             public string Unit;
-            public string Target;
             public List<string> Categories;
+            public string Code;
+            public string Pset;
+            public string Discipline;
+            public string RevitDataType;
 
             public static ParameterLine From(LinkParameter parameter) => new ParameterLine
             {
@@ -266,17 +271,16 @@ namespace MH.RevitTools.Database.Checking
                 Name = parameter.Name,
                 DataType = parameter.DataType,
                 Unit = parameter.Unit,
-                Target = parameter.Target.ToString(),
                 Categories = parameter.Categories.ToList(),
+                Code = parameter.Code,
+                Pset = parameter.Pset,
+                Discipline = parameter.Discipline,
+                RevitDataType = parameter.RevitDataType,
             };
 
-            public LinkParameter ToParameter()
-            {
-                LinkTarget target;
-                if (!Enum.TryParse(Target, false, out target) || !Enum.IsDefined(typeof(LinkTarget), target))
-                    throw new ArgumentException("Parameter " + Id + " has an unknown target in the last pull.");
-                return new LinkParameter(Id, Guid, RevitName, SetCode, GroupCode, Name, DataType, Unit, target, Categories);
-            }
+            public LinkParameter ToParameter() =>
+                new LinkParameter(Id, Guid, RevitName, SetCode, GroupCode, Name, DataType, Unit, Categories, Code, Pset, Discipline,
+                    RevitDataType);
         }
 
         private sealed class MaterialLine

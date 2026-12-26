@@ -12,8 +12,9 @@ namespace MH.RevitTools.Database.Connection
     /// and it's always the one of the version that runs. One at <c>C:\ProgramData\MH\RevitTools\database.json</c> is the
     /// PC's own, for every Revit year, as on a developer's PC, and wins. The add-in only reads it. It names the SQL Server
     /// and how to sign in: with the read-only login, whose password the person enters once (<see cref="SavedPasswords"/>),
-    /// or as the Windows user on a developer PC. It also names the database's master shared parameter file, so a database
-    /// always goes with its own file.
+    /// or as the Windows user on a developer PC. Studio's Settings page says where the master shared parameter file and the
+    /// product folders are (<see cref="Studio.StudioPaths"/>); a PC's own file may name its own, as for a developer's test
+    /// folders, and a mistake in one of those only stops what uses it.
     /// </summary>
     public static class ConnectionFile
     {
@@ -117,12 +118,27 @@ namespace MH.RevitTools.Database.Connection
             string problem;
             JObject root = ParseObject(json, out problem);
             ConnectionSettings settings = root == null ? null : ToSettings(root, out problem);
-            string masterParameterFile = null;
-            if (settings != null && !TryGetText(root, "masterParameterFile", out masterParameterFile, out problem))
-                settings = null;
-            return settings == null
-                ? ConnectionFileResult.Failed(source, "The connection file " + source + " " + problem)
-                : ConnectionFileResult.Loaded(source, settings, ExpandedPath(masterParameterFile));
+            if (settings == null)
+                return ConnectionFileResult.Failed(source, "The connection file " + source + " " + problem);
+
+            // Each only counts instead of Studio's setting, for one thing: a mistake in it mustn't cost the database link.
+            string masterParameterFile, masterFileProblem, productFilesRoot, rootProblem;
+            ReadOwnPath(root, "masterParameterFile", source, out masterParameterFile, out masterFileProblem);
+            ReadOwnPath(root, "productFilesRoot", source, out productFilesRoot, out rootProblem);
+            return ConnectionFileResult.Loaded(source, settings, masterParameterFile, productFilesRoot, rootProblem, masterFileProblem);
+        }
+
+        // A path the file names instead of Studio's setting, filled in; or what's wrong with it, saying which file.
+        private static void ReadOwnPath(JObject root, string key, string source, out string path, out string problem)
+        {
+            string text;
+            if (TryGetText(root, key, out text, out problem))
+            {
+                path = ExpandedPath(text);
+                return;
+            }
+            path = null;
+            problem = "The connection file " + source + " " + problem;
         }
 
         private static string NothingAt(string path) => "No connection file at " + path + ".";

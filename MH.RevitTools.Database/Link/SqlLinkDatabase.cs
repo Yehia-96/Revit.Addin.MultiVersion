@@ -31,8 +31,11 @@ namespace MH.RevitTools.Database.Link
 
         private const string CategoriesQuery = "SELECT ParameterId, Category FROM revit.ParameterCategories;";
 
+        // No Target: where a parameter goes comes from its categories (PARAMETER_PREFIXES.md, P4), so Studio may drop it. Code
+        // and Pset for the IFC export's file (P6; Studio's 20261205104219_AddParameterPset).
         private const string ParametersQuery =
-            "SELECT ParameterId, Guid, RevitName, SetCode, GroupCode, Name, DataType, Unit, Target FROM revit.Parameters;";
+            "SELECT ParameterId, Guid, RevitName, SetCode, GroupCode, Name, DataType, Unit, Code, Pset, Discipline, RevitDataType"
+            + " FROM revit.Parameters;";
 
         // One batch, so the dictionary and the project's rows come in one round trip. The stamp is read
         // first and last: if it moved, something changed half-way and the read is repeated.
@@ -45,6 +48,8 @@ namespace MH.RevitTools.Database.Link
             + " SELECT MaterialId, ParameterId, Value, ChangedAtUtc, ChangedBy FROM revit.MaterialValues WHERE ProjectId = @ProjectId;"
             + " SELECT BauteilId, MaterialId, MaterialName, ChangedAtUtc, ChangedBy FROM revit.ObjectMaterials WHERE ProjectId = @ProjectId;"
             + " " + StampQuery;
+
+        private const string StudioSettingsQuery = "SELECT ProductFilesRoot, RevitSharedParameterFile FROM revit.StudioSettings;";
 
         private readonly ConnectionSettings _settings;
         private readonly string _connectionString;
@@ -85,15 +90,7 @@ namespace MH.RevitTools.Database.Link
             throw new LinkDatabaseException("The project kept changing while it was being read. Try again in a moment.");
         }
 
-        internal static LinkTarget ParseTarget(string text, int parameterId)
-        {
-            if (string.Equals(text, "Object", StringComparison.OrdinalIgnoreCase))
-                return LinkTarget.Object;
-            if (string.Equals(text, "Material", StringComparison.OrdinalIgnoreCase))
-                return LinkTarget.Material;
-            throw new LinkDatabaseException("Parameter " + parameterId + " has the Target \"" + text
-                + "\". This add-in knows only Object and Material.");
-        }
+        public StudioSettings GetStudioSettings() => Query(StudioSettingsQuery, null, ReadStudioSettings);
 
         private static bool IsDeadlockVictim(LinkDatabaseException error) =>
             error.InnerException is SqlException sql && sql.Number == DeadlockVictim;
@@ -156,6 +153,14 @@ namespace MH.RevitTools.Database.Link
                     reader.GetInt32(id), reader.GetInt32(number), reader.GetInt32(subNumber), TextOrNull(reader, name)));
             }
             return projects.AsReadOnly();
+        }
+
+        // The view always gives one row; none at all counts as nothing stored.
+        private static StudioSettings ReadStudioSettings(SqlDataReader reader)
+        {
+            int root = reader.GetOrdinal("ProductFilesRoot");
+            int masterFile = reader.GetOrdinal("RevitSharedParameterFile");
+            return reader.Read() ? new StudioSettings(TextOrNull(reader, root), TextOrNull(reader, masterFile)) : StudioSettings.None;
         }
 
         private static long? ReadStamp(SqlDataReader reader) =>
@@ -227,7 +232,10 @@ namespace MH.RevitTools.Database.Link
             int name = reader.GetOrdinal("Name");
             int dataType = reader.GetOrdinal("DataType");
             int unit = reader.GetOrdinal("Unit");
-            int target = reader.GetOrdinal("Target");
+            int code = reader.GetOrdinal("Code");
+            int pset = reader.GetOrdinal("Pset");
+            int discipline = reader.GetOrdinal("Discipline");
+            int revitDataType = reader.GetOrdinal("RevitDataType");
 
             var parameters = new List<LinkParameter>();
             while (reader.Read())
@@ -244,8 +252,11 @@ namespace MH.RevitTools.Database.Link
                     TextOrNull(reader, name),
                     TextOrNull(reader, dataType),
                     TextOrNull(reader, unit),
-                    ParseTarget(TextOrNull(reader, target), parameterId),
-                    parameterCategories));
+                    parameterCategories,
+                    TextOrNull(reader, code),
+                    TextOrNull(reader, pset),
+                    TextOrNull(reader, discipline),
+                    TextOrNull(reader, revitDataType)));
             }
             return parameters;
         }

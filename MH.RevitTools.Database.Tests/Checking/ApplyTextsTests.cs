@@ -150,7 +150,7 @@ public sealed class ApplyTextsTests
     public void ManyParameters_AreCounted()
     {
         LinkParameter[] many = Enumerable.Range(1, 6).Select(i => new LinkParameter(900 + i, Guid.NewGuid(), "P" + i, "S", "G", "P" + i, "String",
-            null, LinkTarget.Object, new[] { "OST_GenericModel" })).ToArray();
+            null, new[] { "OST_GenericModel" })).ToArray();
         var data = new LinkProjectData(13, 1, many, many.Select(p => new LinkObjectValue("BT-1101-01", p.ParameterId, "[Modeller]", null, null)),
             Array.Empty<LinkMaterial>(), Array.Empty<LinkMaterialValue>(), Array.Empty<LinkObjectMaterial>());
 

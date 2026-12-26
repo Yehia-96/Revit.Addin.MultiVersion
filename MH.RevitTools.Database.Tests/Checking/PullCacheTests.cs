@@ -58,7 +58,9 @@ public sealed class PullCacheTests : IDisposable
         Assert.Equal("m", dicke.Unit);
         Assert.Equal("Double", dicke.DataType);
         Assert.Equal(new[] { "OST_GenericModel" }, dicke.Categories);
-        Assert.Equal(LinkTarget.Material, data.Parameters.Single(p => p.ParameterId == UlmData.Festigkeit.ParameterId).Target);
+        LinkParameter festigkeit = data.Parameters.Single(p => p.ParameterId == UlmData.Festigkeit.ParameterId);
+        Assert.True(festigkeit.IsOnMaterials);
+        Assert.False(festigkeit.IsOnElements);
 
         LinkObjectValue guete = data.ObjectValues.Single(v => v.BauteilId == "BT-1101-01");
         Assert.Equal("B500B", guete.Value);
@@ -82,16 +84,62 @@ public sealed class PullCacheTests : IDisposable
         Assert.Null(withoutId.ChangedAtUtc);
     }
 
-    // It doesn't have what objects are made of, and would say that nothing differs.
+    // The IFC export's file is written from them (PARAMETER_PREFIXES.md, P6).
     [Fact]
-    public void APullOfAnEarlierLayout_IsntUsed()
+    public void APull_KeepsEachParametersCodeAndPset()
+    {
+        var cache = new PullCache(_folder, Office);
+        var dicke = new LinkParameter(61, UlmData.Dicke.Guid, "BAU-GEO-Dicke", "BAU", "GEO", "Dicke", "Double", "m",
+            new[] { "OST_GenericModel" }, "00061", "Bauteilinformation");
+        var data = new LinkProjectData(UlmData.ProjectId, 7, new[] { dicke, UlmData.Guete }, null, null, null, null);
+
+        Assert.True(cache.TrySave(data, UlmLink, ReadAt, out string problem), problem);
+        LinkProjectData kept = cache.Load(UlmLink).Data;
+
+        LinkParameter keptDicke = kept.Parameters.Single(p => p.ParameterId == 61);
+        Assert.Equal("00061", keptDicke.Code);
+        Assert.Equal("Bauteilinformation", keptDicke.Pset);
+        LinkParameter keptGuete = kept.Parameters.Single(p => p.ParameterId == UlmData.Guete.ParameterId);
+        Assert.Null(keptGuete.Code);
+        Assert.Null(keptGuete.Pset);
+    }
+
+    // The type its values and the IFC export's file go by (PARAMETER_PREFIXES.md, P8).
+    [Fact]
+    public void APull_KeepsEachParametersDisciplineAndRevitDataType()
+    {
+        var cache = new PullCache(_folder, Office);
+        var leistung = new LinkParameter(115, Guid.NewGuid(), "BAU-SPE-Leistung", "BAU", "SPE", "Leistung", "Double", "kVA",
+            new[] { "OST_GenericModel" }, "00115", "Bauteilinformation", "Elektro", "Scheinleistung");
+        var data = new LinkProjectData(UlmData.ProjectId, 7, new[] { leistung, UlmData.Dicke }, null, null, null, null);
+
+        Assert.True(cache.TrySave(data, UlmLink, ReadAt, out string problem), problem);
+        LinkProjectData kept = cache.Load(UlmLink).Data;
+
+        LinkParameter keptLeistung = kept.Parameters.Single(p => p.ParameterId == 115);
+        Assert.Equal("Elektro", keptLeistung.Discipline);
+        Assert.Equal("Scheinleistung", keptLeistung.RevitDataType);
+        LinkParameter keptDicke = kept.Parameters.Single(p => p.ParameterId == UlmData.Dicke.ParameterId);
+        Assert.Null(keptDicke.Discipline);
+        Assert.Null(keptDicke.RevitDataType);
+    }
+
+    // Version 2 didn't have what objects are made of, and would say that nothing differs; 3 had each parameter's Target; 4 had
+    // no Code or Pset, so the IFC export's file would lose every property set; 5 had no Discipline or RevitDataType.
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    [InlineData(4)]
+    [InlineData(5)]
+    public void APullOfAnEarlierLayout_IsntUsed(int earlier)
     {
         var cache = new PullCache(_folder, Office);
         cache.TrySave(Everything(), UlmLink, ReadAt, out _);
         string path = cache.PathFor(UlmData.ProjectId), text = File.ReadAllText(path);
-        Assert.Contains("\"Version\":3,", text);
+        Assert.Contains("\"Version\":6,", text);
+        Assert.DoesNotContain("\"Target\"", text);
 
-        File.WriteAllText(path, text.Replace("\"Version\":3,", "\"Version\":2,"));
+        File.WriteAllText(path, text.Replace("\"Version\":6,", "\"Version\":" + earlier + ","));
 
         Assert.Null(cache.Load(UlmLink));
     }

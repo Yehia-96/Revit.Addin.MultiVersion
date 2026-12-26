@@ -12,6 +12,8 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
     /// </summary>
     public sealed class PaneSnapshot
     {
+        /// <param name="psetChanges">The parameters whose IFC property set the last new file from the database changed; null for none.</param>
+        /// <param name="nameLinkNote">Why the model's name didn't link it (<see cref="NameLink"/>); null or empty for nothing.</param>
         public PaneSnapshot(
             bool hasProjectModel,
             ModelLink link,
@@ -24,7 +26,9 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             DateTime appliedAtUtc,
             CheckInterval interval,
             DateTime nowUtc,
-            TimeZoneInfo timeZone)
+            TimeZoneInfo timeZone,
+            IfcPsetChanges psetChanges = null,
+            string nameLinkNote = null)
         {
             HasProjectModel = hasProjectModel;
             Link = hasProjectModel ? link : null;
@@ -40,6 +44,8 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             Interval = interval ?? CheckInterval.For(CheckSettings.DefaultSeconds);
             NowUtc = nowUtc;
             TimeZone = timeZone ?? TimeZoneInfo.Local;
+            PsetChanges = Link == null || psetChanges == null || psetChanges.Changes.Count == 0 ? null : psetChanges;
+            NameLinkNote = HasProjectModel && Link == null && !string.IsNullOrWhiteSpace(nameLinkNote) ? nameLinkNote.Trim() : "";
         }
 
         /// <summary>False with no model open, or the family editor active.</summary>
@@ -73,6 +79,18 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         public DateTime NowUtc { get; }
 
         public TimeZoneInfo TimeZone { get; }
+
+        /// <summary>
+        /// The parameters whose IFC property set the last new file from the database changed (PARAMETER_PREFIXES.md, P6); null
+        /// when none did since Revit started, or no linked model is shown. The file is this computer's, whichever model.
+        /// </summary>
+        public IfcPsetChanges PsetChanges { get; }
+
+        /// <summary>
+        /// Why the model's name didn't link it by itself, e.g. "No project in the database is 1761-03, the number in its name.";
+        /// empty when there's nothing to say, or the model is linked.
+        /// </summary>
+        public string NameLinkNote { get; }
 
         /// <summary>What the Database button's dot says for this moment.</summary>
         public LinkCondition Condition

@@ -8,7 +8,8 @@ namespace MH.RevitTools.Database.Parameters
     /// <summary>
     /// Which of the model's parameters Replace would delete are used in schedules or view filters. Deleting
     /// a parameter takes it out of them, so Replace asks once more before it swaps those (Yehia,
-    /// 2026-11-22). When Revit couldn't tell, each one counts as used. Immutable.
+    /// 2026-11-22); so does deleting the old names (P4c). When Revit couldn't tell, each one counts as used.
+    /// Immutable.
     /// </summary>
     public sealed class ReplaceUses
     {
@@ -21,6 +22,7 @@ namespace MH.RevitTools.Database.Parameters
             All = Freeze(toReplace);
             Used = Freeze(toReplace.Where(item => problem != null || IsUsed(item.Old)));
             Others = Freeze(toReplace.Where(item => problem == null && !IsUsed(item.Old)));
+            OnlyDeletes = Swaps.OnlyDelete(All);
         }
 
         /// <summary>What the add-in found in the model.</summary>
@@ -50,6 +52,9 @@ namespace MH.RevitTools.Database.Parameters
 
         /// <summary>Why Revit couldn't tell where they're used; null when it could.</summary>
         public string Problem { get; }
+
+        /// <summary>True when the swaps only delete old names (P4c): the question says Delete, not Replace.</summary>
+        public bool OnlyDeletes { get; }
 
         /// <summary>The model's parameters in use, each once: two swaps may delete the same one.</summary>
         public IReadOnlyList<ModelBinding> UsedParameters => Distinct(Used);
@@ -102,6 +107,9 @@ namespace MH.RevitTools.Database.Parameters
             }
             return parameters.AsReadOnly();
         }
+
+        /// <summary>True when there are swaps and each one only deletes an old name, with nothing bound in its place.</summary>
+        public static bool OnlyDelete(IReadOnlyList<ParameterToReplace> swaps) => swaps.Count > 0 && swaps.All(swap => swap.OnlyDeletes);
 
         public static IReadOnlyList<T> Freeze<T>(IEnumerable<T> items) => new ReadOnlyCollection<T>(items.ToList());
     }

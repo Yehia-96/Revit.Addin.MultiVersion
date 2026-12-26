@@ -22,7 +22,22 @@ The add-in's half is built and committed; Yehia walks it once the office can be 
 prepared; CADSQL can't be reached for now, so the login isn't made yet.** Step 10 (create missing materials, set fill patterns)
 is done: built, committed and walked on 2026-11-25. Step 11 (assign materials) is done: built, walked and committed on 2026-11-25.
 Step 12 (fill the material's own fields) is done: built, walked and committed on 2026-11-26. Versions 5.3.0.0 and 5.3.1.0 (fixes of the Excel import)
-were released on 2026-11-25 without the link.
+were released on 2026-11-25 without the link. Steps 15 (Compare with Excel in tabs) and 16 (Replace's elements one by one in Revit) were
+planned on 2026-12-05, built and installed the same day (Yehia: "Yes build them now", "Yes revit is closed"), and walked and
+committed on 2026-12-08 (6897f9b, pushed). So were `PARAMETER_PREFIXES.md`'s P4c (Delete old parameters, the families' too), P6
+(the IFC's Pset file from the database), the families' guard (a used old parameter gets the database's prefixed name, "Länge" to
+"PRI-ABM-Länge") and the pane's list of the parameters whose IFC property set changed (Yehia: "everything is walked and looks
+good"). The list's Done check mark, which takes the list off once its property sets are made in the IFC navigator, was built on
+2026-12-08. The same day a model that isn't linked yet began to link itself by the project number in its name (step 3, "Linked by
+its name"); Yehia walked it ("Perfect, works now"), and it was committed with the Done mark, `PARAMETER_PREFIXES.md`'s P7 and step
+16's "Revit: …" for the rows no view shows (863116d). The Done mark and P7 were walked on 2026-12-19 (Yehia: "Walk is done all is
+working well"); the "Revit: …" rows wait for a pasted list. The pane's Sign in card for a model that isn't linked
+yet came after the walk and was committed on top, not walked (Yehia: "no need to walk this addition"). Then Link the model… began
+to pick the project from the model's name too: built and installed with the card; Yehia tried them ("works now"), and it was
+committed and pushed. Step 17 (Revit's data types in the link, `PARAMETER_PREFIXES.md`'s P8) was built on 2026-12-22 (Yehia: "start
+building the database link part"), installed in 2027 and committed the same day ("Yes build and install and commit and push"), and
+walked on 2026-12-26 ("The walks went fine"). Step 18 (the material into the families' bodies) was planned the same day and isn't built:
+what Yehia wants is the elements' field "Material" in the IFC, and that's the IFC export's to do.
 
 The live link from the MH database into Revit, inside the "Parameter Tools" add-in (MH.RevitTools),
 in `Revit.Addin.2027` only. It only reads from the database. This file holds the plan, the status, and
@@ -59,7 +74,8 @@ after it are listed next.
   `Commands\PopulateFromDbCommand.cs`, `DB\DbRepo.cs`, `DB\FamilySharedParamWriter.cs`,
   `UI\ProjectPickerForm.cs` and `PopulateDbIcon.png`. 2024 and 2026 keep theirs.
 - **Test data.** `C:\Yehia\DatabaseFiles\Planungsdatenbank.xlsx` matches project 1761 Ulm. No test model
-  carries Bauteil_IDs yet. Yehia adds a few before step 6.
+  carries Bauteil_IDs yet. Yehia adds a few before step 6. (Since 2026-12-08 that project is called 1800-01 Tunnel Hegne in dev,
+  after a test model; its id is still 13. "Dev's 1761" in this file is the same project, and its materials are MB-1800-01-… now.)
 - **Test packages approved:** xunit 2.9.2, xunit.runner.visualstudio 2.8.2, Microsoft.NET.Test.Sdk
   17.11.1 (the same as Database.Data.Tests).
 - **Testing against the local MH_Database is fine** (Yehia, with step 2). The tests only read it.
@@ -80,8 +96,8 @@ after it are listed next.
 - **Materials on objects** (Yehia, 2026-11-23: "Yes, plan it"): the link is to assign materials to objects, as the
   Excel import does. Planned as steps 10 and 11.
 - **Parameter definitions come from Studio's master file** (Yehia, 2026-11-20, step 4), as in the
-  mockup. The connection file names the file, so each PC pairs a database with its own file, and the
-  add-in refuses a file that holds none of the database's GUIDs.
+  mockup. The connection file named the file until step 14; since then the database's own Studio settings say where it is, so a
+  database always goes with its own file. The add-in refuses a file that holds none of the database's GUIDs.
 - **For now without the lock and the hand-over** (Yehia, 2026-11-24). Yehia is in Egypt and the office is in Germany; the
   link is to be published so that colleagues can install it themselves.
   - Lifted: the connection file handed over by stick, administrator rights to install it, the locked folder. It goes along with
@@ -115,8 +131,9 @@ after it are listed next.
 To change it takes a new version of the add-in; for one PC, a file of its own.
 
 The office's is `Revit.Addin.2027\database.json` in the repo. Whoever has the add-in could read it, so it never holds a
-password; tests see to that, to its six values, and that it's built in. `.gitignore` leaves out any other `database.json`. The
-database session confirmed the six values on 2026-11-24:
+password; tests see to that, to its values, and that it's built in. `.gitignore` leaves out any other `database.json`. The
+database session confirmed these on 2026-11-24. Since step 14 it names no path: the master shared parameter file and the product
+folders are where Studio's Settings page says.
 
 ```json
 {
@@ -124,25 +141,27 @@ database session confirmed the six values on 2026-11-24:
   "database": "MH_Database",
   "login": "revit_reader",
   "encrypt": true,
-  "trustServerCertificate": true,
-  "masterParameterFile": "\\\\CADSQL.mh-frlg.local\\PLDB\\01.Datenbank\\MH_Parameter.txt"
+  "trustServerCertificate": true
 }
 ```
 
-On Yehia's PC for development (LocalDB, Windows sign-in, no password):
+On Yehia's PC for development (LocalDB, Windows sign-in, no password), with two paths of its own:
 
 ```json
 {
   "server": "(localdb)\\MSSQLLocalDB",
   "database": "MH_Database",
   "windowsSignIn": true,
-  "masterParameterFile": "%LOCALAPPDATA%\\MH Database Studio\\Development share\\PLDB\\01.Datenbank\\MH_Parameter.txt"
+  "masterParameterFile": "%LOCALAPPDATA%\\MH Database Studio\\Development share\\PLDB\\01.Datenbank\\MH_Parameter.txt",
+  "productFilesRoot": "C:\\Yehia\\DatabaseFiles\\Test share\\PLDB\\01.Datenbank\\01.Daten\\01.Produkt"
 }
 ```
 
-- `masterParameterFile` is the database's master shared parameter file, the one Studio writes for this
-  database. Environment variables such as `%LOCALAPPDATA%` are filled in for the user running Revit.
-  Without it, Check parameters lists but can't add.
+- `masterParameterFile` (the master shared parameter file Studio writes for this database) and `productFilesRoot` (the folder that holds
+  Studio's product folders, step 13) count instead of the paths on Studio's Settings page, which count without them (step 14). They're for
+  a PC's own file, as for a developer's test folders. Environment variables such as `%LOCALAPPDATA%` are filled in for the user running
+  Revit. A blank one counts as none, as a blank setting does in Studio. A mistake in one (not text, or twice) only stops what uses it,
+  Check parameters or the Families tab, and says so; never the database link, and Studio's setting isn't taken instead.
 
 - `encrypt` and `trustServerCertificate` are what Studio's connection to the office does today (the database
   session, 2026-11-24). `"trustServerCertificate": true` means the server's certificate
@@ -171,6 +190,7 @@ On Yehia's PC for development (LocalDB, Windows sign-in, no password):
   - the project-number rule and what the Link dialog says (`Linking`)
   - the Studio password hashing
   - the database passwords kept on the PC (`SavedPasswords`; Windows' encryption comes with SqlClient's own packages)
+  - the Families tab's reading and search (`Families`), and which of Studio's two paths counts (`Studio`, step 14)
 
   It targets net48 and net10.0, so 2024 and 2028 only need to add a reference. It uses only packages
   already in the repo (Microsoft.Data.SqlClient 5.2.2, Newtonsoft.Json 13.0.3). All database access
@@ -181,6 +201,11 @@ On Yehia's PC for development (LocalDB, Windows sign-in, no password):
   - over stand-in tables with known rows, in throwaway LocalDB databases of their own, dropped
     afterwards (`Category=LocalDB`);
   - over the real views in dev MH_Database (`Category=LocalMhDatabase`). These only read it.
+
+  The Claude app can't find LocalDB by its name, as it's a packaged app, only by its pipe (found on 2026-12-26). So the tests take
+  that from `MH_TESTS_LOCALDB` when it's set (`TestLocalDb`), and refuse any other server: `np:` and the pipe in the last line with
+  `LOCALDB#` in `%LOCALAPPDATA%\Microsoft\Microsoft SQL Server Local DB\Instances\MSSQLLocalDB\error.log`, a new one after each start
+  of LocalDB. It has to be running already, as this session never starts or stops it.
 - **`Revit.Addin.2027`**: the Database panel, the pane and the dialogs (WPF, in the mockup's look). It
   turns database rows into the same `PlanungsdatenbankParseResult` the Excel reader produces, and applies
   values through an ExternalEvent.
@@ -280,7 +305,8 @@ after Yehia has walked it.
 ### 3. Link the model to its project
 - The MH Database pane's **Link the model…** and **Change project…** open the dialog from the mockup
   (until step 5 the big Database button did, and before 2026-11-22 a Link project button). It reads the
-  projects in the background and suggests one from the Project Number (rule above).
+  projects in the background and suggests one from the Project Number (rule above); since 2026-12-08, from the model's name
+  first ("Linked by its name" below).
 - Link saves the project in the model: an Extensible Storage entity on Project Information (schema
   `MH_ProjectLink`). Any add-in can read it; only ours can change it.
   - The entity keeps the project's id, its number, sub-number and name, who linked it and when.
@@ -309,6 +335,51 @@ after Yehia has walked it.
   5. The button (added 2026-11-22): a linked model shows "Database / 1761-01" with the green dot; an
      unlinked one "Database / Link model". Link a model: the button changes at once; Ctrl+Z puts it
      back. With two models open, switching between their views switches the button.
+- **Linked by its name** (Yehia, 2026-12-08: "fetch the name and search if the project number plus the subnumber match anything in
+  the database for an automated link"): a model that isn't linked yet links itself when its file name holds a project number with
+  its sub-number, such as 1800-01 in "1800-01.Tunnel Hegne.rvt", and exactly one project in the database has it.
+  - The number has to stand on its own: four digits, a dash, one or two digits ("1800-01", "1800-1", "1800 – 01"). A date
+    (2026-04-23), a Bauteil_ID (BT-1101-01), "1800-01-02", "1800-01.5" and a number without a sub-number ("1761_Ulm") don't count.
+    A local copy ("…_y.abdelazziz.rvt") and a backup ("….0001.rvt") do.
+  - It doesn't link when the name fits no project or several, or when the Project Number names another project: another of the
+    database's (1760), or another sub-number of the same one (1761-05 for a model named 1761-02). A Project Number that agrees, or
+    that no project has (the "0001" of Revit's templates), leaves it to the name. The pane says why after "This model is not
+    linked yet."
+  - Only while someone is signed in; it never asks anyone to sign in. Until then the pane says "Sign in to link it by the number in
+    its name, 1800-01." above its Sign in card; signing in links it. When the database can't be read, the pane says so, and it reads again when the model
+    is shown a minute later or more, or at once when someone signs in.
+  - It saves the link as Link project does (in a workshared model it borrows Project Information first) and says so: "Linked to
+    1800-01 …", "Found by the number in the model's name, “…”. Save the model to keep the link. Undo takes it back." If Revit
+    doesn't let it save, the pane says why.
+  - Once per model while it's open: after Undo, or Link the model… by hand, its name doesn't link it again until it's opened again.
+  - **Code:** `NameNumber` and `NameLink` in the library, under tests; `LinkByName` in the pane does it in Revit: it reads the
+    projects in the background and saves through the pane's external event, into the model the Database button shows.
+  - **Walk** (dev has 1761-01 Ulm; any project of yours works the same):
+    1. Signed in, open a model that isn't linked, without a Project Number, saved as "1761-01 Test.rvt": "Linked to 1761-01 Ulm"
+       comes up by itself, and the Database button shows 1761-01.
+    2. Ctrl+Z: the link goes. Switch to another view and back: it isn't linked again.
+    3. Sign out, open such a model again: the pane says "Sign in to link it by the number in its name, 1761-01."; sign in: it links.
+    4. Save a copy as "1761-03 Test.rvt" and open it: not linked; the pane says no project in the database is 1761-03.
+    5. "1761-01 Test.rvt" with the Project Number 1760: not linked; the pane says its Project Number is 1760.
+  - **Walked** on 2026-12-08 with "1800-01.Tunnel Hegne.rvt" (Yehia: "Perfect, works now"). At first it didn't link, as nobody
+    was signed in: Link the model… asks for the sign-in, then goes straight on to its dialog, where the name has no say (Yehia:
+    "this is where it got me").
+  - **The pane's Sign in card** (Yehia, 2026-12-08: "add the sign in button to the pane too so that people can sign in instead of
+    pressing on link model"): while nobody is signed in, a model that isn't linked shows the Sign in card above the two steps,
+    "Sign in to link the model", with Sign in…. Signing in there links a model by its name; Link the model… is as before. Its
+    words are `SignInTexts.LinkCardTitle` and `LinkCardText`, under tests. Committed without a walk (Yehia: "no need to walk
+    this addition"); tried afterwards with the next install (Yehia: "works now").
+  - **Link the model… picks it too** (asked "Should Link the model… also pre-select the project from the model's name?", Yehia,
+    2026-12-08: "Yes, add it"): the dialog picks the project the link by name would link to and says "Suggested from the model's
+    name: 1800-01 matches 1800-01 Tunnel Hegne." ("… and its Project Number: …" when that agrees). Where the Project Number
+    names another project, it picks nothing and says "Its name says 1800-01 Tunnel Hegne, but its Project Number is 1761-01.
+    Pick the right one." A name that fits no project or several leaves it to the Project Number, as before. The name's projects
+    come first in the list, marked "In its name". Change project… on a linked model picks the linked project, as before. In
+    `ProjectPicker`, under tests.
+    - **Walk:** sign out, then Link the model… on "1800-01.Tunnel Hegne.rvt" (not linked, no Project Number): after the sign-in
+      the dialog has 1800-01 Tunnel Hegne picked and says it's suggested from the model's name; Link links it. Give the copy
+      the Project Number of another project: nothing picked, and the warning names both.
+    - **Walked** on 2026-12-08 (Yehia: "works now").
 
 ### 4. Check parameters
 - Database → **Check parameters** opens the dialog from the mockup. It lists every database parameter
@@ -447,7 +518,7 @@ after Yehia has walked it.
   database has changed since the list was made is left out and listed anew; so is an element that got its
   Bauteil_ID since. While the database isn't reachable the list stays, but Apply
   waits, so nothing outdated goes in.
-- It never adds parameters or touches families and types, never writes placeholders, and never writes the
+- It never adds parameters or touches families and types (step 18 would change that for the material, but isn't built), never writes placeholders, and never writes the
   Bauteil_ID, which the modellers enter by hand. It does fill Bauteilnummer and Bauteilunternummer (Yehia,
   2026-11-23), as the Excel import does since 2026-11-25.
 - A banner says what went in ("3 changes applied to 16 elements"), and what didn't and why. Undoing it
@@ -528,6 +599,8 @@ after Yehia has walked it.
 - **Where it's asked,** as in the mockup:
   - The pane shows "Not signed in" with a grey dot, a card with **Sign in…**, when the last pull was, and the model's
     counts by that pull. Nothing is checked, no change is listed and nothing can be applied.
+  - A model that isn't linked yet shows the same card, "Sign in to link the model", above its two steps (2026-12-08, step 3's
+    "Linked by its name").
   - The Database panel's third row says **Sign in…**, then the person's name. Clicking the name offers to sign out,
     or to sign in as someone else.
   - A command that needs it asks first, then goes on.
@@ -696,7 +769,7 @@ sets their fill patterns. This step does the same from the database. It needs no
   when. Apply assigns it, in the same undo step as the object's other values, to the elements it's listed for.
 - **Where it goes:** the element's own parameter "Material" that takes a material, as in the Excel import. The material is
   found by its Materialname, whatever its case. The link never creates one for that, never adds the parameter, and
-  leaves a type's alone.
+  leaves a type's alone. (Step 18 would add it to the families whose bodies don't take the material. It isn't built.)
 - **Not applied,** with the reason:
   - the material isn't in the model. Create… makes it if it's one of the project's own; it doesn't make a global one, another
     project's, or one without a group. Once the model has a material of that name, it can be applied.
@@ -776,6 +849,402 @@ link should fill these too: "Yes it should, so plan it".
   7. Compare with Excel: of "Material values only in the Excel", only Projekt-ID, Projektnummer and Projektunternummer are left (114 of 472), as
      far as Studio's materials say what the sheet says.
 
+### 13. A Families tab in the pane (Studio's product folders)
+Planned, built and walked on 2026-12-01 (Yehia: "Perfect, everything works fine"). Yehia: "I want you to prepare it as a second tab maybe in the pane where it displays the family files according to the
+structure of the product folder on the server, to test this, in the Database_Files folder (or named similarly) create a testing folder where you
+make the same structure of the products for testing purposes, and maybe we have our own families that the company created, we can address this
+later".
+- **Where:** the pane gets two tabs: **Changes**, with everything it shows today, and **Families**.
+- **Which folders:** the product folders Studio makes, `<root>\<Firmen-ID>\<Produkt-ID>\` with BIM, CAD, DAT, FOT, ZUL and _Archiv
+  (Studio's `ProductFolderService`; it makes them at sign-in for every product). The root comes from the connection file's new
+  `"productFilesRoot"`, as the master shared parameter file does: the office's (built in) is Studio's default,
+  `\\CADSQL.mh-frlg.local\PLDB\01.Datenbank\01.Daten\01.Produkt`; on Yehia's PC it's the test share below. Without one, the tab says so.
+  Since step 14 it's Studio's setting, whatever the office's Studio has; the connection file's line only counts instead on one PC.
+- **What it lists:** company → product → its families, the `.rfa` files in the product's BIM folder; folders inside BIM show as folders.
+  Nothing from ZUL, DAT, CAD, FOT or _Archiv, and none of Revit's backup copies (`Name.0001.rfa`). Products and companies without a family
+  aren't listed. Everything goes by its folder's or file's name: a product's name would need the database (later).
+- **Search:** a box above the list keeps the companies, products and families whose name holds what's typed.
+- **Reading:** in the background, the first time the tab is opened and with **Refresh**, so Revit never waits for the share. A root that
+  doesn't answer within 3 seconds is "not reachable", as in Studio. A folder that can't be read is skipped, and the tab says how many.
+  Links to folders elsewhere are followed; inside BIM, at most eight folders deep. Once the root has answered there's no overall time
+  limit: a share that slows down halfway keeps the tab at "Reading…" until Windows gives up on each folder. How long a read of the
+  office's share takes, the first walk there shows.
+- **Placing:** drag a family from the list into the view. Revit does what it does with a family dropped from Explorer: it loads it and lets
+  you place it, with its own messages when the model has the family already, when it was saved in a newer Revit, or when it needs a host.
+- **Not part of it (later):** the company's own families (Yehia: "we can address this later"); the products' names; only the project's
+  products (from the objects' "BIM: Ordner"); previews; a file's Revit version; a Place button; the Bauteil-ID on a placed element.
+- **The test share:** `C:\Yehia\DatabaseFiles\Test share\PLDB\01.Datenbank\01.Daten\01.Produkt`, the same path below `PLDB` as in the
+  office. Dev's products are ACO_P's five (Studio made their folders in its Development share), so the test share has these five, with
+  their six folders each. The families come from Revit 2027's own library, under their own names:
+  - `ACO_P-ERD-01443-002\BIM`: Hohlkörperdecke (Generic Model)
+  - `ACO_P-WAS-00001-001\BIM`: Personeninhalte bei der Routen-Analyse (Generic Model), and a backup copy of it (`.0001.rfa`)
+  - `ACO_P-WAS-09999-8888\BIM`: Unidirektionale Anzeige bei der Routen-Analyse (Generic Model), and in `BIM\Einbauteile` Massivwand - Heber
+    (Structural Connection); in `_Archiv` Massivwand - Buchse
+  - `ACO_P-WAS-11111-123\CAD`: Runder Abzugskörper
+  - `ACO_P-WAS--`: nothing
+  So the tab lists 4 families in 3 products. The backup copy, the archived and the CAD one, and the two products without one aren't listed.
+- **What's built:** in the library, `Families\` (reading the folders, the search, the tab's texts) and the connection file's new key, under
+  tests (896 pass without LocalDB); in 2027, the tab (`DatabaseLink\Families\`, `Pane\PaneView.xaml`). A mistake in `"productFilesRoot"`
+  only stops the Families tab: the database link keeps working. Drawn off screen: the tab over the test share, searched, without a folder,
+  and with a refused drag; the Changes tab looks as before.
+- **Walk** (dev, Revit 2027, a project model open):
+  1. The Database button shows the pane: on top, **Changes** (all as before) and **Families**.
+  2. Families: "4 families in 3 products.", from the test share. ACO_P → ACO_P-ERD-01443-002: Hohlkörperdecke; ACO_P-WAS-00001-001:
+     Personeninhalte bei der Routen-Analyse; ACO_P-WAS-09999-8888: Einbauteile → Massivwand - Heber, and Unidirektionale Anzeige bei der
+     Routen-Analyse. Not there: the backup copy, Massivwand - Buchse (in _Archiv), Runder Abzugskörper (in CAD), ACO_P-WAS-11111-123 and
+     ACO_P-WAS--.
+  3. Search "heber": only Massivwand - Heber. "korper" finds Hohlkörperdecke. Clear the box.
+  4. In a plan view, drag Personeninhalte bei der Routen-Analyse into the view: Revit loads it and lets you place it; Esc ends. Drag it
+     again: Revit asks what to do with the family the model has already (its own dialog).
+  5. Drag Massivwand - Heber (a Structural Connection): Revit places it its own way; it may want a face or a work plane.
+  6. Ctrl+Z takes the placing and the loading back.
+  7. Copy any family into `ACO_P-WAS-11111-123\BIM` in the test share and click Refresh: that product shows up with it. Delete it, Refresh.
+
+### 14. The two paths from Studio's settings
+Planned on 2026-12-01, built (Yehia: "Yes, build it") and walked the same day (Yehia: "Perfect, everything works fine"). The view is in dev since 2026-12-01
+(`20261201123942_AddRevitStudioSettings`; see "What the database session built"). Yehia: "Yes, from Studio",
+to "Should the tab take the folder from Studio's setting?", with the connection file's line staying only to override it on one PC, and the
+master parameter file the same way.
+- **Why:** Studio keeps both paths in the database, on Administration → Settings (`dbo.AppSettings`, keys `ProductFilesRoot` and
+  `RevitSharedParameterFile`). It makes the product folders and writes the master shared parameter file where they say. The add-in had its
+  own copy of each in the connection file, so a change on that page would have reached Revit only with a new add-in version.
+- **From the database:** `revit.StudioSettings`, one row with both paths as stored on the Settings page, NULL when one isn't (Needs item 8).
+- **Studio's defaults, as Studio has them** (`AppSettingsSnapshot.From`, `AppSettingsService.DefaultsFor`): a path that isn't stored, or is
+  blank, is Studio's default. On LocalDB (a server that starts with `(localdb)` or holds `\pipe\LOCALDB#`) that's under the development
+  share, `%LOCALAPPDATA%\MH Database Studio\Development share\PLDB`; on any other server under the office's, `\\CADSQL.mh-frlg.local\PLDB`.
+  Below it, `01.Datenbank\01.Daten\01.Produkt` and `01.Datenbank\MH_Parameter.txt`. A stored path is used as Studio uses it: trimmed,
+  nothing filled in.
+- **The connection file:** `"productFilesRoot"` and `"masterParameterFile"` stay, but only to override Studio's setting on one PC, as for a
+  developer's test folder. The office's built-in file loses both lines, and a test sees to it, so colleagues always follow Studio. A wrong
+  line stops only what uses it and says so (until now a wrong `"masterParameterFile"` stopped the whole link); it never falls back to
+  Studio's setting quietly.
+- **No Studio sign-in for them,** as for Test connection: they're no project's data (step 8). They need the database password like any
+  connection: on a PC that doesn't have it yet, the Families tab offers **Enter the database password…**, which asks as Test connection does.
+- **When they're read:** the Families tab, with each reading of the folders (opening it, Refresh); Check parameters, with the parameters. A
+  database that doesn't answer is said in the tab, and Refresh tries again. It takes as long as the link's other reads to say so (up to
+  30 seconds, while the tab says it's reading).
+- **Where from:** the line under the tab's summary says "Folder set in Studio: <folder>" or "Folder set in this computer's connection
+  file: <folder>".
+- **Not part of it:** changing the settings from Revit (Studio's admins do that); Studio's other settings.
+- **Tests:** the rules above (stored, blank, missing; LocalDB and office; the PC's own line, right and wrong; the shipped file without either
+  line) and the tab's texts; over LocalDB (Yehia runs those): the view on a stand-in `dbo.AppSettings`, also read with only the `revit` grant,
+  and over dev MH_Database, that Studio's two paths lead to its folder and master file.
+- **What's built:** in the library, `Studio\` (`StudioPaths`: which path counts, and Studio's defaults) and `ILinkDatabase.GetStudioSettings`
+  over `revit.StudioSettings`; the connection file's two lines as overrides, each with its own problem. In 2027, the Families tab reads through
+  `Families\ProductFolders.cs` and offers **Enter the database password…**; Check parameters finds its master file on its background read.
+  The office's built-in connection file has neither line any more. The tests' copy of the views has `revit.StudioSettings` as asked for (Needs
+  item 8), word for word the database session's. 936 tests pass without LocalDB; 2027 compiles. Drawn off screen: the PC's line, Studio's
+  setting, no password (with the button), a database that can't be read, and Studio's default on LocalDB.
+- **Release:** only once `revit.StudioSettings` is in the office's database too. Without it the Families tab and Check parameters say
+  Studio's settings couldn't be read (the views are missing), as the office's built-in connection file names neither path any more.
+- **Order:** built on top of step 13, which isn't committed yet; once the view is in dev, both are installed and walked together.
+- **Walk** (dev, Revit 2027), after step 13's:
+  1. Families, with the PC's line: "Folder set in this computer's connection file: C:\Yehia\DatabaseFiles\Test share\…", 4 families in 3
+     products.
+  2. Take `"productFilesRoot"` and `"masterParameterFile"` out of `C:\ProgramData\MH\RevitTools\database.json`, then Refresh: "Folder set in
+     Studio: C:\Users\Y.Abdelazziz\AppData\Local\MH Database Studio\Development share\…", unless dev's Settings page has a folder saved.
+     Studio's five ACO_P folders there have no family, so the tab says no product folder has one yet.
+  3. In Studio (dev), Administration → Settings: the test share as the folder for product files, Save. In Revit, Refresh: the 4 families
+     again, "Folder set in Studio: C:\Yehia\DatabaseFiles\Test share\…". Put Studio's setting back afterwards.
+  4. Check parameters: as before. The master file now comes from Studio's setting; dev's default is the file the PC's line named.
+
+### 15. Compare with Excel in tabs
+Planned on 2026-12-05, built and installed the same day (Yehia: "Yes build them now"); walked and committed on 2026-12-08 (6897f9b). Yehia, 2026-12-05: "I need you to improve the compare with excel report, because when w
+have too much to report it gets cramped, are you able to make it a window [with multiple] tabs each reports on something, and gives rows
+of all the details in that report?"
+- **Why:** today every part of the comparison is a heading over a box of text, all in one long page. A part stops at 400 lines, and
+  values one side lacks are summed up per parameter ("Materialname: 38 materials, e.g. …"), so the details aren't there.
+- **The window:** the headline, the sources and the summary stay on top, as today. Under them:
+  - **On the left, a tab for each part that has something,** with its count, under three headings: Differences, Not compared (the
+    Excel reader's remarks) and By design. Down the side rather than across the top, as there can be over twenty and their names are
+    long. Short names with the count, e.g. "Object values that differ · 12".
+  - **On the right, the chosen part:** its sentence as today (e.g. "By design: fill patterns. The database holds them with the
+    material, and they're compared there.") and a table with every row. No limit of 400, no "e.g.": each value is a row of its own.
+  - **Columns by part,** for example:
+    - values that differ: Bauteil_ID (or Material-ID) · Parameter · Excel · Database;
+    - values only one side has: Bauteil_ID (or Material-ID) · Parameter · Excel (or Database);
+    - objects or materials only one side has: Bauteil_ID (or Material-ID) · Values;
+    - materials that differ: Material-ID · What (Materialname, Materialgruppe, the two fill patterns) · Excel · Database;
+    - parameters that Revit takes differently: Parameter · Excel · Database; filed under another set: In the Excel · In the database;
+    - given twice, and the remarks: one column, the sentence as today.
+  - **Over the table, Find:** only the rows that contain what's typed stay, e.g. BT-1101-01. A click on a column's heading sorts by it.
+  - **At the bottom:** Copy this table (with its headings, tab-separated, so it pastes into Excel as columns), Copy everything (every
+    part, one after the other, in the same form) and Close.
+- **What stays:** what's compared and how it's counted, so the headline's numbers are today's; it changes nothing in the model or the
+  database; it stays a dialog over Revit.
+- **Code:** the comparison's parts get their short names, columns and rows in the library, under tests (each part's rows, the copied
+  text, what Find keeps). The window draws them; it's drawn off screen with many rows and with none.
+- **Not part of it:** saving an Excel file (Copy this table pastes into one); showing a Bauteil_ID's elements in the model.
+- **What's built (2026-12-05):**
+  - **The library:** each part (`ComparisonSection`) has its tab's name, its heading (Differences, Not compared, By design), its
+    sentence, columns and rows (`ComparisonRow`); a value given twice is a row with its first and second value (`LoadedConflict`). The
+    columns are the plan's, with "What" for a material's field and Bauteil_ID or Material-ID first. Rows come in natural order
+    (BT-201-01 before BT-1101-01), and a heading sorts the same way (`ComparisonRowOrder`). Find keeps the rows with the text in any
+    cell, whatever the case. Copied text is tab-separated with Windows line ends; a cell with a tab, a line break or a quote is quoted
+    as Excel quotes it (`Checking\TabText`, shared with step 16). What's compared and counted, and so the headline, is as before.
+  - **The window:** the tabs down the left with their counts (grey for By design); on the right the part's sentence, Find, "3 of 12
+    rows" while Find keeps some, and the table; Copy this table (the rows shown), Copy everything, Close. With nothing to list it says
+    so instead.
+  - Under tests: every part's columns and rows, the copied text, what Find keeps, the sorting. Drawn off screen with 60 objects and 40
+    materials of made-up data, with Find, and with nothing to list. Fixed after drawing: a heading showed "Bauteil_ID" as "BauteilID"
+    (WPF takes "_" for a shortcut key there), Find shrank to its text, and the empty case kept a grey strip.
+- **Walk** (Revit 2027, with the workbook of P2's walk):
+  1. Compare with Excel: the tabs on the left under their three headings, each with its count; the headline as before.
+  2. Click through the tabs: every row is there. "Material values only in the Excel" has a row per value, no "e.g.".
+  3. Click a heading: the rows sort by it. Type BT-1101-01 into Find: only its rows stay.
+  4. Copy this table, paste into Excel: the columns land in columns. Copy everything: every part, one after the other.
+
+### 16. Replace's elements one by one in Revit
+Planned on 2026-12-05, built and installed the same day (Yehia: "Yes build them now"); walked and committed on 2026-12-08 (6897f9b). Yehia, 2026-12-05: "Would also be amazing if it reports the elements that gets offered as
+deleting them when using the check for parameters and can zoom into each of this elements in the revit view."
+- **Today** (step 4): when Revit can only delete a parameter together with other elements, Replace lists them (name, kind, where it is,
+  id, parameter) in a dialog that asks before anything goes. "Show them in a new view" makes a 3D view with only the model elements
+  among them and closes Check parameters. While the list is open, Revit can't be used, and it can't switch views.
+- **The change:** that button becomes **Go through them in Revit.** Check parameters closes, and a small window stays open beside
+  Revit with the same rows, a **Show** button on each, and **Copy the list** (tab-separated, pastes into Excel). Revit can be used
+  while it's open: orbit, select, open views. To replace, open Check parameters again, as today.
+- **Show** selects the element and zooms to it:
+  - a model element (a wall, a generic model): in the 3D view with only the listed model elements, "MH Replace - elements it would
+    delete", made as today when the window opens;
+  - an element that belongs to one view ("In view “…”", "In sheet “…”", such as a tag or a text): that view opens, zoomed to it;
+  - an element in a schedule ("In schedule “…”"), or a schedule or view itself: the schedule or view opens. Revit can't zoom inside a
+    schedule.
+  - A view filter, a view template or one of Revit's own records ("Not shown in any view") has no place in a view: no Show, and the
+    row says where to find it (a filter under View → Filters, a template under View → View Templates → Manage View Templates) or
+    that no view shows it.
+- **A row whose element is gone** (Replace deleted it, or someone did) says so when Show is clicked; with another model active, Show
+  says to switch back first.
+- **Code:** what each row offers and every word of it in the library, under tests; the window asks Revit through an external event, as
+  the pane does.
+- **To know first:** on 2026-11-23 none of the elements in Yehia's model could be shown in a view. If they all say "Not shown in any
+  view" under their names, they're Revit's own records, and the window can only list them; the grey line under each name tells.
+- **What's built (2026-12-05):**
+  - **In Replace's list,** "Show them in a new view" is now **Go through them in Revit,** always offered, with a line beside it saying
+    for how many elements Show can do something. The grey line under a name now also says where Revit lists a view filter ("Find it
+    under View → Filters"), a view template ("… View → View Templates → Manage View Templates") or a global parameter ("… Manage →
+    Global Parameters"); a view, schedule or sheet itself has none.
+  - **Then** Check parameters closes; the model elements get the 3D view "MH Replace - elements it would delete" as before, opened and
+    zoomed to them all; and the window **Elements Replace would delete** opens against Revit's right edge, so it doesn't cover the
+    middle of the view, where Show zooms to. It belongs to Revit's window, not modal. Its title says "would also delete": nothing went.
+  - **Each row:** the name and the line under it, the kind, the id, the parameter it goes with, and Show where there's something to
+    show: a model element in the 3D view (if someone deleted that view, Revit looks for one itself); an element of a view or a sheet in
+    that view, selected and zoomed to; an element of a schedule by opening the schedule; a view, schedule or sheet by opening it. A view
+    Revit can't open (a template, an internal one, a title block's revision schedule) gets no Show.
+  - **The line at the bottom** says what Show did ("Selected “Wand” (9001) and zoomed to it, in “Ebene 0”.") or why not: the model was
+    closed, another model is active ("Switch to “…” first"), the element or its view is gone, or Revit refused, with its reason. While
+    Revit is busy with a command or an edit, Show waits: "If nothing happens, finish or cancel what Revit is doing (Esc)."
+  - **Copy the list:** Element, Where, Kind, ID, Goes with, tab-separated. **Close** closes it. A new list closes the one before.
+  - **Code:** what Show does for each element (`DeletedElementShow`) and every word (`DeletedElementTexts`, `ParameterCheckTexts`) in
+    the library, under tests. `DeletionPreview` adds the view an element belongs to and whether it's a view Revit can open;
+    `DeletedElementShower` does Show in Revit; the window asks through an external event of its own ("MH Replace list", made in the
+    command, freed when the window closes).
+  - Drawn off screen: Replace's list with mixed elements and with none Show can find; the new window with seven kinds of rows, after a
+    Show, with 60 rows while Revit is busy, and with none Show can find.
+- **Also for the old names** (`PARAMETER_PREFIXES.md`, P4c, built 2026-12-05): Check parameters' **Delete old parameters** goes through
+  the same list and window, in its own words: the list "Delete old parameters", the window "Elements that would go with the old
+  parameters", the view "MH Delete old parameters - elements it would delete". So step 16 can be walked on a model 5.3.x imported into.
+- **Walk** (Revit 2027, on a model where Replace or Delete old parameters lists elements; since the prefixed names that's a model
+  5.3.x imported into, with Delete old parameters, see the status log, 2026-12-05):
+  1. Check parameters → Replace or Delete old parameters → the list → Go through them in Revit: Check parameters closes; the window
+     stays beside Revit, and Revit can be used.
+  2. Show on each row that has it: Revit selects the element and zooms to it, opening its view where it belongs to one. Rows without
+     Show say under their name where the element is.
+  3. Switch to another open model and click Show: the line says to switch back first.
+  4. Copy the list, paste into Excel: the columns land in columns.
+  5. Close the window, open Check parameters again: Replace, or Delete old parameters, works as before.
+- **What Revit makes of the rows no view shows** (Yehia, 2026-12-08: "those are not elements in the model, swchedules, views, psets
+  anything becuase we cannot inspect them, any idea what are they?"): "Not shown in any view" now goes on with what Revit itself
+  makes of the element: its class, its category, its workset in a workshared model, and the loaded family it goes with, e.g. "Not
+  shown in any view (Revit: Element, no category, workset “Family: Tür”, goes with family “Tür”)". Copy the list has it under
+  Where. The family is the one Revit would delete the element with (`GetDependentElements`), looked for only when a row has no
+  place, and for 5 seconds at most in a big model (the rows it didn't get to have no family). Likely they're Revit's own records of
+  the parameter, for instance in the families 5.3.x put the old parameters into; the next list tells.
+  - **Walk:** Delete old parameters on the model of 2026-12-05 → Go through them in Revit → the rows without Show say what Revit
+    makes of them → Copy the list and paste it into the chat.
+
+### 17. Revit's data types in the link (P8)
+Built on 2026-12-22 (Yehia: "The walk is done, commit and push and start building the database link part"), installed in 2027 and
+committed the same day ("Yes build and install and commit and push"). **Walked** on 2026-12-26 (Yehia: "The walks went fine"). The
+link's part of `PARAMETER_PREFIXES.md`'s P8: a parameter whose Datentyp names one of Revit's data types comes out the same from the
+database as from the workbook.
+- **The database** gives such a parameter's `Discipline` and `RevitDataType` ("Needs from the database", item 11). Both are NULL for
+  one of the list's codes, as `[double]`, and for those everything is as before. While no parameter names a type, Revit isn't even
+  asked for its types.
+- **What Revit makes of a name** is decided by the import's own code (`ListedTypes`, `RevitTypeCatalog`, `UnitSymbols`), with the
+  database's parameter as the sheet's row (`DatabaseTypes`, under tests). So a type Revit hasn't, as one added in Studio, or can't read
+  back is Allgemein / Text here too.
+- **Add** needed nothing new: the parameter comes from Studio's master file, with the type it has there.
+- **The pane's list and Apply** (`RevitValues`) go by the type the model's parameter has, as the import does, since the database may
+  name another by now (item 11). They take every unit Revit has for that type: a Scheinleistung in kVA, a Rohrdimension in mm. Until
+  now only lengths, areas, volumes, angles, forces and masses were converted, and a value of any other measure was listed under "Not
+  applied". One without an Einheit still is.
+- **Compare with Excel** gives the database's side the types the workbook's side gets (`DatabaseDefinitions`).
+- **The IFC's property set file** goes by the same types too, so it has the same lines as the import's. As only Revit knows its types,
+  it's now written once Revit is idle, no longer right after the read (`IfcPsetWriter`, under tests). Of several reads that wait for
+  that, only the newest is written. An IFC export opened right after signing in may still find the file before.
+- **A master file Revit can't open:** Add, Replace and Delete old parameters say so in plain words, with the file and Revit's own
+  message, and change nothing. One parameter of a type Revit can't read is enough for that (P8's guard).
+- **The pull kept on the PC** has a new layout (version 6), so the pane reads the database once anew after the install.
+- **Release:** the link reads both columns, so Studio's `20261222084615_AddRevitDataTypes` and
+  `20261222145236_RemoveUnreadableRevitDataTypes` have to be on CADSQL before it, on top of `AddRevitStudioSettings` and
+  `AddParameterPset`. Without the columns the pane says that the database's revit views don't match the add-in. Studio's release
+  checklist says so too: the add-in's package never goes out before Studio's release.
+- **Checks:** 1706 tests pass without LocalDB; 2024, 2026 and 2027 compile. Outside Revit, each of the 158 types in Studio's list was
+  run with each of its units, in a German and an English Revit: the link and the import choose the same type and unit every time. With
+  the walk's workbook as Studio hands it on, the database's IFC file has exactly the workbook's lines. Reviewed, nothing serious; two
+  points fixed: why a type became text is in the trace now, and a unit is compared in Unicode's composed form, as the import does. The
+  tests that need LocalDB, dev's among them, pass since 2026-12-26 (55; what was wrong with 20 of them is in that day's log).
+- **Studio's side of the walk,** tried by the database session on a throwaway copy of dev (2026-12-22): items 1 and 2 come out as below,
+  and after item 9 dev's master file is byte for byte the one it had until that day.
+- **Walk** (Revit 2027, after the install, on dev). It follows Studio's walk of its step 24: dev needs the Parameter dictionary of
+  "Planungsdatenbank - P8 test 2.xlsx" applied (item 4 there), and the usual workbook not imported again since. Studio's items 6 and 7
+  are this walk's 1 and 2, and its 9. The project is 1800-01 (Tunnel Hegne). The table under "The test copy" in `PARAMETER_PREFIXES.md`
+  has the ten parameters:
+  1. The master file with the new types: delete dev's,
+     `%LOCALAPPDATA%\MH Database Studio\Development share\PLDB\01.Datenbank\MH_Parameter.txt`, then Studio's Catalog → Parameters →
+     Revit file → Write to the share now: 116 parameters, none left out, none keeping another type. **Only ever dev's file:** the
+     office's must stay, as models and families have the types it had.
+  2. The value: in Studio give the project's BT-1101-01 the Durchmesser 33. Its Betonstahl 51 is there already.
+  3. A model linked to the project, the pane, Check now: at the bottom of the Changes tab "IFC PROPERTY SETS CHANGED · 2 PARAMETERS",
+     `BAU-KAT-Bauteilunternummer` (a Masse without an Einheit) and `BAU-SPE-Betonstahl Mat-Nr.` (kVA, which the IFC export has no type
+     for), both "no longer in a property set (was in Bauteilinformation)".
+  4. A new model with a Generic Model in it: link it to the project, Check parameters → Add. Under Manage → Project Parameters the ten
+     have the table's Discipline and Data type: Durchmesser is Piping / Pipe Size, Betonstahl Mat-Nr. Electrical / Apparent Power.
+  5. Type BT-1101-01 into the element's Bauteil_ID: the pane lists "33 m" and "51 kVA", and Bauteilunternummer under "Not applied".
+     Apply: Properties shows both, in the project's own units (33000 mm; kVA or VA).
+  6. Type another Betonstahl Mat-Nr. into the element: the pane lists it again, and Apply brings the 51 kVA back.
+  7. Compare with Excel, with the test copy: none of the ten is under "Parameters Revit takes differently", and neither value under
+     "Object values that differ".
+  8. A model with the parameters from before: they keep their types, and the values go in by those, 33 m into the Länge and 51 into
+     the text.
+  9. Back to normal: import the usual workbook's Parameter dictionary in Studio, then delete and write dev's master file as in 1; not
+     deleted, it keeps the new types of three parameters. The two parameters drop out of the pane's list, or after Done come as "now in
+     Bauteilinformation". Don't go on with the model of 4: its parameters keep the new types.
+
+### 18. The material into the families' bodies
+Planned on 2026-12-26 and **not built: Yehia decided the same day for the IFC alone.** The elements get their field "Material" filled in,
+as the link and the Excel import do it already, and the IFC export carries that field into the IFC. The families stay as they are. The
+export's part is the IFC session's, which has it since that day (see "For the IFC alone" below).
+
+The rest is kept for the case that the bodies need the material in Revit too, for the views or material take-offs. Then the try-out by
+hand comes first, then Yehia's OK. It began with the IFC session's request: Apply gives an element the material of its Bauteil_ID, and the
+family's body really takes it, so that the material's property sets arrive in the IFC.
+- **Why:** on 1800-01 (Tunnel Hegne) "Material" is only a project parameter. The about 350 SOFiSTiK families (Bodenplatte, Wand, Deckel,
+  one per block) have none of their own, so nothing in them follows what Apply sets, and their bodies stay without a material. Revit's IFC
+  exporter takes a Generic Model's material from its body: BT-1101-01's 71 elements go out as `<Unnamed>`, and the property sets of
+  13-Beton, C20/25 have nothing to go on (the IFC session's finding). BT-1101-01 is the only object with a material in dev so far, so for
+  now it's about its 71 families; the others follow as their objects get one.
+- **How the link notices it:** comparing the model, the pane also looks at the elements whose own "Material" is the database's already.
+  The body takes it when that material is among the element's (`GetMaterialIds`, which is quick). Only where it isn't are the solids
+  looked at: when one has no material, or only its category's, the family is offered. No family is opened for that, and nothing is noted
+  in the model: a family that SOFiSTiK or anyone else replaces is noticed the same way, and offered again. Reading solids is slow and the
+  pane compares after every change, so one element per type is enough, and an answer is kept until the element, its type or its family
+  changes.
+- **Where it's offered:**
+  - in the pane, in a section like the missing materials': "Material not in the body · 71 families", with the objects, Show, and **Put it
+    in…**
+  - right after Apply, which asks the same for the elements it was about. After "Not now" it's left to the section, and Apply doesn't ask
+    about those families again until the model is opened anew. What Apply wrote stays either way.
+  - What isn't to be offered again is kept in memory for each open model, also while another model is shown, as the look at the model's
+    name does it.
+- **It asks first,** with the number of families and the time: "Put the material into the bodies of 71 families? … About a minute; Revit
+  can't be used meanwhile." A small window shows how far it is, as in Update Family Files. Revit can't be used behind it, so nobody
+  changes or closes the model meanwhile. Cancel there stops after the family it's at: what's done stays, and the rest is offered again.
+  What came of it is said together with what Apply did, not in its place.
+- **What happens in each family:**
+  1. In a workshared model the family, its types and its elements are borrowed first, as Apply does it. With worksets closed nothing is
+     done at all, as in Delete old parameters: the values of the elements in them couldn't be kept.
+  2. It's opened, as Delete old parameters does it (P4c in `PARAMETER_PREFIXES.md`).
+  3. Its bodies are its solid forms. Only those without a material that follow no parameter are linked.
+  4. They're linked to the parameter Apply sets on the element. If the family doesn't have that one, it gets it as an instance parameter:
+     the model's own, by its GUID and name, whatever GUID the model's "Material" has. With another GUID the element would have two, and
+     Apply takes the first it finds. Revit takes it only from a shared parameter file, so a throwaway one is made for it, and the user's
+     own is set again afterwards.
+  5. It's loaded back. The types keep the values they have in the model, and each element gets its Material back as it was.
+  6. It counts as done only when the body has the material then, by the same test as the noticing. If only some of its bodies take it,
+     that stays, and the others are named.
+- **Left alone:** a body that has a material or follows a parameter, as in the Deckel model; voids; elements whose object has no material
+  in the database; walls, floors and the like, whose materials are in their types. Elements without a "Material" of their own, because the
+  model has none for them or only their type has it, stay under "Not applied" as today.
+- **Under "Not applied", with the reason:**
+  - Not offered again until the family changes or the model is opened anew: an in-place family, or one Revit doesn't let anyone edit; a
+    family with no solid form to link, such as an import; a body that takes no link, that follows an empty parameter, or that sits in a
+    family inside the family; a "Material" that isn't a shared parameter; whatever else Revit says.
+  - Looked at again with every comparison, as it can pass: a family someone else has, or that's newer in the central model; closed
+    worksets; a family that's open in the Family Editor.
+  - A family that fails stays as it was, and the others still go.
+- **Undo:** each family is a step of its own, as in Delete old parameters, called "MH database: …" like Apply's, so the pane knows its
+  own. Revit's Undo list takes several back at once. One step for all would need a group around the whole run: a fault would take every
+  family back with it, and Revit may not close the families inside one.
+- **Time:** Delete old parameters took 59 seconds for 71 families on 2026-12-26 (from Revit's journal). So about a minute here, and about
+  five for all 350.
+- **What people will see:** the bodies get the material's look and patterns in the views, and Revit's material take-offs count them.
+- **What it changes in the rules:** until now the link adds no parameters and touches no families in Apply (steps 6 and 11). This would be
+  the one exception, and only after asking.
+- **Delete old parameters leaves it alone:** none of the database's parameters is called "Material".
+- **Not part of it: the Excel import.** Its `MaterialAssignment` sets the same parameter and has the same gap, in all three years. The
+  part that changes the families is written so that the import could take it over (C# 7.3, nothing of the link's in it). Yehia decides
+  that, best after this walk.
+- **In code** (planned): in the library, under tests, which families are offered, which bodies are linked, the reasons, the time and the
+  words. In 2027, the look at an element's solids, the memory for each open model, the section and the small window. The change in one
+  family and the throwaway parameter file go to `Helpers`, where the Excel import has its own opening and loading back
+  (`PreviousParameters.cs`). Opening a family, loading it back, putting values back and closing it come out of `FamilyParameterCleaner`
+  into a class both use. What's in the throwaway file is read afresh for each family.
+- **What only Revit can show:**
+  1. whether SOFiSTiK's bodies take the link at all. A form or a free form should; a DirectShape doesn't, says Revit's API forum. The
+     try-out tells.
+  2. whether the API links it without the fault Autodesk had noted for it (REVIT-79279: refused while the family's parameter has no
+     value). Then it gets a value for the moment of linking. That's out again before the family is loaded back, or it isn't loaded back:
+     an element without a Material would take it over.
+  3. how long the look takes with all 350 families, and what Revit reports for a body that only has its category's material.
+- **SOFiSTiK's update can't be tried on this PC,** as SOFiSTiK isn't installed here. A colleague who has it can: see the try-out.
+- **If the bodies don't take the link:** the material itself could go into the body, and a new one in the database would mean opening the
+  family again. Or the IFC alone, the simpler way.
+- **For the IFC alone there's a simpler way** (found on 2026-12-26 in the code of the IFC exporter that comes with Revit 2024, 2026 and
+  2027, `Revit.IFC.Export.dll`; not tried in Revit). It reads a text on the element, `IfcSingleMaterialOverride`: when that's the exact
+  name of one of the model's materials, the element's body gets that material in the IFC, whatever the body itself has. The element's own
+  "Material" isn't read once it has a body. So the export could write the name of each element's Material into that text while it runs,
+  where the body has none, and take it out again before it saves its change, as it does with its property sets in 2027. The materials'
+  values go along already: the export sends those of every material in the model.
+  - **For it:** no family is opened or changed, nothing has to be put in again after SOFiSTiK, and it works for a body that takes no link,
+    too. It also covers the materials the Excel import sets, as the export only reads the element's Material.
+  - **Against it:** in Revit the body stays without the material: the views don't show it, and material take-offs don't count it.
+  - It's the IFC session's to build. It has it since 2026-12-26, with a second way to choose from: its own worker gives the elements that
+    are `<Unnamed>` their material after Revit's export, and nothing in the model changes.
+- **Try-out of the simpler way** (3 minutes, on the same model, which isn't saved):
+  1. Manage → Project Parameters → a new one: a project parameter called `IfcSingleMaterialOverride`, Text, Instance, for Generic Models.
+  2. Select a block of BT-1101-01 and type `13-Beton, C20/25` into it, exactly as the material is called in Revit.
+  3. Export the IFC as usual. In BIMcollab Zoom that block's Material tab shows 13-Beton, C20/25 with its property sets.
+  4. Close the model without saving.
+- **Try-out by hand** (5 minutes, Revit 2027, before anything is built). For it there's `C:\Yehia\DatabaseFiles\Material 1800-01.txt`, a
+  shared parameter file with nothing but the model's "Material":
+  1. Open 1800-01.Tunnel Hegne.rvt, and don't save it at the end. Manage → Shared Parameters: remember the file that's set, then Browse to
+     the one above.
+  2. Select one Bodenplatte of BT-1101-01 → Edit Family.
+  3. Select its body. In Properties, at the end of the row Material, the small button (Associate Family Parameter) → add a new parameter →
+     Shared parameter → Select… → Material; Instance; OK. **No such row, or a grey button: the body doesn't take it.** Then it's enough to
+     know what Properties calls the body at the top.
+  4. Load it into the project: "Overwrite the existing version".
+  5. The element has one Material in Properties, not two, and it's still 13-Beton, C20/25. In a shaded view the body looks like it.
+  6. Export the IFC as usual. In BIMcollab Zoom that block's Material tab shows 13-Beton, C20/25 with its property sets.
+  7. Set the shared parameter file from before again, and close the model without saving.
+- **The same with SOFiSTiK** (a colleague, in the Revit version they work in, on a copy of a model): 1 to 5, save the copy, change
+  something that makes SOFiSTiK update that block. Is the body still linked? Do the element's Material and Bauteil_ID still stand? Not
+  still linked is no obstacle: then it's offered again.
+- **Walk** (once it's built; Revit 2027, dev, 1800-01):
+  1. The pane shows "Material not in the body · 71 families" by itself, as BT-1101-01 has its material since the last Apply. Show selects
+     its elements. Working in the model feels as quick as before.
+  2. Put it in…, then Cancel: nothing happens. Again, Put it in, and Cancel in the small window after a few: the section has that many
+     fewer. Again, to the end: the section is gone.
+  3. One of the elements: one Material in Properties, and the body looks like it. Edit Family: the body's Material follows "Material".
+  4. Ctrl+Z takes the last family back, and it's offered again. Ctrl+Y.
+  5. In Studio, give BT-1101-01 another material the model has. Apply: the bodies change with it, and nothing is asked.
+  6. Take the link out of one family by hand (Associate Family Parameter → none) and load it back: one family is offered again. That's
+     what a SOFiSTiK update would look like.
+  7. A model whose bodies have a material (the Deckel model): nothing is offered.
+  8. The IFC: export it and select a block of BT-1101-01 in BIMcollab Zoom: the Material tab shows 13-Beton, C20/25 with its property
+     sets.
+
 ### After step 11: the final product as the latest commit
 Done on 2026-12-01 (Yehia: "Yes, merge"): master is the merge of `database-link` and `release-5.3.0`. Yehia, 2026-11-25: "Onnce we finalize step 11, we wanna have a commit of the database-link merged with the release-5.3 so that we have
 the final product as the latest commit".
@@ -797,10 +1266,10 @@ the final product as the latest commit".
 - filling new elements as soon as their Bauteil_ID is typed (`Updaters\ElementUpdater.cs` still keys by
   Bauteilnummer1 and shows debug dialogs)
 - German UI
-- a family browser in the pane (below)
+- a family browser in the pane: step 13 starts it; what isn't in it is noted below
 
 ### Noted for later: a family browser in the pane
-Yehia, 2026-11-26: "We wanna plan a feature but we are only going to note it down and not develop it now, in the pane we should have a tab
+Step 13 (2026-12-01) starts it with Studio's product folders; what isn't in it stays here for later. Yehia, 2026-11-26: "We wanna plan a feature but we are only going to note it down and not develop it now, in the pane we should have a tab
 that takes us to a window which lists family files that can be improted directly into the revit view". Noted only; nothing is planned in
 detail or built.
 - **It's possible,** with what Revit's API has had since 2013 (Revit's own notes, checked in 2027's RevitAPI.xml and RevitAPIUI.xml):
@@ -995,11 +1464,24 @@ change `revit.ObjectValues` only, whose six columns stay. Not in dev and not com
   are the same; with the steel's Güte set to B500A, Betonstahl Güte is listed. 1761 → Products → Add product → Pfuhler Rinne, then ET-2101-01 → Products
   → Add → Pfuhler Rinne lists its product values.
 
+**Studio's two paths (2026-12-01),** `revit.StudioSettings`, from the Studio migration `20261201123942_AddRevitStudioSettings` (ProjectsApp, the
+add-in's step 14). In dev MH_Database since 2026-12-01 (dev has 38 migrations now); not committed there yet, and it goes out with the next Studio
+release, like the others. Details: REVIT_LINK.md, "Studio's two paths (the add-in's step 14)".
+- **It's what item 8 asks for,** word for word the tests' copy. No other view, procedure, grant or data changed; its Down drops the view.
+- Always one row. Both columns nvarchar(max), exactly as stored: nothing trimmed, a blank one stays blank, NULL without a row or for a stored NULL.
+  `[Key]` is the table's primary key.
+- **Dev's Settings page stores neither path,** so on dev the view gives NULL and NULL, and the add-in takes Studio's development share. Studio's page
+  saves a path trimmed, and saves nothing for one left at its default, so NULL is the usual case.
+- Studio's defaults and its LocalDB rule are as the add-in has them. The database session says so, through Yehia, whenever the keys, the defaults or
+  the LocalDB rule change; a Studio test fails if the keys drift away from the view's.
+- `Test-RevitLogin.ps1` checks the view too, and that the login can't read `dbo.AppSettings`; `Get-ServerFacts.ps1` checks the migration.
+
 ## Needs from the database
 
 *Final version, 2026-11-19. Items 1, 2 and 3 are built and the questions are answered (see "What the
 database session built"). Item 4 is prepared and waits for CADSQL (2026-11-24), item 5 isn't wanted for now, item 6 is built
-and in dev (2026-11-24), and so is item 7 (2026-11-25).*
+and in dev (2026-11-24), and so are item 7 (2026-11-25) and item 8 (2026-12-01). Item 9 (2026-12-05) waits for P4's install.
+Item 10 is done (2026-12-05). Item 11 (asked on 2026-12-19, corrected on 2026-12-22) is in dev, and the link reads it since step 17.*
 
 **What the link needs, in order**
 1. **Now: the `revit` views.** The SQL is ready in the add-in repo (branch `database-link`):
@@ -1086,6 +1568,70 @@ and in dev (2026-11-24), and so is item 7 (2026-11-25).*
    - **Please say** whether these are the right fields, the migration's name, and what dev's 1761 has to walk with: how many materials have a
      Materialnummer2, a Materialname2, a Bezeichnung, a Bemerkung and a Materialnorm, and whether a Bemerkung has several lines. The workbook has 38,
      38, 15, 16 and 23.
+8. **For step 14 (asked for and built on 2026-12-01): `revit.StudioSettings`,** the two paths of Studio's Settings page, so the add-in follows them.
+   In a migration of its own; no other view, procedure or grant changes.
+
+   | Column | |
+   |---|---|
+   | ProductFilesRoot | the `Value` of `dbo.AppSettings` for the key `ProductFilesRoot` (`AppSettingKeys.ProductFilesRoot`); NULL without a row |
+   | RevitSharedParameterFile | the same for `RevitSharedParameterFile` |
+
+   - **Always one row,** also with no setting stored.
+   - **As stored:** the add-in trims them, and fills in Studio's defaults for NULL or blank as `AppSettingsSnapshot.From` with
+     `AppSettingsService.DefaultsFor` does (on LocalDB the development share, else the office's). **Please say** whenever those defaults
+     or keys change.
+   - **No other key:** the add-in's login sees only these two of `dbo.AppSettings`.
+   - **No new grant:** the role's SELECT on schema `revit` covers it. `$RevitViews` in `RevitLogin\_RevitLogin.ps1` and Studio's
+     `RevitViewsTests` get it too.
+   - **Please test** no row, a stored path, a blank one, reading it as a user with only the `revit` grant, and the migration's Down.
+   - **Please say** the migration's name, the view as built, whether it's in dev, and whether dev's Settings page has either path stored.
+9. **After P4 is installed (PARAMETER_PREFIXES.md, 2026-12-05): `revit.Parameters`' Target can go.** The add-in no longer reads
+   it: a parameter goes on materials, on elements or on both by its rows in `revit.ParameterCategories` (OST_Materials: on
+   materials; any other category: on elements). The link isn't released yet, so once Yehia has installed P4's build no PC reads
+   Target. Nothing else changes; the tests' copy (`RevitViews.sql`) drops it in the same step.
+10. **For P6 (PARAMETER_PREFIXES.md; asked on 2026-12-05, the prompt through Yehia): `revit.Parameters.Pset`,** each
+   parameter's Pset from column Q of the Parameterliste as it is today, trimmed, NULL when empty. The link writes the IFC export's
+   Pset file from it, as the Excel import does from the workbook. A row that breaks the Pset rules is listed in Studio's preview
+   and kept; the link leaves the second of a clash out of the file, as the import does.
+   **Done** (the database session, 2026-12-05; ProjectsApp 3da2724, `20261205104219_AddParameterPset`, in dev, walked by Yehia):
+   `Pset`, and the Parameter-ID beside it as `Code` (`nvarchar(5)`). Read the rows `ORDER BY Code`, the sheet's order: of two rows
+   with the same name the first keeps it, and a later ParameterId says nothing about the Parameter-ID. On dev 110 of the 116 rows
+   have a Pset; the 6 without are the rows the import leaves out. Studio doesn't write a Pset file. The link reads both since P6
+   (built 2026-12-05), so `AddParameterPset` has to be on CADSQL before the link's release.
+11. **For P8 (PARAMETER_PREFIXES.md; asked on 2026-12-19, corrected on 2026-12-22, the prompts through Yehia): each parameter's
+   Disziplin, and Revit's data type from its Datentyp.** There's no Parametertyp any more. The Revit block's Datentyp has the name
+   of one of Revit's data types ("Apparent Power", "Länge") or one of the list's codes (`[double]`), and a new column Disziplin the
+   discipline, empty for Allgemein; both in English or German.
+   - In `revit.Parameters`, the Disziplin and Revit's data type as the sheet has them, NULL for a row with a code, so the link can
+     make and fill these parameters as the import does. `DataType` and `Unit` stay as they are.
+   - In the master shared parameter file, the DATATYPE Revit itself writes for the type, and TEXT for one Revit hasn't under its
+     Disziplin, as the import makes it. One GUID with two types clashes where a family and a project meet.
+   - In Studio, on Yehia's word: a table of data types, each linked with its discipline, which the app can extend; and a parameter's
+     data type field offers the types of the discipline chosen.
+   - Without Revit's names in the sheet, today's rule from O and P stays.
+
+   **In dev since 2026-12-22** (`20261222084615_AddRevitDataTypes`; walked in Studio by Yehia and committed there the same day, ac94609):
+   `revit.Parameters` has two columns more, `Discipline` and `RevitDataType`, both `nvarchar(100)`. The other eleven are as they were.
+   - Both NULL for one of the list's codes: `DataType` and `Unit` decide, as before. On dev 115 of the 116 rows are so until a workbook
+     that names Revit's data types is imported there.
+   - Otherwise always Revit's German names, whichever language the sheet has: `Elektro` and `Scheinleistung`. A type Revit hasn't
+     under its Disziplin comes as `Allgemein` and `Text`, as the import makes it.
+   - A data type added in Studio has its own name there, which Revit doesn't know: Allgemein / Text for the link.
+   - The master file has Revit's code for each of the 152 data types in the database, all read back by Revit 2027. It began with 19; the
+     rest came with the walk of P8's guard the same day. The eight types Revit 2027 can't read back are out of the database since then
+     (`20261222145236_RemoveUnreadableRevitDataTypes`), and the six that only 2027 has aren't in it: a sheet that names one of them gets
+     Allgemein / Text, listed in Studio. They may come in now (below): the database session has their codes since 2026-12-24, and says
+     when its migration is in dev.
+   - **The view and the master file can name different types.** The view says what the dictionary has now; the file keeps the DATATYPE a
+     parameter got first, as Revit can't change it. Dev has one such case: `MAT-BET-Herstellung` is Allgemein / Text in the view and
+     `ELECTRICAL_APPARENT_POWER` in dev's file, which was deleted and written anew at 13:12 that day while the parameter had that type.
+   - The database session says so before either column changes.
+   - **Only Revit 2027 counts for the database, for now** (Yehia to the database session, 2026-12-23: "Ignore revit 2024 and 2026, the
+     office won't use the database for any of these old models, at least for now"). So the office's release doesn't wait for the 135 codes
+     that Revit 2024 and 2026 haven't read. They're due before one of the two gets the database (PARAMETER_PREFIXES.md, "Open").
+
+   **The link reads both since step 17** (2026-12-22), so both migrations have to be on CADSQL before the link's release. The tests' copy
+   of the views follows them.
 
 Step 3 (linking a model to its project) needs only `revit.Projects`. It can start once the views exist
 in dev MH_Database.
@@ -1101,7 +1647,7 @@ first. Making the views SCHEMABINDING would do the same job more bluntly.
 | View | One row is | Columns |
 |---|---|---|
 | `revit.Projects` | one project | ProjectId, ProjectNumber, ProjectSubNumber, Name |
-| `revit.Parameters` | one dictionary parameter that goes to Revit (one that has a RevitCategory) | ParameterId, Guid (NULL until the dictionary has it), RevitName, SetCode, GroupCode, Name, DataType, Unit (NULL for none), Target (Object or Material) |
+| `revit.Parameters` | one dictionary parameter that goes to Revit (one that has a RevitCategory and, since Studio's step 22, a RevitName) | ParameterId, Guid (NULL until the dictionary has it), RevitName (its set, group and name, e.g. BAU-GEO-Dicke; Bauteil_ID as it is), SetCode, GroupCode, Name, DataType, Unit (NULL for none), Code (the Parameter-ID, e.g. 00025; read since P6, item 10), Pset (NULL for none; read since P6), Discipline and RevitDataType (Revit's data type and its discipline, by Revit's German names; both NULL for one of the list's codes; read since step 17, item 11), Target (Object or Material; no longer read since P4, item 9) |
 | `revit.ParameterCategories` | one parameter on one Revit category | ParameterId, Category (Revit's BuiltInCategory name, e.g. OST_GenericModel) |
 | `revit.ObjectValues` | one value on one object of a project | ProjectId, BauteilId, ParameterId, Value, ChangedAtUtc, ChangedBy |
 | `revit.Materials` | one material of a project | ProjectId, MaterialId, MaterialName, MaterialGroupCode, MaterialGroup, SurfacePattern, CutPattern |
@@ -1854,3 +2400,154 @@ Still open:
   `release-5.3.0` (c4df996, the released 5.3.1.0), pushed. The one conflict, in 2027's `Helpers\SeedProjectElementsParameters.cs`, took
   `database-link`'s version, so master's files are `database-link`'s exactly: the released 5.3.1.0 in all three years, and the link in 2027.
   `release-5.3.0` stays at c4df996, for a fix without the link. It isn't a release.
+- **2026-12-01, step 13 planned** (the Families tab; Yehia: "prepare it as a second tab maybe in the pane"), and the test share made under
+  `C:\Yehia\DatabaseFiles\Test share`, with `"productFilesRoot"` in the PC's own connection file pointing at it.
+- **2026-12-01, step 13 built** (not walked, not committed): the Families tab, the library's `Families\` and `"productFilesRoot"`, 896 tests
+  pass without LocalDB, 2027 compiles. A review found nothing critical; taken up: a wrong `"productFilesRoot"` no longer costs the link, a
+  press from before can't start a drag, links to folders are followed, "file gone" only when it is. The tab's bold header had carried into
+  everything in the tab; fixed after drawing it.
+- **2026-12-01, step 14 planned** (Yehia: "Yes, from Studio"): the folder for product files and the master parameter file from Studio's
+  Settings page (`revit.StudioSettings`, Needs item 8), the connection file's two lines only to override them on one PC. Waits for Yehia's
+  OK and the view.
+- **2026-12-01, step 14 built** (Yehia: "Yes, build it"; not walked, not committed): `Studio\StudioPaths` with Studio's defaults, the view
+  read, the connection file's two lines as overrides (a wrong `"masterParameterFile"` no longer stops the link), the office's built-in file
+  without them, the Families tab's password button, Check parameters' master file. 2027 compiles, the tab drawn off screen in five states.
+  A review found nothing critical; taken up: a master file path that isn't a full path is said as such, a read asked for while one is on
+  runs after it, tests for a blank line and a view without a row. The release has to wait for the view in the office's database. The walk
+  waits for the view in dev.
+- **2026-12-01, steps 13 and 14 installed** (Yehia: "Yes, install"): both add-in folders hold the build, all 58 files the same.
+- **2026-12-01, `revit.StudioSettings` in dev** (the database session's answer to item 8, which Yehia brought): migration
+  `20261201123942_AddRevitStudioSettings`, the view word for word as asked for and as the tests' copy has it. Dev's Settings page stores neither
+  path. Not committed in ProjectsApp yet; it goes out with the next Studio release.
+- **2026-12-01, steps 13 and 14 walked and committed** (Yehia: "Perfect, everything works fine", then "commit and push"), with the 49 tests that
+  need LocalDB passing in a normal PowerShell window ("total: 49, failed: 0, succeeded: 49"). One commit for both, as step 14 changed step 13's
+  files; pushed on `database-link`. Master stays at the merge of 2026-12-01. The link isn't released: that waits for the Studio release that
+  brings `revit.StudioSettings` to the office's database, besides what step 9 waits for.
+- **2026-12-02, prefixed parameter names planned** (Yehia's answers to nine questions): every Revit name becomes
+  `<Pset-ID>-<Parametergruppen-ID>-<Parametername>`, made from the Parameterliste, with new GUIDs, and the IFC gets the plain names through Psets. The
+  plan for this session, the database session and the IFC custom export is `PARAMETER_PREFIXES.md`; the link's part is its step P4. Yehia OK'd it the
+  same day (GUIDs made from the names); nothing built yet.
+- **2026-12-05, steps 15 and 16 planned and built** (Yehia: "Yes build them now"; not installed, walked or committed): Compare with Excel in
+  tabs, with a row per difference; Replace's elements one by one in a window beside Revit, with Show. 1258 tests pass without LocalDB;
+  2024, 2026 and 2027 compile; both windows drawn off screen. The tab-separated copy is one helper for both (`Checking\TabText`). A review
+  found nothing serious; taken up: if the list fails to open, Check parameters says so instead of failing (Revit would then undo the
+  whole command, an Add before it too), and the list stays on the screens when Revit is on one left of the main one. Left as it is: a
+  copied cell that starts with "=" becomes a formula in Excel (the values are the office's own).
+- **2026-12-05, P4, its hint and steps 15 and 16 installed** (Yehia: "Yes revit is closed"): both add-in folders hold the build, all 58
+  files the same as `bin\Debug`. Not walked or committed.
+- **2026-12-05, step 16 can't be reached** (Yehia: "Step16 isnt there, theres no replace in the check parameters window"). It's installed:
+  both add-in folders are still the same as the build. Replace only shows when the model has a database parameter's exact Revit name with
+  another GUID, or not shared. Since the prefixed names a model has none: its old parameters have the plain names (they get the old-names
+  hint), the Excel import's new ones have the database's GUIDs, and Bauteil_ID is never replaced. So no Replace, and no list. Walking
+  step 16 takes a test project with such a parameter, and Revit has to delete other elements with it; on 2026-11-23 those were records no
+  view shows. How to go on is Yehia's call.
+- **2026-12-05, step 16 by deleting the old names** (Yehia: "…so we can make the link delete old parameters and go through the same window
+  and logic as step 16 so we can test step 16?", then "Yes, build it"). Check parameters gets **Delete old parameters** beside the old-names
+  hint: the model's own project parameters with 5.3.x's names go the way Replace's old ones go, through step 16's list; then Add and Apply.
+  `PARAMETER_PREFIXES.md`, P4c. 1276 tests pass without LocalDB; 2024, 2026 and 2027 compile; reviewed; not installed yet. Step 16 shows
+  only if Revit deletes other elements with them; if none, there's no list to walk. From the review, for Replace too: Revit's answer to
+  each swap's commit is checked, and a failed read of the model after Add or Replace no longer reads as the change failing.
+- **2026-12-05, the Pset in the database** (the database session, through Yehia): "Needs from the database", item 10, is done:
+  `revit.Parameters` gives `Pset` and the Parameter-ID as `Code` (ProjectsApp 3da2724, in dev). The link reads the views by column name,
+  so nothing breaks; P6 is what reads them (`PARAMETER_PREFIXES.md`). Yehia asked whether the link or the IFC export should make the
+  database's Psets: recommended the link, into a file of its own, with the IFC export's Property sets tab choosing the file (the prompt
+  for the IFC session is drafted). He also asked for P4c to delete the families' old parameters too: planned there, waiting for his OK.
+- **2026-12-05, the families' old parameters and P6 built** (Yehia: "Build both now"; not installed, walked or committed;
+  `PARAMETER_PREFIXES.md`): Delete old parameters also cleans the families that have 5.3.x's names, after the model's, each family
+  opened, cleaned and loaded back keeping the project's type values, its own Undo step. The pane writes `MH IFC Psets (database).txt`
+  for the IFC export at each new read of the database, when its property sets change. The link now reads `Code` and `Pset` (item 10),
+  so Studio's `AddParameterPset` has to be on CADSQL before the link's release. The pull kept on the PC is version 5, so the pane reads
+  the database anew once after the install. Reviewed, and its fixes in; 1302 tests pass without LocalDB; 2024, 2026 and 2027
+  compile.
+- **2026-12-06, the guard for the families' old parameters** (Yehia: "I want you to add a guard but don't skip those parameters, the
+  guard should instead simply rename the family parameter and retain the value"; `PARAMETER_PREFIXES.md`, "P4c: families too"): an
+  old parameter a family uses itself (a formula, a dimension, a nested element's link) becomes the family's own "… Familie", no
+  longer shared, and the model's values are put back on it in the family's Undo step. Reviewed, and its fixes in; 1328 tests pass
+  without LocalDB; 2024, 2026 and 2027 compile. Installed in 2027 with P4c and P6 (58 files in each add-in folder, checked). Not
+  walked or committed. The IFC session's two sources (its I8) came through Yehia; its question, whether the
+  link converts old names, is answered in a reply drafted for it (no: it deletes them, then Add and Apply).
+- **2026-12-06, the guard with the database's names** (Yehia: "Pleas just make it rename it to the parameter name with prefix"): a
+  family's used old parameter becomes the database's parameter of its name, shared with the database's GUID from the master file's
+  copy ("Länge" to "PRI-ABM-Länge"), instead of "… Familie"; its values are put back by that GUID. Where it can't (the family has
+  the new one already, another kind of value, the model's binding of the other of instance and type, several of that name in the
+  database), it stays and the banner says why. Reviewed, and its fixes in; 1335 tests pass without LocalDB; 2027 compiles. Not
+  installed, walked or committed; the IFC reply corrected to match.
+- **2026-12-06, the IFC property sets' changes in the pane** (Yehia: "a section that gives feedback of the Pset, if the Pset has
+  changed for some parameters, it states them"; `PARAMETER_PREFIXES.md`, "P6: what's built"): when the pane writes `MH IFC Psets
+  (database).txt` anew, a section at the bottom of the Changes tab lists each parameter whose property set changed against the
+  file before ("Bauteilinformation → Geometrie", "now in Geometrie", "no longer in a property set (was in …)"), with when it was
+  written, until a new file changes any again. Reviewed, nothing important; 1347 tests pass without LocalDB; 2027 compiles,
+  nothing deployed (Yehia: "I'll build and install"). Not walked or committed.
+- **2026-12-08, walked and committed** (Yehia: "Commit and push everything is walked and looks good"): steps 15 and 16 and
+  `PARAMETER_PREFIXES.md`'s P4, P4b, P4c with the families and their guard, and P6 with the list of the property sets' changes,
+  committed as 6897f9b and pushed on database-link; master stays 0cdb2be.
+- **2026-12-08, Done for the property sets' list** (Yehia: "include a check mark, that when pressed confirms that the user has
+  acknlowdged the changes, created the Psets in the IFC navigator window..upon pressing the check mark this should remove all the
+  summary of changes in the Pset window"; `PARAMETER_PREFIXES.md`, "Done"): a ✓ Done button under the list takes it off. Until
+  then a newer file's changes join the list instead of replacing it (a parameter moved back where it was drops out), and Done takes
+  off only the list on show. The list is still in Revit's memory only: closing Revit drops it, done or not. Reviewed, nothing
+  important; 1350 tests pass without LocalDB; 2027 compiles, nothing deployed. Not walked or committed.
+- **2026-12-08, linked by the model's name, and what Revit makes of the rows no view shows** (Yehia: "Can you make it so the loink
+  can search for the project number through the reit models own name?", "any idea what are they?", "Do the changes above and build
+  and install everything so I can try on one go"): step 3's "Linked by its name" and step 16's "What Revit makes of the rows no view
+  shows". Reviewed, and its fixes in (a template's "0001" says nothing of a project; a dotted date isn't a project number; a failed
+  read waits a minute; the family lookup stops after 5 seconds). 1433 tests pass without LocalDB; 2024, 2026 and 2027 compile.
+  Installed in 2027 with the Done button and `PARAMETER_PREFIXES.md`'s P7 (58 files in each add-in folder, checked against the
+  build). Not walked or committed.
+- **2026-12-08, the link by the model's name walked, and committed** (Yehia: "Perfect, works now", then "commit and push
+  afterwards"): step 3's "Linked by its name" walked with "1800-01.Tunnel Hegne.rvt", once Yehia had signed in. Committed on
+  database-link with the Done button, `PARAMETER_PREFIXES.md`'s P7 and step 16's "Revit: …", which aren't walked yet (863116d).
+- **2026-12-08, the pane's Sign in card for a model that isn't linked yet** (Yehia: "maybe add the sign in button to the pane too
+  so that people can sign in instead of pressing on link model, which will trigger the sign in window then takes you straight to
+  the linking window, this is where it got me"): step 3's "The pane's Sign in card". 1434 tests pass without LocalDB; 2027
+  compiles (2024 and 2026 don't use the library); nothing deployed. Committed on top of 863116d and pushed with it; not walked
+  (Yehia: "no need to walk this addition").
+- **2026-12-08, Link the model… picks the project from the model's name** (asked "Should Link the model… also pre-select the
+  project from the model's name?"; Yehia: "Yes, add it"): step 3's "Link the model… picks it too". 1445 tests pass without
+  LocalDB; 2027 compiles. Installed in 2027 with the Sign in card (Yehia: "build and install"; Revit closed; 58 files in each
+  add-in folder, checked against the build).
+- **2026-12-08, walked and committed** (Yehia: "works now, commit and push"): Link the model…'s pick from the model's name,
+  tried in the install with the Sign in card; committed and pushed on database-link after ba0926b. Master stays 0cdb2be.
+- **2026-12-19, asked: P8's Disziplin and Parametertyp** (PARAMETER_PREFIXES.md's P8, built in the Excel import the same day):
+  item 11 under "Needs from the database", with the prompt through Yehia. The link still takes each type from DataType and Unit.
+- **2026-12-22, item 11 corrected**, with a second prompt through Yehia, as he redesigned P8: no Parametertyp, Revit's data type in
+  the Datentyp instead, and a data type table in Studio by discipline. Compare with Excel goes by the types the workbook names; the
+  link itself is as before.
+- **2026-12-22, item 11 is in dev**, with 19 of Revit's codes in the master file (Yehia: "you can pass along the emessage to the
+  database session"). The database session's answer came directly. Nothing changed in the link.
+- **2026-12-22, 152 codes in the master file.** The walk of P8's guard named the eight types Revit 2027 can't read back. The database
+  session got them with the whole list, and took both into dev the same day (item 11).
+- **2026-12-22, step 17 built** (Yehia: "The walk is done, commit and push and start building the database link part"): the link's part
+  of P8. 1706 tests pass without LocalDB; 2024, 2026 and 2027 compile. Reviewed, its two points fixed. Later that day installed in 2027,
+  committed and pushed, before its walk (Yehia: "Yes build and install and commit and push").
+- **2026-12-24, only Revit 2027 counts for the database, for now** (Yehia's word of 2026-12-23, passed on by the database session; item
+  11). It asked whether step 17 is installed for the walk: it is, in 2027, and the files are still the build's. Nothing changed in the
+  link.
+- **2026-12-26, installed in 2027 again for the walk** (Yehia: "Anti virus deleted it, thats normal just build it again and tellme the
+  wlaks"). On 2026-12-24 G DATA had put the build's DLL and the one under `%APPDATA%` into quarantine; the one in ProgramData, which
+  Revit loads, was still there. The same code as on 2026-12-22 (c6099da); 58 files in each add-in folder, checked against the build.
+- **2026-12-26, step 17 walked** (Yehia: "The walks went fine"), in Revit 2027. Dev is back to normal after it: none of its 116
+  parameters names one of Revit's data types, and its master file, written anew at 14:25, has the walk's parameters as text, whole
+  numbers and lengths again. Revit 2024 and 2026 weren't part of it: neither has been opened since P8 came to them on 2026-12-22.
+- **2026-12-26, 20 of the 54 tests that need LocalDB failed, and it was the tests** (Yehia ran them: "if these are database errors we can
+  have teh database session work them out"). The database, its views and the link are right; the tests hadn't been run since
+  2026-12-01, and two things had changed since:
+  - 13 looked for dev's project as 1761-01 Ulm, which has been 1800-01 Tunnel Hegne since 2026-12-08. They go by its id now, as a
+    linked model does.
+  - 7 (`MaterialFieldsTests`) had parameters without a Revit name, and the views leave those out since Studio's step 22. They have
+    one now, and leaving one out is a case of its own.
+
+  Now all 55 pass, and the 1706 without LocalDB. They run from this session too now ("How the code is split" says how), so they don't
+  have to wait for Yehia any more. Reviewed, nothing serious. Only tests changed: nothing to install.
+- **2026-12-26, step 18 planned** (the IFC session's "Material into the families' bodies", through Yehia, whose idea it is). Read: how Apply sets
+  materials, how the clean-up opens and loads families, and Revit's documentation of the calls. SOFiSTiK isn't on this PC, so its
+  update waits for a colleague. Nothing is built; `C:\Yehia\DatabaseFiles\Material 1800-01.txt` is there for the try-out by hand.
+  A simpler way for the IFC alone turned up in the code of Revit's own exporter (`IfcSingleMaterialOverride`), so Yehia decides first
+  which it is. The families' way was checked against the code and Revit's documentation the same day; the eight findings are in the
+  step. The largest: elements' values with closed worksets, what isn't offered again, a window nobody can work behind, and undo per
+  family instead of one step for all.
+- **2026-12-26, step 18 not built: the fix goes into the IFC export.** Yehia wants the field "Material" filled in by Bauteil_ID, as
+  Parameter Tools does it, and that field in the IFC with the material's parameters under it; he asked where it gets lost. His own test
+  that day shows it: in Revit "Material" of BodenplatteDBW-01-DBW-02 (1) holds 31-Beton, C35/45 (Revit's journal, 15:18 and 15:25; set by
+  the Excel import), and in the IFC of 15:22 the same element has `<Unnamed>`, like all 356. Revit's exporter reads the material from the
+  family's body, not from the field. The IFC session has this with two ways to solve it. Nothing changes in the link or the import.

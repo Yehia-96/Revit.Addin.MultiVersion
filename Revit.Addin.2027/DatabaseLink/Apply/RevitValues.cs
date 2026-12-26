@@ -2,6 +2,7 @@ using Autodesk.Revit.DB;
 using MH.RevitTools.Database.Changes;
 using MH.RevitTools.Database.Link;
 using Revit.Addin._2027.Services;
+using Revit.Addin._2027.Services.Planungsdatenbank;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -11,11 +12,10 @@ namespace Revit.Addin._2027.DatabaseLink.Apply
     /// <summary>
     /// The database's values in Revit's form, and how the model's compare with them. The pane's list and Apply
     /// both ask here, so what's listed is what gets written. Parameters are found by GUID, never by name.
-    /// Numbers are converted the way the Excel route converts them
-    /// (<see cref="ParamMetaData.ConvertValue(Document, ForgeTypeId, string, string)"/>), from the database's unit
-    /// into Revit's, so 0.3 m and 300 mm are the same value. A value Revit can't read is a problem the pane
-    /// names, never a stop. One instance per comparison or apply: it remembers elements and converted values, as
-    /// many elements share them. Only reads. API context.
+    /// Numbers are converted from the database's unit into Revit's, as the Excel import converts the workbook's, so 0.3 m
+    /// and 300 mm are the same value: any unit Revit has for the parameter's type (PARAMETER_PREFIXES.md, P8). A value Revit
+    /// can't read is a problem the pane names, never a stop. One instance per comparison or apply: it remembers elements,
+    /// units and converted values, as many elements share them. Only reads. API context.
     /// </summary>
     internal sealed class RevitValues
     {
@@ -27,6 +27,7 @@ namespace Revit.Addin._2027.DatabaseLink.Apply
         private readonly Dictionary<long, Element> _elements = new Dictionary<long, Element>();
         private readonly Dictionary<string, Tuple<ParameterValue, string>> _wanted =
             new Dictionary<string, Tuple<ParameterValue, string>>(StringComparer.Ordinal);
+        private readonly Dictionary<string, ForgeTypeId> _units = new Dictionary<string, ForgeTypeId>(StringComparer.Ordinal);
 
         public RevitValues(Document document)
         {
@@ -130,8 +131,8 @@ namespace Revit.Addin._2027.DatabaseLink.Apply
         }
 
         // The database writes numbers with a dot and nothing else; a comma would otherwise be read as a thousands
-        // separator ("0,3" as 3). And a measurement needs a unit Revit can convert it from: without one, the
-        // Excel route's conversion falls back on whatever unit the project displays.
+        // separator ("0,3" as 3). And a measurement needs a unit Revit can convert it from: without one, nothing says
+        // what the number means.
         private Tuple<ParameterValue, string> ConvertNumber(ForgeTypeId spec, string unit, string value)
         {
             double number;
@@ -139,17 +140,36 @@ namespace Revit.Addin._2027.DatabaseLink.Apply
                 || double.IsNaN(number) || double.IsInfinity(number))
                 return Misfit("\"" + value + "\" isn't a number");
 
-            if (spec != SpecTypeId.Number && UnitUtils.IsMeasurableSpec(spec))
-            {
-                ForgeTypeId sourceUnit = ParamMetaData.SourceUnit(unit);
-                if (sourceUnit == null || !UnitUtils.IsValidUnit(spec, sourceUnit))
-                    return Misfit(string.IsNullOrWhiteSpace(unit)
-                        ? "the database gives no unit for it"
-                        : "the database's unit (" + unit.Trim() + ") doesn't fit the parameter");
-            }
+            if (spec == SpecTypeId.Number)
+                return Fits(new DoubleParameterValue(number));
+            if (!UnitUtils.IsMeasurableSpec(spec))
+                return Misfit("\"" + value + "\" doesn't fit the parameter");
 
-            var measure = ParamMetaData.ConvertValue(_document, spec, value, unit) as DoubleParameterValue;
-            return measure == null ? Misfit("\"" + value + "\" doesn't fit the parameter") : Fits(measure);
+            ForgeTypeId from = UnitFor(spec, unit);
+            if (from == null)
+                return Misfit(UnitSymbols.HasUnit(unit)
+                    ? "the database's unit (" + unit.Trim() + ") doesn't fit the parameter"
+                    : "the database gives no unit for it");
+            return Fits(new DoubleParameterValue(UnitUtils.ConvertToInternalUnits(number, from)));
+        }
+
+        // Revit's unit for the database's: one of the workbook's own, as m, cm or kN, or else the one of the type's that shows it
+        // as its symbol, as kVA (P8). Null when the type has none.
+        private ForgeTypeId UnitFor(ForgeTypeId spec, string unit)
+        {
+            string key = spec.TypeId + "\u0001" + (unit ?? "");
+            ForgeTypeId found;
+            if (_units.TryGetValue(key, out found))
+                return found;
+
+            found = ParamMetaData.SourceUnit(unit);
+            if (found == null || !UnitUtils.IsValidUnit(spec, found))
+            {
+                RevitUnit shown = UnitSymbols.HasUnit(unit) ? UnitSymbols.Find(unit, RevitTypesFromRevit.UnitsOf(spec)) : null;
+                found = shown == null ? null : new ForgeTypeId(shown.UnitId);
+            }
+            _units.Add(key, found);
+            return found;
         }
 
         private static Tuple<ParameterValue, string> ConvertWholeNumber(ForgeTypeId spec, string value)

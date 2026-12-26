@@ -80,16 +80,14 @@ public sealed class ConnectionTesterTests
 
     /// <summary>
     /// Talks to the developer PC's LocalDB through the master database: it reads three server
-    /// properties and creates nothing. Starts LocalDB if it is stopped, which can take a while,
-    /// hence the long timeout here (the ribbon button uses 5 seconds).
+    /// properties and creates nothing. By its name, this starts LocalDB if it is stopped, which can take
+    /// a while, hence the long timeout here (the ribbon button uses 5 seconds).
     /// </summary>
     [Fact]
     [Trait("Category", "LocalDB")]
     public void Run_LocalDb_ConnectsAndSaysWhoWeAre()
     {
-        var settings = new ConnectionSettings(@"(localdb)\MSSQLLocalDB", "master", true, null, null, true, false);
-
-        ConnectionTestResult result = ConnectionTester.Run(settings, 60);
+        ConnectionTestResult result = ConnectionTester.Run(TestLocalDb.Settings("master"), 60);
 
         Assert.True(result.Succeeded, result.Problem + Environment.NewLine + result.Details);
         Assert.Equal("master", result.Database);

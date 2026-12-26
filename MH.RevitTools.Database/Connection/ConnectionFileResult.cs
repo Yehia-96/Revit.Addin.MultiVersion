@@ -4,11 +4,21 @@ namespace MH.RevitTools.Database.Connection
     public sealed class ConnectionFileResult
     {
         private ConnectionFileResult(
-            string source, ConnectionSettings settings, string masterParameterFile, string problem, bool isSavedPasswordRefused)
+            string source,
+            ConnectionSettings settings,
+            string masterParameterFile,
+            string masterParameterFileProblem,
+            string productFilesRoot,
+            string productFilesRootProblem,
+            string problem,
+            bool isSavedPasswordRefused)
         {
             Source = source;
             Settings = settings;
             MasterParameterFile = masterParameterFile;
+            MasterParameterFileProblem = masterParameterFileProblem;
+            ProductFilesRoot = productFilesRoot;
+            ProductFilesRootProblem = productFilesRootProblem;
             Problem = problem;
             IsSavedPasswordRefused = isSavedPasswordRefused;
         }
@@ -26,26 +36,54 @@ namespace MH.RevitTools.Database.Connection
         public bool IsSavedPasswordRefused { get; }
 
         /// <summary>
-        /// Where Studio writes the master shared parameter file for this database, with environment
-        /// variables such as %LOCALAPPDATA% filled in; null when the file doesn't say.
+        /// The master shared parameter file as the file names it, with environment variables such as %LOCALAPPDATA% filled
+        /// in; it counts instead of Studio's setting (<see cref="Studio.StudioPaths"/>). Null when the file doesn't name one,
+        /// as the office's doesn't.
         /// </summary>
         public string MasterParameterFile { get; }
+
+        /// <summary>
+        /// What's wrong with "masterParameterFile", saying which file; null when nothing is. It only stops Check parameters:
+        /// the file still counts for the database.
+        /// </summary>
+        public string MasterParameterFileProblem { get; }
+
+        /// <summary>
+        /// The folder that holds Studio's product folders as the file names it, with environment variables filled in; it
+        /// counts instead of Studio's setting. Null when the file doesn't name one, as the office's doesn't.
+        /// </summary>
+        public string ProductFilesRoot { get; }
+
+        /// <summary>
+        /// What's wrong with "productFilesRoot", saying which file; null when nothing is. It only stops the Families tab: the file
+        /// still counts for the database.
+        /// </summary>
+        public string ProductFilesRootProblem { get; }
 
         /// <summary>What's wrong, in plain words and saying which file; null when it was read.</summary>
         public string Problem { get; }
 
         public bool IsLoaded => Settings != null;
 
-        internal static ConnectionFileResult Loaded(string source, ConnectionSettings settings, string masterParameterFile) =>
-            new ConnectionFileResult(source, settings, masterParameterFile, null, false);
+        internal static ConnectionFileResult Loaded(
+            string source,
+            ConnectionSettings settings,
+            string masterParameterFile,
+            string productFilesRoot = null,
+            string productFilesRootProblem = null,
+            string masterParameterFileProblem = null) =>
+            new ConnectionFileResult(
+                source, settings, masterParameterFile, masterParameterFileProblem, productFilesRoot, productFilesRootProblem, null, false);
 
         internal static ConnectionFileResult Failed(string source, string problem) =>
-            new ConnectionFileResult(source, null, null, problem, false);
+            new ConnectionFileResult(source, null, null, null, null, null, problem, false);
 
         internal ConnectionFileResult WithPassword(string password) =>
-            new ConnectionFileResult(Source, Settings.WithPassword(password), MasterParameterFile, null, false);
+            new ConnectionFileResult(Source, Settings.WithPassword(password), MasterParameterFile, MasterParameterFileProblem,
+                ProductFilesRoot, ProductFilesRootProblem, null, false);
 
         internal ConnectionFileResult WithRefusedPassword() =>
-            new ConnectionFileResult(Source, Settings, MasterParameterFile, null, true);
+            new ConnectionFileResult(Source, Settings, MasterParameterFile, MasterParameterFileProblem,
+                ProductFilesRoot, ProductFilesRootProblem, null, true);
     }
 }

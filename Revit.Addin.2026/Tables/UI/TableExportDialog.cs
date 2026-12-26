@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
 using Revit.Addin._2026.Services;
+using Revit.Addin._2026.Services.Planungsdatenbank;
 using Revit.Addin._2026.Tables.Exporters;
 using Revit.Addin._2026.Tables.Templates;
 using TaskDialog = Autodesk.Revit.UI.TaskDialog;
@@ -16,11 +17,12 @@ namespace Revit.Addin._2026.Tables.UI
     /// automatically picks up new ones without code changes here.
     ///
     /// Optionally the user can also:
-    ///   • mix in Bauteilnummern from the loaded Excel sheet
+    ///   • mix in Bauteil-IDs from the loaded Excel sheet
     ///     (<see cref="ExcelParser.FamilyData"/>) so elements that are never modelled can
     ///     still appear in the final table; and
-    ///   • exclude Bauteilnummern that are present in the active view so they are left out
+    ///   • exclude Bauteil-IDs that are present in the active view so they are left out
     ///     of the generated table.
+    /// With a Material-Bauteilliste loaded, both are its Bauteilnummern, and the words say so.
     /// </summary>
     public class TableExportDialog : Form
     {
@@ -28,19 +30,25 @@ namespace Revit.Addin._2026.Tables.UI
         public ITableExporter SelectedExporter { get; private set; }
 
         /// <summary>
-        /// Bauteilnummern (as strings) the user picked from the loaded Excel sheet to
-        /// include in the table in addition to the elements found in the active view.
-        /// Empty when the user did not use the Excel picker.
+        /// Keys (Bauteil-IDs, or a Material-Bauteilliste's Bauteilnummern) the user picked from
+        /// the loaded Excel sheet to include in the table in addition to the elements found in
+        /// the active view. Empty when the user did not use the Excel picker.
         /// </summary>
         public IReadOnlyList<string> SelectedExcelBauteilnummern { get; private set; } =
             new List<string>();
 
         /// <summary>
-        /// Bauteilnummern present in the active view that the user chose to OMIT from the
+        /// Keys present in the active view that the user chose to OMIT from the
         /// table. Empty when the exclusion checkbox is off.
         /// </summary>
         public IReadOnlyList<string> SelectedExcludedBauteilnummern { get; private set; } =
             new List<string>();
+
+        // What the keys are called (PARAMETER_PREFIXES.md, step P2d): the table goes by Bauteil-IDs, and with a
+        // Material-Bauteilliste loaded by Bauteilnummern, as its rows and a model set up from it have no Bauteil-ID.
+        private static bool ByBauteilnummer => WorkbookLoader.LoadedFormat == ExcelFormat.Bauteilliste;
+        private static string KeyPlural => ByBauteilnummer ? "Bauteilnummern" : "Bauteil-IDs";
+        private static string KeyCounted => ByBauteilnummer ? "Bauteilnummer(n)" : "Bauteil-ID(s)";
 
         private readonly ComboBox _templateCombo;
         private readonly ComboBox _formatCombo;
@@ -137,7 +145,7 @@ namespace Revit.Addin._2026.Tables.UI
 
             _excelCountLabel = new Label
             {
-                Text = "Keine zusätzlichen Bauteilnummern ausgewählt.",
+                Text = $"Keine zusätzlichen {KeyPlural} ausgewählt.",
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
                 ForeColor = SystemColors.GrayText,
@@ -163,7 +171,7 @@ namespace Revit.Addin._2026.Tables.UI
 
             _excludeCheck = new CheckBox
             {
-                Text = "Bauteilnummern wählen…",
+                Text = $"{KeyPlural} wählen…",
                 Dock = DockStyle.Fill,
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleLeft,
@@ -174,7 +182,7 @@ namespace Revit.Addin._2026.Tables.UI
 
             _excludeCountLabel = new Label
             {
-                Text = "Keine Bauteilnummern ausgeschlossen.",
+                Text = $"Keine {KeyPlural} ausgeschlossen.",
                 Dock = DockStyle.Fill,
                 TextAlign = ContentAlignment.MiddleLeft,
                 ForeColor = SystemColors.GrayText,
@@ -225,8 +233,8 @@ namespace Revit.Addin._2026.Tables.UI
             }
 
             using (var picker = new BauteilnummerCheckListDialog(
-                "Bauteilnummern aus Excel",
-                "Wählen Sie die Bauteilnummern aus der Excel-Liste, " +
+                $"{KeyPlural} aus Excel",
+                $"Wählen Sie die {KeyPlural} aus der Excel-Liste, " +
                 "die der Tabelle zusätzlich hinzugefügt werden sollen:",
                 data.Keys,
                 _excelSelection))
@@ -263,16 +271,16 @@ namespace Revit.Addin._2026.Tables.UI
             if (inView.Count == 0)
             {
                 TaskDialog.Show(
-                    "Bauteilnummern ausschließen",
-                    "In der aktiven Ansicht wurden keine Bauteilnummern gefunden, " +
+                    $"{KeyPlural} ausschließen",
+                    $"In der aktiven Ansicht wurden keine {KeyPlural} gefunden, " +
                     "die ausgeschlossen werden könnten.");
                 ResetExcludeCheck();
                 return;
             }
 
             using (var picker = new BauteilnummerCheckListDialog(
-                "Bauteilnummern ausschließen",
-                "Wählen Sie die Bauteilnummern aus der aktiven Ansicht, " +
+                $"{KeyPlural} ausschließen",
+                $"Wählen Sie die {KeyPlural} aus der aktiven Ansicht, " +
                 "die NICHT in der Tabelle erscheinen sollen:",
                 inView,
                 _excludeSelection))
@@ -310,15 +318,15 @@ namespace Revit.Addin._2026.Tables.UI
         private void UpdateExcelCountLabel()
         {
             _excelCountLabel.Text = _excelSelection.Count == 0
-                ? "Keine zusätzlichen Bauteilnummern ausgewählt."
-                : $"{_excelSelection.Count} Bauteilnummer(n) ausgewählt.";
+                ? $"Keine zusätzlichen {KeyPlural} ausgewählt."
+                : $"{_excelSelection.Count} {KeyCounted} ausgewählt.";
         }
 
         private void UpdateExcludeCountLabel()
         {
             _excludeCountLabel.Text = _excludeSelection.Count == 0
-                ? "Keine Bauteilnummern ausgeschlossen."
-                : $"{_excludeSelection.Count} Bauteilnummer(n) ausgeschlossen.";
+                ? $"Keine {KeyPlural} ausgeschlossen."
+                : $"{_excludeSelection.Count} {KeyCounted} ausgeschlossen.";
         }
 
         private static Label MakeLabel(string text) => new Label

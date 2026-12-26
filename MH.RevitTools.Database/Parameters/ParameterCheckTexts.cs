@@ -24,6 +24,18 @@ namespace MH.RevitTools.Database.Parameters
         // How many schedules, or view filters, the second question names for one parameter.
         private const int PlacesListed = 3;
 
+        // How many old names the banner names before "and N more".
+        private const int OldNamesListed = 3;
+
+        // How many old names Delete old parameters' question lists; all of them are under its details, as in the Excel import's.
+        private const int OldNamesAsked = 15;
+
+        // How many families that question lists, each with its first few old names; all of them are under its details too.
+        private const int FamiliesAsked = 10;
+
+        // How many problems the banner after Delete old parameters names before "And N more.".
+        private const int ProblemsListed = 3;
+
         /// <summary>The sentence under the title, naming the master file and when Studio wrote it.</summary>
         public static IReadOnlyList<TextPart> Subtitle(MasterParameterFile masterFile, TimeZoneInfo timeZone)
         {
@@ -36,10 +48,325 @@ namespace MH.RevitTools.Database.Parameters
             {
                 TextPart.Plain("The link finds each parameter by its GUID from the master shared parameter file, "),
                 TextPart.Code(name),
-                TextPart.Plain(written + ". Revit shows the plain names; where two would look alike on one category, "
-                    + "the set name is added."),
+                TextPart.Plain(written + ", and Bauteil_ID by its name."),
             };
         }
+
+        /// <summary>
+        /// The banner for a model that still has 5.3.x's names, in the model or in its families, beside Delete old parameters
+        /// (PARAMETER_PREFIXES.md, P4c): delete them here, or convert the model with the Excel import (P3). Empty when it has
+        /// none.
+        /// </summary>
+        public static IReadOnlyList<TextPart> OldNamesHint(ParameterCheck check)
+        {
+            if (check == null) throw new ArgumentNullException(nameof(check));
+            List<string> all = OldNamesOf(check);
+            int count = all.Count;
+            if (count == 0)
+                return new TextPart[0];
+
+            List<string> names = all.Take(OldNamesListed).Select(name => "“" + name + "”").ToList();
+            if (count > OldNamesListed)
+                names.Add((count - OldNamesListed).ToString(CultureInfo.InvariantCulture) + " more");
+            return new[]
+            {
+                TextPart.Strong("This model still has 5.3.x's names. "),
+                TextPart.Plain(JoinWithAnd(names)
+                    + (count == 1 ? " is the old name of a database parameter" : " are old names of database parameters")
+                    + WhereTheOldAre(check) + ". "
+                    + (count == 1
+                        ? "Delete it first: here, then Add the new one and apply its values in the Database pane; or with Add "
+                          + "Parameters to Families and the Planungsdatenbank, which also makes and fills the new one. Add alone "
+                          + "would put the new one beside it."
+                        : "Delete them first: here, then Add the new ones and apply their values in the Database pane; or with Add "
+                          + "Parameters to Families and the Planungsdatenbank, which also makes and fills the new ones. Add alone "
+                          + "would put the new ones beside them.")),
+            };
+        }
+
+        /// <summary>
+        /// E.g. "Delete 55 old parameters…", the model's and the families', beside the banner; empty when there are none (P4c).
+        /// </summary>
+        public static string DeleteOldButton(ParameterCheck check)
+        {
+            if (check == null) throw new ArgumentNullException(nameof(check));
+            int count = check.OldCount;
+            return count == 0 ? "" : "Delete " + OldParameters(count) + "…";
+        }
+
+        /// <summary>
+        /// The tip on Delete old parameters while it can't be used (<see cref="ParameterCheck.CanDeleteOld"/>); empty when it
+        /// can.
+        /// </summary>
+        public static string DeleteOldTip(ParameterCheck check)
+        {
+            if (check == null) throw new ArgumentNullException(nameof(check));
+            return !check.HasOldNames || check.CanDeleteOld ? ""
+                : "Add can't put the new parameters in while the master file can't be read, so nothing is deleted until it can.";
+        }
+
+        /// <summary>
+        /// The banner when the model couldn't be read again after Add, Replace or Delete old parameters: what they did stands,
+        /// so it mustn't read as failed, and the list is from before it.
+        /// </summary>
+        public static IReadOnlyList<TextPart> NotCheckedAgain(string error)
+        {
+            string why = string.IsNullOrWhiteSpace(error) ? "" : " (" + error.Trim().TrimEnd('.') + ")";
+            return new[]
+            {
+                TextPart.Strong("The list couldn't follow the change. "),
+                TextPart.Plain("Reading the model's parameters again failed" + why
+                    + ". Close this window and open Check parameters again to see the model as it is now."),
+            };
+        }
+
+        /// <summary>The question Delete old parameters asks first: its title.</summary>
+        public static string DeleteOldTitle(ParameterCheck check)
+        {
+            if (check == null) throw new ArgumentNullException(nameof(check));
+            if (check.OldCount != 1)
+                return "Delete " + check.OldCount.ToString(CultureInfo.InvariantCulture) + " old parameters?";
+            if (check.ToDeleteOld.Count == 1)
+                return "Delete “" + check.ToDeleteOld[0].Old.Name + "”?";
+            FamilySharedParameters family = check.OldInFamilies[0];
+            return "Delete “" + family.Parameters[0].Name + "” from the family “" + family.FamilyName + "”?";
+        }
+
+        /// <summary>
+        /// The question Delete old parameters asks first: what goes, the model's first fifteen old names and the first ten
+        /// families with theirs (all of them under the details), what to check, and what comes after. Each family is opened,
+        /// cleaned and loaded back; Undo takes the model's back in one step and each family's in one of its own.
+        /// </summary>
+        public static string DeleteOldQuestion(ParameterCheck check)
+        {
+            if (check == null) throw new ArgumentNullException(nameof(check));
+            bool one = check.OldCount == 1;
+            bool inModel = check.ToDeleteOld.Count > 0;
+            int families = check.OldInFamilies.Count;
+
+            var sections = new List<string>();
+            if (inModel)
+                sections.Add((families > 0 ? "In the model:\n" : "") + string.Join("\n", ModelLines(check)));
+            if (families > 0)
+            {
+                sections.Add("In " + Families(families) + (FamiliesCut(check) ? " (all of them under the details)" : "") + ":\n"
+                    + string.Join("\n", FamilyLines(check)));
+            }
+
+            return (one
+                    ? "This is 5.3.x's name of a database parameter. Deleting it deletes its values in every element"
+                    : "These are 5.3.x's names of database parameters. Deleting them deletes their values in every element")
+                + (inModel ? " and on every category:" : ":")
+                + "\n\n" + string.Join("\n\n", sections) + "\n\n"
+                + (one
+                    ? "Check that it isn't someone else's. Then Add puts the new parameter in, where it's missing, and Apply in "
+                      + "the Database pane fills it for the elements the database has. "
+                    : "Check that none of them is someone else's. Then Add puts the new parameters in, where they're missing, and "
+                      + "Apply in the Database pane fills them for the elements the database has. ")
+                + WhatHappensToFamilies(check, one);
+        }
+
+        /// <summary>
+        /// Every old name for the question's details, the model's one a line and each family's after its name; empty when the
+        /// question lists them all.
+        /// </summary>
+        public static string DeleteOldDetails(ParameterCheck check)
+        {
+            if (check == null) throw new ArgumentNullException(nameof(check));
+            if (check.ToDeleteOld.Count <= OldNamesAsked && !FamiliesCut(check))
+                return "";
+            List<string> model = check.ToDeleteOld.Select(item => item.Old.Name).ToList();
+            if (check.OldInFamilies.Count == 0)
+                return string.Join("\n", model);
+
+            var sections = new List<string>();
+            if (model.Count > 0)
+                sections.Add("In the model:\n" + string.Join("\n", model));
+            sections.Add("In " + Families(check.OldInFamilies.Count) + ":\n" + string.Join("\n", check.OldInFamilies
+                .Select(family => family.FamilyName + ": " + string.Join(", ", family.Parameters.Select(p => p.Name)))));
+            return string.Join("\n\n", sections);
+        }
+
+        /// <summary>Delete old parameters' first question: its answers, delete or keep. Cancel is the dialog's own.</summary>
+        public static IReadOnlyList<ReplaceUsedAnswer> DeleteOldAnswers(ParameterCheck check)
+        {
+            if (check == null) throw new ArgumentNullException(nameof(check));
+            bool one = check.OldCount == 1;
+            return new[]
+            {
+                new ReplaceUsedAnswer(ReplaceChoice.ReplaceAll, one ? "Delete it" : "Delete them",
+                    one ? "Delete the old parameter and its values. Add puts the new one in afterwards."
+                        : "Delete the old parameters and their values. Add puts the new ones in afterwards."),
+                new ReplaceUsedAnswer(ReplaceChoice.Cancel, one ? "Keep it" : "Keep them", "Leave the model as it is."),
+            };
+        }
+
+        /// <summary>
+        /// The banner after Delete old parameters: how many went, from the model and from how many families, and what comes
+        /// next, or why some stayed.
+        /// </summary>
+        public static IReadOnlyList<TextPart> DeletedOld(ParameterDeleteResult result)
+        {
+            if (result == null) throw new ArgumentNullException(nameof(result));
+            int deleted = result.Count;
+            int renamed = result.Renamed.Count;
+            string count = DeletedCount(result);
+            if (deleted + renamed > 0 && result.Problems.Count == 0)
+            {
+                var parts = new List<TextPart>();
+                if (deleted > 0)
+                    parts.Add(TextPart.Strong("Deleted " + count + ". "));
+                if (renamed > 0)
+                    parts.Add(deleted > 0 ? TextPart.Plain(RenamedOld(result.Renamed) + " ") : TextPart.Strong(RenamedOld(result.Renamed) + " "));
+                parts.Add(TextPart.Plain(deleted + renamed == 1
+                    ? "Add puts the new one in, where it's missing; then apply its values in the Database pane."
+                    : "Add puts the new ones in, where they're missing; then apply their values in the Database pane."));
+                return parts;
+            }
+
+            if (result.Problems.Count == 0)
+                return new[] { TextPart.Strong("Nothing was deleted.") };
+            string problems = string.Join(" ", result.Problems.Take(ProblemsListed));
+            if (result.Problems.Count > ProblemsListed)
+                problems += " And " + (result.Problems.Count - ProblemsListed).ToString(CultureInfo.InvariantCulture) + " more.";
+            return new[]
+            {
+                TextPart.Strong(deleted > 0 ? "Deleted " + count + ", not all. " : "Nothing was deleted. "),
+                TextPart.Plain((renamed > 0 ? RenamedOld(result.Renamed) + " " : "") + problems),
+            };
+        }
+
+        // "Renamed 2 that their families use, keeping their values: “Länge” to “PRI-ABM-Länge” in Anker and “Material” to
+        // “PRI-BES-Material” in Konsole."; three at most, then "and N more".
+        private static string RenamedOld(IReadOnlyList<RenamedFamilyParameter> renamed)
+        {
+            List<string> named = renamed.Take(OldNamesListed)
+                .Select(each => "“" + each.OldName + "” to “" + each.NewName + "”"
+                    + (each.FamilyName.Length > 0 ? " in " + each.FamilyName : ""))
+                .ToList();
+            if (renamed.Count > OldNamesListed)
+                named.Add((renamed.Count - OldNamesListed).ToString(CultureInfo.InvariantCulture) + " more");
+            return renamed.Count == 1
+                ? "Renamed 1 that its family uses, keeping its values: " + named[0] + "."
+                : "Renamed " + renamed.Count.ToString(CultureInfo.InvariantCulture) + " that their families use, keeping their values: "
+                  + JoinWithAnd(named) + ".";
+        }
+
+        /// <summary>
+        /// A problem for that banner when the families couldn't be read or cleaned at all, after the model's went: what was
+        /// deleted stands.
+        /// </summary>
+        public static string FamiliesNotCleaned(string error) =>
+            "The families couldn't be cleaned" + (string.IsNullOrWhiteSpace(error) ? "" : " (" + error.Trim().TrimEnd('.') + ")")
+            + ", so they keep their old parameters.";
+
+        // Every old name once, the model's first, then the families' others, each by name.
+        private static List<string> OldNamesOf(ParameterCheck check)
+        {
+            var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            IEnumerable<string> families = check.OldInFamilies
+                .SelectMany(family => family.Parameters)
+                .Select(parameter => parameter.Name)
+                .OrderBy(name => name, StringComparer.OrdinalIgnoreCase);
+            return check.OldNames.Select(binding => binding.Name).Concat(families).Where(seen.Add).ToList();
+        }
+
+        // ", in the model and in 6 families", ", in a family"; nothing when they're only the model's.
+        private static string WhereTheOldAre(ParameterCheck check)
+        {
+            int families = check.OldInFamilies.Count;
+            if (families == 0)
+                return "";
+            return (check.OldNames.Count > 0 ? ", in the model and in " : ", in ") + Families(families);
+        }
+
+        // The model's old names for the question, "• Dicke" each; the rest counted.
+        private static List<string> ModelLines(ParameterCheck check)
+        {
+            IReadOnlyList<ParameterToReplace> old = check.ToDeleteOld;
+            List<string> lines = old.Take(OldNamesAsked).Select(item => "• " + item.Old.Name).ToList();
+            if (old.Count > OldNamesAsked)
+                lines.Add("and " + (old.Count - OldNamesAsked).ToString(CultureInfo.InvariantCulture) + " more (all under the details)");
+            return lines;
+        }
+
+        // The families for the question, "• Konsole: “Bauteil”, “Dicke”, “Typ” and 12 more" each; the rest counted.
+        private static List<string> FamilyLines(ParameterCheck check)
+        {
+            IReadOnlyList<FamilySharedParameters> families = check.OldInFamilies;
+            List<string> lines = families.Take(FamiliesAsked).Select(family =>
+            {
+                List<string> names = family.Parameters.Take(OldNamesListed).Select(p => "“" + p.Name + "”").ToList();
+                if (family.Parameters.Count > OldNamesListed)
+                    names.Add((family.Parameters.Count - OldNamesListed).ToString(CultureInfo.InvariantCulture) + " more");
+                return "• " + family.FamilyName + ": " + JoinWithAnd(names);
+            }).ToList();
+            if (families.Count > FamiliesAsked)
+                lines.Add("and " + (families.Count - FamiliesAsked).ToString(CultureInfo.InvariantCulture) + " more families");
+            return lines;
+        }
+
+        // Whether the question leaves out some of the families' names.
+        private static bool FamiliesCut(ParameterCheck check) =>
+            check.OldInFamilies.Count > FamiliesAsked || check.OldInFamilies.Any(family => family.Parameters.Count > OldNamesListed);
+
+        // How the families are cleaned, a model's family copy of one too, and how Undo takes it all back: the model's own in one
+        // step, and each family, opened and loaded back, in one of its own. One a family uses itself becomes the database's
+        // parameter of its name and keeps its values (the guard). The next questions, about schedules, view filters and what Revit deletes with them, are for the
+        // model's only, so the user checks the families' afterwards.
+        private static string WhatHappensToFamilies(ParameterCheck check, bool one)
+        {
+            int families = check.OldInFamilies.Count;
+            if (check.ToDeleteOld.Count == 0)
+            {
+                return (families == 1
+                        ? "The family is opened, cleaned and loaded back, keeping the project's type values. "
+                        : "Each family is opened, cleaned and loaded back, keeping the project's type values. ")
+                    + KeptWhereUsed(one, families == 1)
+                    + (families == 1 ? " Undo puts the family back." : " Undo puts each family back in a step of its own.")
+                    + (one
+                        ? " Schedules and view filters that use it aren't asked about: check those afterwards."
+                        : " Schedules and view filters that use them aren't asked about: check those afterwards.");
+            }
+            return (families == 0
+                    ? (one ? "A family that has it too loses it as well: " : "A family that has one of them too loses it as well: ")
+                      + "it's opened, cleaned and loaded back, keeping the project's type values. "
+                    : "Each family is opened, cleaned and loaded back, keeping the project's type values; one that has one of the "
+                      + "model's old parameters too loses it as well. ")
+                + KeptWhereUsed(one, false)
+                + " Undo puts the model's back in one step, and each family's in one of its own."
+                + (families == 0
+                    ? ""
+                    : " Schedules and view filters are asked about for the model's, not the families': check those afterwards.");
+        }
+
+        // The guard (Yehia, 2026-12-06: "the guard should instead simply rename the family parameter and retain the value", then
+        // "Pleas just make it rename it to the parameter name with prefix"): an old parameter the family uses itself isn't
+        // removed, as its formulas and dimensions would go with it; it becomes the database's parameter of its name.
+        private static string KeptWhereUsed(bool one, bool oneFamily) =>
+            "Where " + (oneFamily ? "the family" : "a family") + (one ? " uses it itself" : " uses one itself")
+            + ", in a formula, a dimension or a nested element, it's renamed instead, to the database's name with its prefix, and "
+            + "keeps its values.";
+
+        // "15 old parameters", "40 old parameters from 6 families", "15 old parameters from the model and 40 from 6 families".
+        private static string DeletedCount(ParameterDeleteResult result)
+        {
+            if (result.FromFamilies == 0)
+                return OldParameters(result.Deleted.Count);
+            string families = " from " + Families(result.Families);
+            return result.Deleted.Count == 0
+                ? OldParameters(result.FromFamilies) + families
+                : OldParameters(result.Deleted.Count) + " from the model and "
+                  + result.FromFamilies.ToString(CultureInfo.InvariantCulture) + families;
+        }
+
+        // "1 old parameter", "15 old parameters".
+        private static string OldParameters(int count) =>
+            count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " old parameter" : " old parameters");
+
+        // "a family", "6 families".
+        private static string Families(int count) =>
+            count == 1 ? "a family" : count.ToString(CultureInfo.InvariantCulture) + " families";
 
         /// <summary>E.g. "Missing · 3".</summary>
         public static string TabLabel(ParameterFilter filter, int count)
@@ -99,7 +426,7 @@ namespace MH.RevitTools.Database.Parameters
 
         /// <summary>
         /// Replace's second question, asked when schedules or view filters use some of the model's parameters
-        /// (Yehia, 2026-11-22): its title.
+        /// (Yehia, 2026-11-22): its title. Delete old parameters asks it too, with Delete for Replace (P4c).
         /// </summary>
         public static string ReplaceUsedTitle(ReplaceUses uses)
         {
@@ -109,17 +436,19 @@ namespace MH.RevitTools.Database.Parameters
 
             IReadOnlyList<ModelBinding> used = uses.UsedParameters;
             string users = Users(uses);
+            string verb = uses.OnlyDeletes ? "Delete" : "Replace";
             return used.Count == 1
-                ? "Replace “" + used[0].Name + "” although " + users + " it?"
-                : "Replace " + used.Count.ToString(CultureInfo.InvariantCulture) + " parameters that " + users + "?";
+                ? verb + " “" + used[0].Name + "” although " + users + " it?"
+                : verb + " " + used.Count.ToString(CultureInfo.InvariantCulture) + " parameters that " + users + "?";
         }
 
-        /// <summary>Replace's second question: where each parameter is used, and what replacing does there.</summary>
+        /// <summary>Replace's second question: where each parameter is used, and what replacing (or deleting) does there.</summary>
         public static string ReplaceUsedQuestion(ReplaceUses uses)
         {
             if (uses == null) throw new ArgumentNullException(nameof(uses));
-            const string what =
-                "Replacing a parameter takes it out of the schedules and view filters that use it: the schedules lose "
+            string what =
+                (uses.OnlyDeletes ? "Deleting" : "Replacing")
+                + " a parameter takes it out of the schedules and view filters that use it: the schedules lose "
                 + "its column, and the view filters can no longer filter by it. Add the new parameter to them by hand "
                 + "afterwards, and check the views that use those filters. Undo puts everything back.";
             if (uses.Problem != null)
@@ -141,7 +470,8 @@ namespace MH.RevitTools.Database.Parameters
 
         /// <summary>
         /// Replace's second question: its answers, in order. Replace them too, then either replace only the
-        /// others or, when all are in use, keep them. Cancel is the dialog's own.
+        /// others or, when all are in use, keep them. Cancel is the dialog's own. Delete old parameters' say Delete,
+        /// and nothing about the link: it never fills the old names.
         /// </summary>
         public static IReadOnlyList<ReplaceUsedAnswer> ReplaceUsedAnswers(ReplaceUses uses)
         {
@@ -149,6 +479,8 @@ namespace MH.RevitTools.Database.Parameters
             int used = uses.UsedParameters.Count;
             int others = uses.OtherParameters.Count;
             bool one = used == 1;
+            bool deletes = uses.OnlyDeletes;
+            string verb = deletes ? "Delete" : "Replace";
             if (others == 0)
             {
                 // When Revit couldn't tell, no schedule or view filter is known to use them.
@@ -157,41 +489,63 @@ namespace MH.RevitTools.Database.Parameters
                            : "Any schedules and view filters that use them lose them until you add the new ones.")
                     : (one ? "Its schedules and view filters lose it until you add the new one."
                            : "Their schedules and view filters lose them until you add the new ones.");
+                string keep = deletes
+                    ? (one ? "Leave the old parameter as it is." : "Leave the old parameters as they are.")
+                    : (one ? "Leave the model's parameter as it is; the link leaves it empty."
+                           : "Leave the model's parameters as they are; the link leaves them empty.");
                 return new[]
                 {
-                    new ReplaceUsedAnswer(ReplaceChoice.ReplaceAll, one ? "Replace it anyway" : "Replace them anyway", loses),
-                    new ReplaceUsedAnswer(ReplaceChoice.Cancel, one ? "Keep it" : "Keep them",
-                        one ? "Leave the model's parameter as it is; the link leaves it empty."
-                            : "Leave the model's parameters as they are; the link leaves them empty."),
+                    new ReplaceUsedAnswer(ReplaceChoice.ReplaceAll, verb + (one ? " it anyway" : " them anyway"), loses),
+                    new ReplaceUsedAnswer(ReplaceChoice.Cancel, one ? "Keep it" : "Keep them", keep),
                 };
             }
+            string leave = one
+                ? "Leave the one in use as it is"
+                : "Leave the " + used.ToString(CultureInfo.InvariantCulture) + " in use as they are";
             return new[]
             {
                 new ReplaceUsedAnswer(ReplaceChoice.ReplaceAll,
-                    "Replace all " + (used + others).ToString(CultureInfo.InvariantCulture),
+                    verb + " all " + (used + others).ToString(CultureInfo.InvariantCulture),
                     one ? "Also the one in use: its schedules and view filters lose it until you add the new one."
                         : "Also the " + used.ToString(CultureInfo.InvariantCulture) + " in use: their schedules and view "
                           + "filters lose them until you add the new ones."),
                 new ReplaceUsedAnswer(ReplaceChoice.ReplaceOthers,
-                    others == 1 ? "Replace only the other one" : "Replace only the other " + others.ToString(CultureInfo.InvariantCulture),
-                    one ? "Leave the one in use as it is; the link leaves it empty."
-                        : "Leave the " + used.ToString(CultureInfo.InvariantCulture) + " in use as they are; the link leaves them empty."),
+                    others == 1 ? verb + " only the other one" : verb + " only the other " + others.ToString(CultureInfo.InvariantCulture),
+                    deletes ? leave + "." : leave + (one ? "; the link leaves it empty." : "; the link leaves them empty.")),
             };
         }
 
         /// <summary>
         /// The list Replace shows when Revit deletes other elements with some of the model's parameters
-        /// (Yehia, 2026-11-22): its title, e.g. "Replacing “Dicke” also deletes 3 elements".
+        /// (Yehia, 2026-11-22): its title, e.g. "Replacing “Dicke” also deletes 3 elements", or "Deleting “Typ” …".
         /// </summary>
         public static string DeletionTitle(ReplaceDeletions deletions)
         {
             if (deletions == null) throw new ArgumentNullException(nameof(deletions));
+            return Doing(deletions) + " also deletes " + Elements(deletions.Elements.Count);
+        }
+
+        /// <summary>The list's window title: "Replace parameters", or "Delete old parameters".</summary>
+        public static string DeletionWindowTitle(ReplaceDeletions deletions)
+        {
+            if (deletions == null) throw new ArgumentNullException(nameof(deletions));
+            return deletions.OnlyDeletes ? "Delete old parameters" : "Replace parameters";
+        }
+
+        // "Replacing “Dicke”", or "Replacing 3 parameters": the parameters Revit deletes other elements with. "Deleting …"
+        // for the old names.
+        internal static string Doing(ReplaceDeletions deletions)
+        {
             IReadOnlyList<ModelBinding> deleting = deletions.DeletingParameters;
             string what = deleting.Count == 1
                 ? "“" + deleting[0].Name + "”"
                 : deleting.Count.ToString(CultureInfo.InvariantCulture) + " parameters";
-            return "Replacing " + what + " also deletes " + Elements(deletions.Elements.Count);
+            return (deletions.OnlyDeletes ? "Deleting " : "Replacing ") + what;
         }
+
+        // "To replace", or "To delete the old parameters": what to do after going through the elements.
+        internal static string ToGoOn(ReplaceDeletions deletions) =>
+            deletions.OnlyDeletes ? "To delete the old parameters" : "To replace";
 
         /// <summary>The list's explanation, over the elements.</summary>
         public static string DeletionIntro(ReplaceDeletions deletions)
@@ -211,11 +565,20 @@ namespace MH.RevitTools.Database.Parameters
             return text;
         }
 
-        /// <summary>The list's button that goes ahead, e.g. "Delete 3 elements and replace".</summary>
+        /// <summary>
+        /// The list's button that goes ahead, e.g. "Delete 3 elements and replace", or "Delete 3 elements and the 15
+        /// parameters" for the old names.
+        /// </summary>
         public static string DeleteAndReplaceButton(ReplaceDeletions deletions)
         {
             if (deletions == null) throw new ArgumentNullException(nameof(deletions));
-            return "Delete " + Elements(deletions.Elements.Count) + " and replace";
+            string elements = "Delete " + Elements(deletions.Elements.Count);
+            if (!deletions.OnlyDeletes)
+                return elements + " and replace";
+            int parameters = deletions.DeletingParameters.Count + deletions.OtherParameters.Count;
+            return elements + (parameters == 1
+                ? " and the parameter"
+                : " and the " + parameters.ToString(CultureInfo.InvariantCulture) + " parameters");
         }
 
         /// <summary>The list's button for the parameters that go on their own; empty when there are none.</summary>
@@ -223,32 +586,43 @@ namespace MH.RevitTools.Database.Parameters
         {
             if (deletions == null) throw new ArgumentNullException(nameof(deletions));
             int others = deletions.OtherParameters.Count;
+            string verb = deletions.OnlyDeletes ? "Delete" : "Replace";
             return others == 0 ? ""
-                : others == 1 ? "Replace only the other one"
-                : "Replace only the other " + others.ToString(CultureInfo.InvariantCulture);
+                : others == 1 ? verb + " only the other one"
+                : verb + " only the other " + others.ToString(CultureInfo.InvariantCulture);
         }
 
         /// <summary>
-        /// The list's button that opens the elements in a new 3D view (Yehia, 2026-11-22): "Show them in a
-        /// new view", or "Show 2 of 3 in a new view" when only some are model elements.
+        /// The list's button that keeps the list open beside Revit, with Show on each element (step 16, Yehia, 2026-12-05):
+        /// "Go through them in Revit".
         /// </summary>
-        public static string ShowInViewButton(ReplaceDeletions deletions)
+        public static string GoThroughButton(ReplaceDeletions deletions)
+        {
+            if (deletions == null) throw new ArgumentNullException(nameof(deletions));
+            return deletions.Elements.Count == 1 ? "Go through it in Revit" : "Go through them in Revit";
+        }
+
+        /// <summary>Beside that button: what it does, and for how many elements Show can do something.</summary>
+        public static string GoThroughNote(ReplaceDeletions deletions)
         {
             if (deletions == null) throw new ArgumentNullException(nameof(deletions));
             int total = deletions.Elements.Count;
-            int shown = deletions.Elements.Count(element => element.CanBeShown);
-            if (shown == 0 || shown == total)
-                return total == 1 ? "Show it in a new view" : "Show them in a new view";
-            return "Show " + shown.ToString(CultureInfo.InvariantCulture) + " of "
-                + total.ToString(CultureInfo.InvariantCulture) + " in a new view";
+            int shown = deletions.Elements.Count(element => element.Show != DeletedElementShow.None);
+            string with = shown == 0
+                ? (total == 1 ? ". No view shows the element, so the list says where it is."
+                    : ". No view shows these elements, so the list says where each one is.")
+                : shown == total
+                    ? (total == 1 ? ", with Show for the element." : ", with Show for each element.")
+                    : ", with Show for " + shown.ToString(CultureInfo.InvariantCulture) + " of the "
+                      + total.ToString(CultureInfo.InvariantCulture) + " elements.";
+            return "Keeps this list open beside Revit" + with + " Check parameters closes.";
         }
 
-        /// <summary>Beside that button when it can't help: none is a model element. Empty otherwise.</summary>
-        public static string ShowInViewNote(ReplaceDeletions deletions)
+        /// <summary>That button's tooltip: nothing goes, and how to go on afterwards.</summary>
+        public static string GoThroughTip(ReplaceDeletions deletions)
         {
             if (deletions == null) throw new ArgumentNullException(nameof(deletions));
-            return deletions.Elements.Any(element => element.CanBeShown) ? ""
-                : "None of them is a model element, so a view can't show them. The line under each name says where it is.";
+            return "Nothing is deleted. " + ToGoOn(deletions) + ", open Check parameters again.";
         }
 
         /// <summary>For the banner after replacing only the others: a sentence for each parameter left.</summary>
@@ -260,7 +634,7 @@ namespace MH.RevitTools.Database.Parameters
                 .ToList();
         }
 
-        private static string Elements(int count) =>
+        internal static string Elements(int count) =>
             count.ToString(CultureInfo.InvariantCulture) + (count == 1 ? " element" : " elements");
 
         /// <summary>For the banner after "Replace only the others": a sentence for each parameter left in use.</summary>

@@ -7,7 +7,7 @@ namespace MH.RevitTools.Database.Linking
 {
     /// <summary>
     /// What the Link dialog says and allows, without any UI: what the model is linked to, which project
-    /// its Project Number suggests, the project list in order, and the Link button. The dialog only
+    /// its name or Project Number suggests, the project list in order, and the Link button. The dialog only
     /// draws it.
     /// </summary>
     public sealed class ProjectPicker
@@ -21,8 +21,10 @@ namespace MH.RevitTools.Database.Linking
         private readonly TimeZoneInfo _timeZone;
         private readonly IReadOnlyList<LinkProject> _ordered;
         private readonly HashSet<int> _sameNumber;
+        private readonly HashSet<int> _inName;
 
-        /// <param name="modelName">The model's file name, e.g. "1761_Ulm_Tunnel.rvt".</param>
+        /// <param name="modelName">The model's file name, e.g. "1761_Ulm_Tunnel.rvt"; a number with its sub-number in it, such as
+        /// 1800-01, suggests the project.</param>
         /// <param name="projectNumber">Project Information's Project Number, as written.</param>
         /// <param name="currentLink">The link saved in the model; null when it has none.</param>
         /// <param name="projects">The database's projects.</param>
@@ -42,9 +44,12 @@ namespace MH.RevitTools.Database.Linking
             _timeZone = timeZone ?? TimeZoneInfo.Utc;
             CurrentLink = currentLink;
             Suggestion = ProjectSuggestion.For(projectNumber, all);
+            ByName = NameLink.For(modelName, projectNumber, all);
             LinkCheck = currentLink == null ? null : currentLink.Check(all);
             LinkedProject = LinkCheck != null && LinkCheck.Status == ModelLinkStatus.Matches ? LinkCheck.Project : null;
+            SuggestedProject = Suggest();
             _sameNumber = new HashSet<int>(Suggestion.SameNumber.Select(p => p.ProjectId));
+            _inName = new HashSet<int>(ByName.Matches.Select(p => p.ProjectId));
             _ordered = Order(all);
         }
 
@@ -57,10 +62,21 @@ namespace MH.RevitTools.Database.Linking
         /// <summary>The database's project the model is linked to, while the link holds; else null.</summary>
         public LinkProject LinkedProject { get; }
 
+        /// <summary>What the Project Number says.</summary>
         public ProjectSuggestion Suggestion { get; }
 
+        /// <summary>What the model's name says, as the link by name reads it (<see cref="NameLink"/>).</summary>
+        public NameLink ByName { get; }
+
+        /// <summary>
+        /// The project the dialog suggests. While the model's link holds, the one its Project Number suggests, as before. Else the
+        /// one whose number and sub-number its name holds (Yehia, 2026-12-08: Link the model… picks it too), unless its Project
+        /// Number names another project: then none, as the user has to look. Else the one its Project Number suggests. Null for none.
+        /// </summary>
+        public LinkProject SuggestedProject { get; }
+
         /// <summary>The project picked when the dialog opens: the linked one, else the suggested one, else none.</summary>
-        public LinkProject InitialPick => LinkedProject ?? Suggestion.Project;
+        public LinkProject InitialPick => LinkedProject ?? SuggestedProject;
 
         /// <summary>The sentence under the title: the model and what it's linked to.</summary>
         public IReadOnlyList<TextPart> Subtitle => BuildSubtitle();
@@ -68,11 +84,11 @@ namespace MH.RevitTools.Database.Linking
         /// <summary>True when the saved link no longer holds, so the subtitle is a warning.</summary>
         public bool SubtitleIsWarning => LinkCheck != null && LinkCheck.Status != ModelLinkStatus.Matches;
 
-        /// <summary>What the Project Number suggests; empty when there's nothing to say.</summary>
+        /// <summary>What the model's name or Project Number suggests; empty when there's nothing to say.</summary>
         public IReadOnlyList<TextPart> Banner => BuildBanner();
 
         /// <summary>True when the banner asks the user to look, rather than confirming a suggestion.</summary>
-        public bool BannerIsWarning => LinkedProject != null || Suggestion.Kind != SuggestionKind.Suggested;
+        public bool BannerIsWarning => LinkedProject != null || SuggestedProject == null;
 
         /// <summary>The subtitle while the projects are still being read, before the link can be checked.</summary>
         public static IReadOnlyList<TextPart> SubtitleBeforeCheck(string modelName, ModelLink currentLink)
@@ -164,6 +180,21 @@ namespace MH.RevitTools.Database.Linking
                     TextPart.Strong(ProjectCode.Describe(suggested)), TextPart.Plain(", not the linked project."));
             }
 
+            // Else the model's name, when one project has its number; the Project Number then agrees, says nothing of a project,
+            // or names another. A name that fits none or several leaves it to the Project Number.
+            switch (ByName.Kind)
+            {
+                case NameLinkKind.Link:
+                    return Parts(
+                        TextPart.Plain("Suggested from the model's name" + (suggested != null ? " and its Project Number: " : ": ")),
+                        TextPart.Strong(AsTheNameWritesIt(ByName.Project)), TextPart.Plain(" matches "),
+                        TextPart.Strong(ProjectCode.Describe(ByName.Project)), TextPart.Plain("."));
+                case NameLinkKind.ProjectInformationDiffers:
+                    return Parts(
+                        TextPart.Plain("Its name says "), TextPart.Strong(ProjectCode.Describe(ByName.Matches[0])),
+                        TextPart.Plain(", but its Project Number is "), TextPart.Strong(number), TextPart.Plain(". Pick the right one."));
+            }
+
             switch (Suggestion.Kind)
             {
                 case SuggestionKind.Suggested:
@@ -188,27 +219,57 @@ namespace MH.RevitTools.Database.Linking
             }
         }
 
+        // The linked project first, then those the model's name holds, then those with its Project Number's number, then the
+        // rest in the database's order; each once.
         private List<LinkProject> Order(List<LinkProject> all)
         {
             var first = new List<LinkProject>();
             if (LinkedProject != null)
                 first.Add(LinkedProject);
-            first.AddRange(Suggestion.SameNumber.Where(p => LinkedProject == null || p.ProjectId != LinkedProject.ProjectId));
+            first.AddRange(ByName.Matches);
+            first.AddRange(Suggestion.SameNumber);
 
-            var firstIds = new HashSet<int>(first.Select(p => p.ProjectId));
-            return first.Concat(all.Where(p => !firstIds.Contains(p.ProjectId))).ToList();
+            var ordered = new List<LinkProject>();
+            var listed = new HashSet<int>();
+            foreach (LinkProject project in first.Concat(all))
+            {
+                if (listed.Add(project.ProjectId))
+                    ordered.Add(project);
+            }
+            return ordered;
         }
+
+        private LinkProject Suggest()
+        {
+            if (LinkedProject != null)
+                return Suggestion.Project;
+            switch (ByName.Kind)
+            {
+                case NameLinkKind.Link:
+                    return ByName.Project;
+                case NameLinkKind.ProjectInformationDiffers:
+                    return null;
+                default:
+                    return Suggestion.Project;
+            }
+        }
+
+        // "1761-02", or "1761 – 2" as some names write it.
+        private string AsTheNameWritesIt(LinkProject project) =>
+            ByName.Numbers.First(n => n.Number == project.Number && n.SubNumber == project.SubNumber).Text;
 
         private ProjectRow ToRow(LinkProject project)
         {
             bool isLinked = LinkedProject != null && project.ProjectId == LinkedProject.ProjectId;
-            bool isSuggested = Suggestion.Project != null && project.ProjectId == Suggestion.Project.ProjectId;
+            bool isSuggested = SuggestedProject != null && project.ProjectId == SuggestedProject.ProjectId;
 
             var notes = new List<string>();
             if (isLinked)
                 notes.Add("Linked");
             if (isSuggested)
                 notes.Add("Suggested");
+            if (!isLinked && !isSuggested && _inName.Contains(project.ProjectId))
+                notes.Add("In its name");
             if (!isLinked && !isSuggested && _sameNumber.Contains(project.ProjectId))
                 notes.Add("Same number");
 

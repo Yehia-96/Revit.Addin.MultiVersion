@@ -114,7 +114,7 @@ namespace Revit.Addin._2026.Helpers
     Document doc,
     IDictionary<string, Dictionary<string, string>> valuesByMaterialName,
     bool createMissingMaterials = false,
-    Func<Parameter, double, double> toInternalDouble = null)
+    Func<Parameter, double, double?> toInternalDouble = null)
 {
     if (doc == null) throw new ArgumentNullException(nameof(doc));
     if (valuesByMaterialName == null || valuesByMaterialName.Count == 0) return 0;
@@ -179,7 +179,7 @@ namespace Revit.Addin._2026.Helpers
 private static bool TrySetParameterFromString(
     Parameter p,
     string raw,
-    Func<Parameter, double, double> toInternalDouble)
+    Func<Parameter, double, double?> toInternalDouble)
 {
     // Treat empty strings as "skip" for numeric types; for string, write empty.
     switch (p.StorageType)
@@ -215,9 +215,14 @@ private static bool TrySetParameterFromString(
                 if (!TryParseDoubleFlexible(raw, out double d))
                     return false;
 
-                // Optional conversion hook (e.g., Excel values in mm -> internal ft)
+                // Optional conversion hook (e.g., Excel values in mm -> internal ft); null when the parameter can't take the number
                 if (toInternalDouble != null)
-                    d = toInternalDouble(p, d);
+                {
+                    double? converted = toInternalDouble(p, d);
+                    if (converted == null)
+                        return false;
+                    d = converted.Value;
+                }
 
                 return p.Set(d);
             }
@@ -232,7 +237,7 @@ private static bool TrySetParameterFromString(
     }
 }
 
-private static bool TryParseBoolLike(string s, out bool value)
+internal static bool TryParseBoolLike(string s, out bool value)
 {
     value = false;
     if (s == null) return false;

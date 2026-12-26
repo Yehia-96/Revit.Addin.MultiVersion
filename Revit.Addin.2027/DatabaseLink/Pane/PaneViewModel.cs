@@ -2,6 +2,7 @@ using MH.RevitTools.Database.Changes;
 using MH.RevitTools.Database.Checking;
 using MH.RevitTools.Database.Linking;
 using MH.RevitTools.Database.SigningIn;
+using Revit.Addin._2027.DatabaseLink.Families;
 using System;
 using System.Collections.Generic;
 using System.ComponentModel;
@@ -33,6 +34,12 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         /// <summary>Asks, then creates the project's materials the model doesn't have.</summary>
         void CreateMaterials();
 
+        /// <summary>
+        /// Takes the IFC property sets' changes off the pane once they're done in the IFC export: those <paramref name="shown"/>,
+        /// never newer ones it hasn't shown yet.
+        /// </summary>
+        void AcknowledgePsetChanges(IfcPsetChanges shown);
+
         void ChooseInterval(CheckInterval interval);
     }
 
@@ -50,20 +57,28 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         private const string Blue = "#1F6FEB";
         private const string Red = "#C03A2B";
 
+        /// <summary>The pane's tabs (step 13), as <see cref="SelectedTab"/> counts them.</summary>
+        public const int ChangesTab = 0, FamiliesTab = 1;
+
         private readonly IPaneActions _actions;
         private PaneSnapshot _snapshot;
         private CheckInterval _selectedInterval;
         private bool _notAppliedOpen = true;
         private bool _missingOpen;
+        private bool _psetsOpen = true;
+        private int _selectedTab = ChangesTab;
 
         // What the lists were made from. A check every minute mustn't rebuild them, or they'd flicker and lose
         // the keyboard's place.
         private ChangeReport _listedReport;
         private bool _listedCanApply;
+        private IfcPsetChanges _listedPsets;
 
-        public PaneViewModel(IPaneActions actions)
+        /// <param name="families">The Families tab; null leaves it empty, as when the pane is drawn for a test.</param>
+        public PaneViewModel(IPaneActions actions, FamiliesViewModel families = null)
         {
             _actions = actions ?? throw new ArgumentNullException(nameof(actions));
+            Families = families;
             CheckNowCommand = new RelayCommand(() => _actions.CheckNow());
             SignInCommand = new RelayCommand(() => _actions.SignIn());
             LinkCommand = new RelayCommand(() => _actions.Link());
@@ -74,14 +89,34 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             ApplyAllCommand = new RelayCommand(ApplyAll);
             ToggleNotAppliedCommand = new RelayCommand(() => Toggle(ref _notAppliedOpen));
             ToggleMissingCommand = new RelayCommand(() => Toggle(ref _missingOpen));
+            TogglePsetsCommand = new RelayCommand(() => Toggle(ref _psetsOpen));
+            AcknowledgePsetsCommand = new RelayCommand(() => _actions.AcknowledgePsetChanges(_listedPsets));
             CreateCommand = new RelayCommand(() => _actions.CreateMaterials());
             Groups = new ChangeGroupView[0];
             MissingItems = new MissingMaterialView[0];
             NotAppliedItems = new NotAppliedView[0];
+            PsetItems = new IfcPsetChange[0];
             Show(new PaneSnapshot(false, null, null, null, null, null, false, null, DateTime.MinValue, null, DateTime.UtcNow, TimeZoneInfo.Local));
         }
 
         public event PropertyChangedEventHandler PropertyChanged;
+
+        public FamiliesViewModel Families { get; }
+
+        /// <summary>The open tab, <see cref="ChangesTab"/> or <see cref="FamiliesTab"/>. The Families tab reads its folders the first time it opens.</summary>
+        public int SelectedTab
+        {
+            get => _selectedTab;
+            set
+            {
+                if (_selectedTab == value)
+                    return;
+                _selectedTab = value;
+                if (value == FamiliesTab)
+                    Families?.EnsureRead();
+                PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(SelectedTab)));
+            }
+        }
 
         // ---- Header ----
         public string DotColor { get; private set; }
@@ -94,7 +129,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
 
         // ---- Cards ----
         public bool ShowSignIn { get; private set; }
-        public string SignInCardTitle => SignInTexts.CardTitle;
+        public string SignInCardTitle { get; private set; }
         public string SignInCardText { get; private set; }
         public bool ShowNoModel { get; private set; }
         public bool ShowFileProblem { get; private set; }
@@ -163,6 +198,15 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         public bool NotAppliedOpen => _notAppliedOpen;
         public IReadOnlyList<NotAppliedView> NotAppliedItems { get; private set; }
 
+        // ---- The IFC export's property sets: which parameters' sets the files from the database changed since Done (P6) ----
+        public bool ShowPsets { get; private set; }
+        public string PsetsTitle { get; private set; }
+        public string PsetsText { get; private set; }
+        public bool PsetsOpen => _psetsOpen;
+        public IReadOnlyList<IfcPsetChange> PsetItems { get; private set; }
+        public bool ShowMorePsets { get; private set; }
+        public string MorePsetsText { get; private set; }
+
         // ---- Notes ----
         public bool ShowLastPull { get; private set; }
         public string LastPullText { get; private set; }
@@ -193,6 +237,8 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         public ICommand ApplyAllCommand { get; }
         public ICommand ToggleNotAppliedCommand { get; }
         public ICommand ToggleMissingCommand { get; }
+        public ICommand TogglePsetsCommand { get; }
+        public ICommand AcknowledgePsetsCommand { get; }
         public ICommand CreateCommand { get; }
 
         /// <summary>The snapshot shown now.</summary>
@@ -209,9 +255,10 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             if (!snapshot.HasProjectModel)
                 ShowWithoutModel();
             else if (snapshot.Link == null)
-                ShowUnlinked();
+                ShowUnlinked(snapshot);
             else
                 ShowLinked(snapshot);
+            ShowPsetChangesOf(snapshot);
 
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(string.Empty));
         }
@@ -220,12 +267,13 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
         {
             CanCheckNow = ShowNoModel = ShowFileProblem = ShowSignIn = ShowSetup = ShowModel = ShowCounts = false;
             ShowBanner = BannerCanRetry = BannerOffersLink = ShowComparing = ShowUpToDate = ShowChanges = ShowMore = false;
-            ShowLastPull = ShowFooter = false;
+            ShowLastPull = ShowFooter = ShowPsets = ShowMorePsets = false;
             CanApply = ShowApplyWaits = ShowApplied = AppliedSomething = ShowNotApplied = ShowMissing = CanCreate = ShowMoreMissing = false;
-            Where = When = FileProblem = SignInCardText = ProjectCode = ProjectName = LinkedLine = "";
+            Where = When = FileProblem = SignInCardTitle = SignInCardText = ProjectCode = ProjectName = LinkedLine = "";
             LinkedCount = LinkedLabel = WithoutIdCount = NotInProjectCount = "";
             BannerTitle = BannerText = UpToDateTitle = UpToDateText = ChangesTitle = MoreText = LastPullText = "";
             ApplyWaitsText = AppliedTitle = AppliedDetail = NotAppliedTitle = MissingTitle = MissingText = MoreMissingText = "";
+            PsetsTitle = PsetsText = MorePsetsText = "";
             WithoutIdColor = NotInProjectColor = "#0F1B2D";
         }
 
@@ -237,13 +285,20 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
             ShowNoModel = true;
         }
 
-        private void ShowUnlinked()
+        // With why its name didn't link it, if it says something. While nobody is signed in, the card to sign in comes first: that
+        // links a model by its name, where Link the model… would ask for it and go straight on to its dialog (Yehia, 2026-12-08).
+        private void ShowUnlinked(PaneSnapshot snapshot)
         {
             DotColor = Grey;
             Title = "Not linked";
             Where = "MH database";
-            When = "This model is not linked yet.";
+            When = "This model is not linked yet." + (snapshot.NameLinkNote.Length > 0 ? " " + snapshot.NameLinkNote : "");
             ShowSetup = true;
+            if (snapshot.SignedInAs != null)
+                return;
+            ShowSignIn = true;
+            SignInCardTitle = SignInTexts.LinkCardTitle;
+            SignInCardText = SignInTexts.LinkCardText;
         }
 
         private void ShowLinked(PaneSnapshot snapshot)
@@ -285,6 +340,7 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
                     Where = outcome.Where;
                     When = PaneTexts.NotSignedIn(outcome.DataReadAtUtc, snapshot.NowUtc, snapshot.TimeZone);
                     ShowSignIn = true;
+                    SignInCardTitle = SignInTexts.CardTitle;
                     SignInCardText = outcome.Problem ?? SignInTexts.CardText;
                     CanCheckNow = false;
                     ShowFooter = false;
@@ -394,6 +450,26 @@ namespace Revit.Addin._2027.DatabaseLink.Pane
                 MissingItems = report.MissingMaterials.Take(MaxRows).Select(material => new MissingMaterialView(material)).ToList();
             ShowMoreMissing = count > MissingItems.Count;
             MoreMissingText = ShowMoreMissing ? "… and " + Number(count - MissingItems.Count) + " more. Create… makes them too." : "";
+        }
+
+        // Whichever state the link is in, until Done takes them off: the file is this computer's. A new list, or one a newer
+        // file added to, opens again, as it's news.
+        private void ShowPsetChangesOf(PaneSnapshot snapshot)
+        {
+            IfcPsetChanges psets = snapshot.PsetChanges;
+            if (psets == null)
+                return;
+            if (!ReferenceEquals(psets, _listedPsets))
+            {
+                _listedPsets = psets;
+                _psetsOpen = true;
+                PsetItems = psets.Changes.Take(MaxRows).ToList();
+            }
+            ShowPsets = true;
+            PsetsTitle = psets.Title.ToUpperInvariant();
+            PsetsText = psets.Text(snapshot.NowUtc, snapshot.TimeZone);
+            ShowMorePsets = psets.Changes.Count > PsetItems.Count;
+            MorePsetsText = ShowMorePsets ? "… and " + Number(psets.Changes.Count - PsetItems.Count) + " more." : "";
         }
 
         private void ShowCountsOf(ChangeReport report)

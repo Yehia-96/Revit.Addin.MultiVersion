@@ -140,7 +140,7 @@ public sealed class MissingMaterialsTests
     [Fact]
     public void Create_LeavesOut_WhatApplyWouldLeaveOut()
     {
-        var other = new LinkParameter(500, Guid.Empty, "Ohne GUID", "MAT", "BET", "Ohne GUID", "String", null, LinkTarget.Material, new[] { "OST_Materials" });
+        var other = new LinkParameter(500, Guid.Empty, "Ohne GUID", "MAT", "BET", "Ohne GUID", "String", null, new[] { "OST_Materials" });
         LinkProjectData data = new(UlmData.ProjectId, 1, UlmData.Dictionary.Concat(new[] { other }), Array.Empty<LinkObjectValue>(), new[] { Beton },
             new[]
             {

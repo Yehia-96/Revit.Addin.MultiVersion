@@ -63,6 +63,43 @@ public sealed class SqlLinkDatabaseFailureTests
     }
 
     [Fact]
+    public void GetStudioSettings_WithNothingStored_GivesNothing()
+    {
+        using var database = StandIn();
+        database.Execute("DELETE dbo.AppSettings;");
+
+        StudioSettings settings = new SqlLinkDatabase(database.Settings).GetStudioSettings();
+
+        Assert.Null(settings.ProductFilesRoot);
+        Assert.Null(settings.RevitSharedParameterFile);
+    }
+
+    // The view gives one row; one that gave none would mean nothing is stored, as in Studio.
+    [Fact]
+    public void GetStudioSettings_AViewWithoutARow_GivesNothing()
+    {
+        using var database = StandIn();
+        database.Execute(
+            "DROP VIEW revit.StudioSettings;\nGO\n"
+            + "CREATE VIEW revit.StudioSettings AS SELECT N'x' AS ProductFilesRoot, N'y' AS RevitSharedParameterFile WHERE 1 = 0;");
+
+        Assert.Same(StudioSettings.None, new SqlLinkDatabase(database.Settings).GetStudioSettings());
+    }
+
+    // A database the database session hasn't given the view yet.
+    [Fact]
+    public void GetStudioSettings_WithoutTheView_SaysItsMissing()
+    {
+        using var database = StandIn();
+        database.Execute("DROP VIEW revit.StudioSettings;");
+
+        var error = Assert.Throws<LinkDatabaseException>(() => new SqlLinkDatabase(database.Settings).GetStudioSettings());
+
+        Assert.Contains("revit.StudioSettings", error.Message);
+        Assert.Contains("revit views are missing", error.Message);
+    }
+
+    [Fact]
     public void GetProjectData_StampThatNeverSettles_GivesUpInPlainWords()
     {
         using var database = StandIn();

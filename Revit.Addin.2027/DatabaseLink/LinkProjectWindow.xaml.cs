@@ -28,7 +28,7 @@ namespace Revit.Addin._2027.DatabaseLink
         private bool _refreshingList;
         private bool _closed;
 
-        /// <param name="modelName">The model's file name, shown in the subtitle.</param>
+        /// <param name="modelName">The model's file name, shown in the subtitle; a project number in it suggests the project.</param>
         /// <param name="projectNumber">Project Information's Project Number, for the suggestion.</param>
         /// <param name="currentLink">The link saved in the model; null when it has none.</param>
         /// <param name="database">Where the projects come from; read on a background thread.</param>

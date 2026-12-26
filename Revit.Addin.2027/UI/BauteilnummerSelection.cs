@@ -8,6 +8,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Form = System.Windows.Forms.Form;
 using Revit.Addin._2027.Commands;
+using Revit.Addin._2027.Services.Planungsdatenbank;
 
 namespace Revit.Addin._2027.UI
 {
@@ -23,9 +24,10 @@ namespace Revit.Addin._2027.UI
             Left = 20,
             DialogResult = DialogResult.OK
         };
-        public BauteilnummerSelection(IEnumerable<string> values)
+        // parameterName: the one the first window picked, Bauteil_ID or Ort, for the words.
+        public BauteilnummerSelection(IEnumerable<string> values, string parameterName = "Bauteil_ID")
         {
-            Text = "Select Bauteilnummer(s)";
+            Text = "Select " + parameterName + " value(s)";
             Width = 500;
             Height = 450;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -46,7 +48,7 @@ namespace Revit.Addin._2027.UI
 
             var titleLabel = new System.Windows.Forms.Label
             {
-                Text = "Select one or more Bauteilnummer values to hide:",
+                Text = "Select one or more " + parameterName + " values to hide:",
                 AutoSize = true,
                 Font = new Font(FontFamily.GenericSansSerif, 10, FontStyle.Bold),
                 Padding = new Padding(0, 0, 0, 5)
@@ -62,7 +64,8 @@ namespace Revit.Addin._2027.UI
                 Padding = new Padding(5)
             };
 
-            foreach (string val in values.OrderBy(v => v))
+            // Digits as numbers, so BT-201-01 comes before BT-1101-01.
+            foreach (string val in values.OrderBy(v => v, ElementKey.NaturalOrder))
             {
                 var cb = new CheckBox
                 {
@@ -153,11 +156,12 @@ namespace Revit.Addin._2027.UI
     }
     public class DecidingParameter : Form
     {
+      // What elements are hidden by (PARAMETER_PREFIXES.md, step P2d): Bauteil_ID replaced Bauteilnummer.
       public enum ParametersForHidingDecider
         {
-            Bauteilnummer,
+            Bauteil_ID,
             Ort
-        }  
+        }
       public bool _isUnhideAll = false;
       public ParametersForHidingDecider SelectedParameter { get; private set; }
 
@@ -184,7 +188,7 @@ namespace Revit.Addin._2027.UI
                 DropDownStyle = ComboBoxStyle.DropDownList
             };
             ComboBox.Items.AddRange(Enum.GetNames(typeof(ParametersForHidingDecider)));
-            ComboBox.SelectedIndex = 0; // Default to Bauteilnummer
+            ComboBox.SelectedIndex = 0; // Default to Bauteil_ID
             var buttonPanel = new FlowLayoutPanel
             {
                 FlowDirection = FlowDirection.RightToLeft,

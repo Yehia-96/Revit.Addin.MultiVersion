@@ -22,9 +22,10 @@ public sealed class MaterialFieldsTests : IDisposable
 
     public MaterialFieldsTests()
     {
+        // Each with a Revit name: without one the views leave a parameter out (Studio's step 22).
         _database.Execute(string.Concat(Codes.Select(code =>
             "INSERT dbo.Parameters (ParameterId, Name, DataType, Unit, ParameterSetId, ParameterGroupId, RevitCategory, SharedParameterGuid, RevitName, Code)"
-            + " VALUES (" + IdOf(code) + ", N'P" + code + "', N'String', N'', 2, 2, N'Material', NEWID(), NULL, N'" + code + "');")));
+            + " VALUES (" + IdOf(code) + ", N'P" + code + "', N'String', N'', 2, 2, N'Material', NEWID(), N'MAT-BES-P" + code + "', N'" + code + "');")));
         _database.Execute(
             "UPDATE dbo.Materials SET LegacyNumber = 131, AlternativeName = N'31 alt', Designation = N'Beton',"
             + " Note = N'Zeile 1' + NCHAR(13) + NCHAR(10) + N'Zeile 2', Norm = N'DIN 1045-2, EN 206-1' WHERE MaterialId = 123;");
@@ -40,6 +41,14 @@ public sealed class MaterialFieldsTests : IDisposable
     private Dictionary<string, string> Fields(string materialId = Beton, int projectId = 13) => Read(projectId).MaterialValues
         .Where(value => value.MaterialId == materialId && value.ParameterId > 1000)
         .ToDictionary(value => (value.ParameterId - 1000).ToString("00000"), value => value.Value);
+
+    // The rows of the twelve fields. Never none, or a check of all of them would pass without looking at any.
+    private IReadOnlyList<LinkMaterialValue> OwnFields()
+    {
+        List<LinkMaterialValue> rows = Read().MaterialValues.Where(value => value.ParameterId > 1000).ToList();
+        Assert.NotEmpty(rows);
+        return rows;
+    }
 
     [Fact]
     public void EveryField_IsARow_AsStored_BesideTheGroupsValues()
@@ -99,10 +108,12 @@ public sealed class MaterialFieldsTests : IDisposable
         Assert.All(Read().MaterialValues.GroupBy(value => (value.MaterialId, value.ParameterId)), rows => Assert.Single(rows));
     }
 
-    [Fact]
-    public void AParameterThatDoesntGoToRevit_HasNoRow()
+    [Theory]
+    [InlineData("RevitCategory")]
+    [InlineData("RevitName")]
+    public void AParameterThatDoesntGoToRevit_HasNoRow(string missing)
     {
-        _database.Execute("UPDATE dbo.Parameters SET RevitCategory = NULL WHERE Code = N'00042';");
+        _database.Execute("UPDATE dbo.Parameters SET " + missing + " = NULL WHERE Code = N'00042';");
 
         Dictionary<string, string> fields = Fields();
 
@@ -121,13 +132,13 @@ public sealed class MaterialFieldsTests : IDisposable
     [Fact]
     public void WhoAndWhen_AreTheMaterialsNewestHistoryRow()
     {
-        Assert.All(Read().MaterialValues.Where(value => value.ParameterId > 1000), value => Assert.Null(value.ChangedAtUtc ?? (object)value.ChangedBy));
+        Assert.All(OwnFields(), value => Assert.Null(value.ChangedAtUtc ?? (object)value.ChangedBy));
 
         _database.Execute(
             "INSERT dbo.AuditLogs VALUES (7, '2026-11-20T09:00:00', N'C. Tester', N'Material', N'123'), (8, '2026-11-21T10:30:00', N'D. Tester', N'Material', N'123'),"
             + " (9, '2026-11-22T11:00:00', N'E. Tester', N'Material', N'125'), (10, '2026-11-23T12:00:00', N'F. Tester', N'MaterialGroup', N'1');");
 
-        Assert.All(Read().MaterialValues.Where(value => value.ParameterId > 1000), value =>
+        Assert.All(OwnFields(), value =>
         {
             Assert.Equal(new DateTime(2026, 11, 21, 10, 30, 0), value.ChangedAtUtc);
             Assert.Equal(DateTimeKind.Utc, value.ChangedAtUtc.Value.Kind);

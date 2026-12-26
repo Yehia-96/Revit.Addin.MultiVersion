@@ -11,7 +11,7 @@ public sealed class FakeLinkDatabaseTests
     private static LinkProjectData UlmData(long stamp, string thickness) => new(
         13,
         stamp,
-        new[] { new LinkParameter(61, Guid.NewGuid(), "Dicke", "BAU", "GEO", "Dicke", "Double", "m", LinkTarget.Object, new[] { "OST_GenericModel" }) },
+        new[] { new LinkParameter(61, Guid.NewGuid(), "Dicke", "BAU", "GEO", "Dicke", "Double", "m", new[] { "OST_GenericModel" }) },
         new[] { new LinkObjectValue("BT-1101-01", 61, thickness, null, null) },
         Array.Empty<LinkMaterial>(),
         Array.Empty<LinkMaterialValue>(),
@@ -70,6 +70,15 @@ public sealed class FakeLinkDatabaseTests
 
         Assert.Equal("Dicke", Assert.Single(database.GetParameters()).RevitName);
         Assert.Empty(new FakeLinkDatabase(new[] { Ulm }, Array.Empty<LinkProjectData>()).GetParameters());
+    }
+
+    [Fact]
+    public void GetStudioSettings_IsWhatItWasGiven_OrNothingStored()
+    {
+        var settings = new StudioSettings(null, @"\\server\share\MH_Parameter.txt");
+
+        Assert.Same(settings, new FakeLinkDatabase(new[] { Ulm }, Array.Empty<LinkProjectData>(), settings).GetStudioSettings());
+        Assert.Same(StudioSettings.None, new FakeLinkDatabase(new[] { Ulm }, Array.Empty<LinkProjectData>()).GetStudioSettings());
     }
 
     [Fact]

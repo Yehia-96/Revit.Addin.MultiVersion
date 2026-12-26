@@ -1,14 +1,37 @@
 ﻿using Autodesk.Revit.DB;
+using Revit.Addin._2024.Services.Planungsdatenbank;
 using System.Globalization;
 namespace Revit.Addin._2024.Tables.Services
 {
     public static class ParameterValueReader
     {
+        /// <summary>
+        /// The element's value for a parameter, as text; empty if it has none. A name the add-in has a prefixed one for, such as
+        /// Bauteilnummer, is read by that first (BAU-KAT-Bauteilnummer), then by itself, as an older model has it
+        /// (<see cref="PrefixedNames"/>).
+        /// </summary>
         public static string GetParameterValue(Element element, string parameterName)
         {
             if (element == null || string.IsNullOrWhiteSpace(parameterName))
                 return string.Empty;
 
+            return PrefixedNames.FirstValue(parameterName, name => ValueOf(element, name)) ?? string.Empty;
+        }
+
+        /// <summary>
+        /// The element's key in a table: its Bauteil_ID, else its Bauteilnummer, as a model from the Material-Bauteilliste has
+        /// no Bauteil_ID (<see cref="PrefixedNames.KeyOf"/>). Trimmed; empty if it has neither.
+        /// </summary>
+        public static string GetKey(Element element)
+        {
+            if (element == null)
+                return string.Empty;
+
+            return PrefixedNames.KeyOf(name => ValueOf(element, name)) ?? string.Empty;
+        }
+
+        private static string ValueOf(Element element, string parameterName)
+        {
             Parameter parameter = element.LookupParameter(parameterName);
 
             if (parameter == null || !parameter.HasValue)

@@ -24,8 +24,8 @@ namespace MH.RevitTools.Database.Comparing
         /// do, it's a key the dictionary can't have, so the parameter shows up as a difference instead of being
         /// taken for another one.
         /// </summary>
-        /// <param name="name">As the Excel reader names it: the header, and for a repeated one also its set, e.g.
-        /// "Beschreibung (Bauteilinformation)".</param>
+        /// <param name="name">As the Excel reader names it: since the prefixes the key itself, e.g. "BAU-GEO-Dicke"; before
+        /// them the header, and for a repeated one also its set, e.g. "Beschreibung (Bauteilinformation)".</param>
         public string KeyOf(string parameterId, string name)
         {
             string id = (parameterId ?? "").Trim(), readerName = (name ?? "").Trim();
@@ -55,7 +55,7 @@ namespace MH.RevitTools.Database.Comparing
             public string Key { get; }
 
             public bool IsNamed(string readerName) =>
-                Same(_header, readerName) || readerName.StartsWith(_header + " (", StringComparison.OrdinalIgnoreCase);
+                Same(Key, readerName) || Same(_header, readerName) || readerName.StartsWith(_header + " (", StringComparison.OrdinalIgnoreCase);
         }
     }
 }

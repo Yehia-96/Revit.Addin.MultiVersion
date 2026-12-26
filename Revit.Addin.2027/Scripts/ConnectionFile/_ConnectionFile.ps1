@@ -196,7 +196,7 @@ function Show-Connection {
     param($Settings)
     Write-Step "$(Get-ConnectionLabel $Settings), as $(if ($Settings.WindowsSignIn) { 'the Windows user' } else { $Settings.Login })"
     if (-not $Settings.Encrypt) { Write-Warn 'The file switches encryption off. Signing in is encrypted anyway; ask whether the rest should be.' }
-    if (-not $Settings.MasterParameterFile) { Write-Warn 'The file names no masterParameterFile, so Check parameters will not be able to add parameters.' }
+    if ($Settings.MasterParameterFile) { Write-Warn 'The file names its own masterParameterFile, which counts instead of Studio''s setting.' }
 }
 
 function Test-SameDatabase {

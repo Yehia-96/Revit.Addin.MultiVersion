@@ -82,8 +82,8 @@ public sealed class ReplaceUsesTests
     [Fact]
     public void OneModelParameterInTheWayOfTwo_CountsOnce()
     {
-        var onObjects = new LinkParameter(1, Guid.NewGuid(), "Kategorie", "BAU", "KAT", "Kategorie", "String", null, LinkTarget.Object, new[] { GenericModels });
-        var onMaterials = new LinkParameter(2, Guid.NewGuid(), "Kategorie", "MAT", "KAT", "Kategorie", "String", null, LinkTarget.Material, new[] { Materials });
+        var onObjects = new LinkParameter(1, Guid.NewGuid(), "Kategorie", "BAU", "KAT", "Kategorie", "String", null, new[] { GenericModels });
+        var onMaterials = new LinkParameter(2, Guid.NewGuid(), "Kategorie", "MAT", "KAT", "Kategorie", "String", null, new[] { Materials });
         MasterParameterFile file = MasterFileText.Read(MasterFileText.With((onObjects.Guid, "Kategorie", "TEXT"), (onMaterials.Guid, "Kategorie", "TEXT")));
         var old = new ModelBinding("Kategorie", Guid.NewGuid(), true, new[] { GenericModels, Materials }, 99);
         ParameterCheck check = ParameterCheck.Run(new[] { onObjects, onMaterials }, file, new[] { old });
@@ -98,8 +98,8 @@ public sealed class ReplaceUsesTests
     [Fact]
     public void ASharedOldParameterInUse_TakesBothItsSwaps_AndLeavesTheOthersApart()
     {
-        var onObjects = new LinkParameter(1, Guid.NewGuid(), "Kategorie", "BAU", "KAT", "Kategorie", "String", null, LinkTarget.Object, new[] { GenericModels });
-        var onMaterials = new LinkParameter(2, Guid.NewGuid(), "Kategorie", "MAT", "KAT", "Kategorie", "String", null, LinkTarget.Material, new[] { Materials });
+        var onObjects = new LinkParameter(1, Guid.NewGuid(), "Kategorie", "BAU", "KAT", "Kategorie", "String", null, new[] { GenericModels });
+        var onMaterials = new LinkParameter(2, Guid.NewGuid(), "Kategorie", "MAT", "KAT", "Kategorie", "String", null, new[] { Materials });
         MasterParameterFile file = MasterFileText.Read(MasterFileText.With(
             (onObjects.Guid, "Kategorie", "TEXT"), (onMaterials.Guid, "Kategorie", "TEXT"), (Dicke.Guid, "Dicke", "LENGTH")));
         var shared = new ModelBinding("Kategorie", Guid.NewGuid(), true, new[] { GenericModels, Materials }, 99);
@@ -120,8 +120,24 @@ public sealed class ReplaceUsesTests
         Assert.Equal("(no name)", new ParameterUse(501, ParameterUseKind.ViewFilter, "  ").Name);
     }
 
+    // Delete old parameters (P4c) asks the same second question; it only says Delete when every swap only deletes.
+    [Fact]
+    public void OnlyDeletes_WhenEverySwapOnlyDeletesAnOldName()
+    {
+        var old = new[] { ParameterToReplace.DeleteOnly(Other("Dicke", 601)), ParameterToReplace.DeleteOnly(Other("Breite", 602)) };
+
+        ReplaceUses uses = ReplaceUses.Found(old, new[] { new ParameterUse(601, ParameterUseKind.Schedule, "Wandliste") });
+
+        Assert.True(uses.OnlyDeletes);
+        Assert.Equal(new[] { "Dicke" }, uses.UsedParameters.Select(p => p.Name));
+        Assert.Equal(new[] { old[1] }, uses.Choose(ReplaceChoice.ReplaceOthers));
+        Assert.True(ReplaceUses.Unknown(old, "busy").OnlyDeletes);
+        Assert.False(ReplaceUses.Found(Check.ToReplace, Array.Empty<ParameterUse>()).OnlyDeletes);
+        Assert.False(ReplaceUses.Found(Array.Empty<ParameterToReplace>(), Array.Empty<ParameterUse>()).OnlyDeletes);
+    }
+
     private static LinkParameter Parameter(int id, string name) =>
-        new(id, Guid.NewGuid(), name, "BAU", "GEO", name, "Double", "m", LinkTarget.Object, new[] { GenericModels });
+        new(id, Guid.NewGuid(), name, "BAU", "GEO", name, "Double", "m", new[] { GenericModels });
 
     private static ModelBinding Other(string name, long id) => new(name, Guid.NewGuid(), true, new[] { GenericModels }, id);
 }
