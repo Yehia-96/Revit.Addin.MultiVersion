@@ -1,6 +1,6 @@
 # Prefixed parameter names and IFC Psets
 
-**Status (2026-12-22):** planned and OK'd by Yehia. P1 built and reviewed; P2 and P3 built, reviewed, walked and committed
+**Status (2026-12-26):** planned and OK'd by Yehia. P1 built and reviewed; P2 and P3 built, reviewed, walked and committed
 (4cf6c0e). P2c, the IFC session's A1 and A2; P2b, the other tools' names; and P2d, Bauteil_ID in place of the Bauteilnummer in
 Hide Elements and the Einbauteile table: built, reviewed, walked on 2026-12-04 and committed. P4 (the link by categories, with
 P4b's old-names hint), P4c (Delete old parameters, the families' too, with their guard) and P6 (the IFC's Pset file from the
@@ -10,9 +10,9 @@ same day with DATABASE_LINK.md's link by the model's name (863116d); walked on 2
 discipline as Revit has them, from the list's Datentyp and a new column Disziplin) built on 2026-12-19, redesigned by Yehia the
 same day and rebuilt by 2026-12-22, with everything as before for a workbook without them. In the walk that day Revit couldn't open
 a file with all its data types in it, so a guard against that was built, and P8 walked with it and committed, all on 2026-12-22
-(bb3ce36). The database link's part of P8 was built, installed in 2027 and committed the same day (DATABASE_LINK.md, step 17); it isn't
-walked yet. The Pset and "database only" parts also wait for the manager's updated Planungsdatenbank, with the columns under "The
-workbook".
+(bb3ce36). The database link's part of P8 was built, installed in 2027 and committed the same day (DATABASE_LINK.md, step 17), and
+walked on 2026-12-26. The Pset and "database only" parts also wait for the manager's updated Planungsdatenbank, with the columns under
+"The workbook".
 Three sessions take part, each told by Yehia:
 - this one: the add-in, its Excel import in 2024, 2026 and 2027, and the database link in 2027;
 - the database session: Studio and MH_Database;
@@ -339,7 +339,7 @@ start: today's has everything but the "database only" column, which comes in whe
   parameter dialog, in English or German; the import makes each parameter that way. The list's own codes (`[double]`, …) work as
   before. Checked on 2026-12-19 ("P8: the check") and built the same day (Yehia: "You should build it") with a second new column,
   Parametertyp, which he then dropped; rebuilt by 2026-12-22, as under "P8: what's built", and walked and committed that day (bb3ce36).
-  The database link follows the same rules (DATABASE_LINK.md, step 17).
+  The database link follows the same rules (DATABASE_LINK.md, step 17), walked on 2026-12-26.
 - **P5. Release** (Yehia's): the import in the three years together, as a new version. Everyone updates before converting a model,
   as an older version would bring the old names back. The link's part goes out with the link.
 
@@ -987,7 +987,8 @@ resumes working".
 - Eight types are so in Revit 2027, as the guard found in the walk: Allgemein's Planlänge (`PAPER LENGTH`), Planlänge (Dezimalzahl)
   (`PEN SIZE`) and Grundstückskante (`SITE_ANGLE`), and Tragwerk's Lastskala (`FORCE_SCALE`), Streckenlastskala
   (`LINEAR_FORCE_SCALE`), Flächenlastskala (`AREA_FORCE_SCALE`), Momentskala (`MOMENT_SCALE`) and Lineare Momentskala
-  (`LINEAR_MOMENT_SCALE`). The other 158 come back as they were written. Revit 2024 and 2026 haven't been tried.
+  (`LINEAR_MOMENT_SCALE`). The other 158 come back as they were written. Revit 2024 and 2026 haven't been tried, and needn't be for
+  now: the import tries each type itself in whatever version it runs, and for the database only Revit 2027 counts (under "Open").
 - So each type a row names is tried first, once in a Revit session: a parameter of it goes into a throwaway file, and Revit opens that
   again. A type that doesn't come back is made as Allgemein / Text and listed, like one Revit hasn't.
 - A parameter keeps Text for good, so a type has to fail twice while a text does come back. When not even a text does, it's the
@@ -1080,7 +1081,12 @@ a parameter of each type into the add-in's shared parameter file, and nothing in
    6, 15, 23 and 126, the four types that hold an element, and each row whose type "Revit can't read back": 18, 26, 27, 51, 57, 58, 64
    and 74 in 2027. A German Revit adds 8 and 114, for their Einheit. With an unreadable file still there, the add-in then says that
    Revit can't read it: "Make a new one". The menu opens; leave it open. This session reads the types from the new
-   `MH Parameterliste.txt`, where they're TEXT. Again in 2024 and 2026 before the release, as each Revit has its own.
+   `MH Parameterliste.txt`, where they're TEXT.
+   **In 2024 and 2026 only before one of them gets the database** (Yehia, 2026-12-23, under "Open"), as each Revit has its own; both have
+   the add-in with P8 since 2026-12-22. For each, 6 and then 7, with that file renamed to `MH Parameterliste 2024.txt` and
+   `MH Parameterliste 2026.txt`: this session reads them. The three years share the file, and a parameter that's in it keeps its type, so
+   each run has to begin with one without the test parameters. Those two haven't the six "Entsprechende Masse" types, so the message has
+   ten lines in an English Revit before any type it can't read back: 6, 8 to 13, 15, 23 and 126.
 7. Back to normal, with the menu still open: rename that `MH Parameterliste.txt`, then "Add Excel…" with the usual
    `Planungsdatenbank.xlsx` and "Make a new one": the same parameters with the same GUIDs as before, without the 166. The IFC's
    property sets come from the workbook loaded last too. With the menu closed, the next run would put the 166 into the new file once
@@ -1181,13 +1187,15 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
 
 ## Open
 
-- **P8** (under "P8: what's built"): the walk of the database link's part (DATABASE_LINK.md, step 17). Then the manager's Disziplin and
-  Revit's names in the real workbook, with more data types than these to come (Yehia, 2026-12-19: "this is a step that requires waiting
-  for the manager to add those data"), and Studio's and the IFC export's parts.
+- **P8** (under "P8: what's built"): walked in Revit 2027, the import on 2026-12-22 and the database link's part on 2026-12-26
+  (DATABASE_LINK.md, step 17). Still to come: the manager's Disziplin and Revit's names in the real workbook, with more data types than
+  these (Yehia, 2026-12-19: "this is a step that requires waiting for the manager to add those data"), and Studio's and the IFC
+  export's parts.
   - Both sessions had built the first version already, so each got a prompt that corrects it (2026-12-22): scratchpad
     `prompts\database-p8-2026-12-22.md`, with the list `revit-data-types-2027.tsv`, and `prompts\ifc-p8-2026-12-22.md`. The IFC
     session has answered (MH-PSETS.md, A7 to A9): nothing in its code changes for the new Datentyp. The reply to its A9 is
-    `prompts\ifc-reply-2026-12-22.md`. The database session has answered too: its part is in dev (DATABASE_LINK.md, item 11).
+    `prompts\ifc-reply-2026-12-22.md`. The database session has answered too: its part is in dev, walked by Yehia and committed
+    (ProjectsApp ac94609; DATABASE_LINK.md, item 11).
   - Until Studio's master file gives the same types, use Revit's names in test copies only: one GUID with two types clashes where a
     family and a project meet.
   - **Revit's codes for Studio.** Its master file needs the code Revit writes for each type into a shared parameter file (DATATYPE),
@@ -1195,12 +1203,20 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
     `prompts\revit-data-types-2027-all-codes.tsv`). One has a slash: `DISPLACEMENT/DEFLECTION` (Verschiebung/Durchbiegung).
   - **Studio's master file** began with 19 of them, 17 of which are in files Autodesk installs with Revit 2024, 2026 and 2027. Since
     the walk it has 152: all but the eight Revit 2027 can't read back and the six only 2027 has. The eight left Studio's data types
-    the same day. **Before the release, the walk's step 6 in Revit 2024 and 2026 too:** they read the master file as well, and one type
-    they can't read back would make it unreadable for everyone there. The database session waits for the ids of those that fail.
-  - **For Yehia: the same types in every Revit version?** (the database session's question, 2026-12-22.) A type that one version
-    hasn't, or can't read back, is Text there and the real type in another, with the same GUID: "Entsprechende Masse" and its five
-    variants are Revit 2027's only, for one, and Studio writes TEXT for them. The suggestion: a type counts only when 2024, 2026 and
-    2027 all have it and can read it back, by one list for the three, once step 6 has been done in 2024 and 2026.
+    the same day.
+  - **Decided: only Revit 2027 counts for the database, for now** (Yehia to the database session, 2026-12-23: "Ignore revit 2024 and
+    2026, the office won't use the database for any of these old models, at least for now"). So a type counts when Revit 2027 has it and
+    reads it back, and the release doesn't wait for the walk's step 6 in 2024 and 2026. **Before one of them gets the database,** it's due
+    there: 135 of the 152 codes haven't been read in them, and one that can't be makes the master file unreadable there.
+  - **The six only 2027 has** ("Entsprechende Masse" and its five variants) may come into Studio now. Revit 2027 wrote their codes and
+    read them back in the same walk; the database session has the list with them since 2026-12-24 (scratchpad
+    `prompts\revit-data-types-2027-158-codes.tsv`: its own list with those six codes, nothing else changed). Until its migration Studio
+    makes them Text, so no sheet should name one before. 2024 and 2026 don't know these types at all. On 2026-12-26 the migration isn't
+    started: the database session waits for Yehia's word.
+  - **The Excel import in 2024 and 2026** isn't touched by that: a type one of them hasn't, or can't read back, is Text there and the real
+    type in 2027, with the same GUID, and it's listed. P8 is installed in both but hasn't run there yet (neither has been opened since,
+    seen on 2026-12-26). Suggested: load the usual workbook once in each before the next release, as colleagues work with the import
+    there.
   - **For Yehia: zeros in the IFC** (the IFC session's A10, MH-PSETS.md, 2026-12-22). Dicke, Breite, Station, Station von and Station
     bis are 0 m on BT-1101-01's 71 elements in the export of 2026-12-22, though its row has `[Modeller]` or `-` there. The import
     writes no such 0: it only goes through the values a row has. But since P7 the family has every parameter, and a length in a family
@@ -1487,3 +1503,11 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
   back"); the usual workbook gave its ten lines, and its new parameter file has 66 parameters, as text, whole numbers and lengths.
 - **2026-12-22, the database link's part of P8 built** (his same words): DATABASE_LINK.md, step 17, with its own walk. Installed in 2027
   and committed the same day, before that walk (Yehia: "Yes build and install and commit and push").
+- **2026-12-22, installed in 2024 and 2026** (Yehia: "Yes build and install both"; no Revit open): the import as it's in 2027, for the
+  walk's step 6 there. 90 and 82 files in each add-in folder, checked against the builds, but for `Revit.Addin.2026.dll` under
+  `%APPDATA%`: it's there, but couldn't be read, as something held it, probably the antivirus. Revit loads the one in ProgramData, which
+  is the build's.
+- **2026-12-24, only Revit 2027 counts for the database, for now:** Yehia's word of 2026-12-23, passed on by the database session (also in
+  Studio's REVIT_LINK.md, "DATATYPE"). The walk's step 6 in 2024 and 2026, not done there yet, is put off with it. The database session
+  got the codes of the six types only 2027 has.
+- **2026-12-26, the database link's part walked** (Yehia: "The walks went fine"), in Revit 2027: DATABASE_LINK.md, step 17 and its log.

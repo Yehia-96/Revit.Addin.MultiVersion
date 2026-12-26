@@ -35,8 +35,9 @@ working well"); the "Revit: …" rows wait for a pasted list. The pane's Sign in
 yet came after the walk and was committed on top, not walked (Yehia: "no need to walk this addition"). Then Link the model… began
 to pick the project from the model's name too: built and installed with the card; Yehia tried them ("works now"), and it was
 committed and pushed. Step 17 (Revit's data types in the link, `PARAMETER_PREFIXES.md`'s P8) was built on 2026-12-22 (Yehia: "start
-building the database link part"), installed in 2027 and committed the same day ("Yes build and install and commit and push"); it isn't
-walked yet.
+building the database link part"), installed in 2027 and committed the same day ("Yes build and install and commit and push"), and
+walked on 2026-12-26 ("The walks went fine"). Step 18 (the material into the families' bodies) was planned the same day and isn't built:
+what Yehia wants is the elements' field "Material" in the IFC, and that's the IFC export's to do.
 
 The live link from the MH database into Revit, inside the "Parameter Tools" add-in (MH.RevitTools),
 in `Revit.Addin.2027` only. It only reads from the database. This file holds the plan, the status, and
@@ -73,7 +74,8 @@ after it are listed next.
   `Commands\PopulateFromDbCommand.cs`, `DB\DbRepo.cs`, `DB\FamilySharedParamWriter.cs`,
   `UI\ProjectPickerForm.cs` and `PopulateDbIcon.png`. 2024 and 2026 keep theirs.
 - **Test data.** `C:\Yehia\DatabaseFiles\Planungsdatenbank.xlsx` matches project 1761 Ulm. No test model
-  carries Bauteil_IDs yet. Yehia adds a few before step 6.
+  carries Bauteil_IDs yet. Yehia adds a few before step 6. (Since 2026-12-08 that project is called 1800-01 Tunnel Hegne in dev,
+  after a test model; its id is still 13. "Dev's 1761" in this file is the same project, and its materials are MB-1800-01-… now.)
 - **Test packages approved:** xunit 2.9.2, xunit.runner.visualstudio 2.8.2, Microsoft.NET.Test.Sdk
   17.11.1 (the same as Database.Data.Tests).
 - **Testing against the local MH_Database is fine** (Yehia, with step 2). The tests only read it.
@@ -199,6 +201,11 @@ On Yehia's PC for development (LocalDB, Windows sign-in, no password), with two 
   - over stand-in tables with known rows, in throwaway LocalDB databases of their own, dropped
     afterwards (`Category=LocalDB`);
   - over the real views in dev MH_Database (`Category=LocalMhDatabase`). These only read it.
+
+  The Claude app can't find LocalDB by its name, as it's a packaged app, only by its pipe (found on 2026-12-26). So the tests take
+  that from `MH_TESTS_LOCALDB` when it's set (`TestLocalDb`), and refuse any other server: `np:` and the pipe in the last line with
+  `LOCALDB#` in `%LOCALAPPDATA%\Microsoft\Microsoft SQL Server Local DB\Instances\MSSQLLocalDB\error.log`, a new one after each start
+  of LocalDB. It has to be running already, as this session never starts or stops it.
 - **`Revit.Addin.2027`**: the Database panel, the pane and the dialogs (WPF, in the mockup's look). It
   turns database rows into the same `PlanungsdatenbankParseResult` the Excel reader produces, and applies
   values through an ExternalEvent.
@@ -511,7 +518,7 @@ after Yehia has walked it.
   database has changed since the list was made is left out and listed anew; so is an element that got its
   Bauteil_ID since. While the database isn't reachable the list stays, but Apply
   waits, so nothing outdated goes in.
-- It never adds parameters or touches families and types, never writes placeholders, and never writes the
+- It never adds parameters or touches families and types (step 18 would change that for the material, but isn't built), never writes placeholders, and never writes the
   Bauteil_ID, which the modellers enter by hand. It does fill Bauteilnummer and Bauteilunternummer (Yehia,
   2026-11-23), as the Excel import does since 2026-11-25.
 - A banner says what went in ("3 changes applied to 16 elements"), and what didn't and why. Undoing it
@@ -762,7 +769,7 @@ sets their fill patterns. This step does the same from the database. It needs no
   when. Apply assigns it, in the same undo step as the object's other values, to the elements it's listed for.
 - **Where it goes:** the element's own parameter "Material" that takes a material, as in the Excel import. The material is
   found by its Materialname, whatever its case. The link never creates one for that, never adds the parameter, and
-  leaves a type's alone.
+  leaves a type's alone. (Step 18 would add it to the families whose bodies don't take the material. It isn't built.)
 - **Not applied,** with the reason:
   - the material isn't in the model. Create… makes it if it's one of the project's own; it doesn't make a global one, another
     project's, or one without a group. Once the model has a material of that name, it can be applied.
@@ -1057,8 +1064,9 @@ deleting them when using the check for parameters and can zoom into each of this
 
 ### 17. Revit's data types in the link (P8)
 Built on 2026-12-22 (Yehia: "The walk is done, commit and push and start building the database link part"), installed in 2027 and
-committed the same day ("Yes build and install and commit and push"); not walked yet. The link's part of `PARAMETER_PREFIXES.md`'s P8:
-a parameter whose Datentyp names one of Revit's data types comes out the same from the database as from the workbook.
+committed the same day ("Yes build and install and commit and push"). **Walked** on 2026-12-26 (Yehia: "The walks went fine"). The
+link's part of `PARAMETER_PREFIXES.md`'s P8: a parameter whose Datentyp names one of Revit's data types comes out the same from the
+database as from the workbook.
 - **The database** gives such a parameter's `Discipline` and `RevitDataType` ("Needs from the database", item 11). Both are NULL for
   one of the list's codes, as `[double]`, and for those everything is as before. While no parameter names a type, Revit isn't even
   asked for its types.
@@ -1085,7 +1093,7 @@ a parameter whose Datentyp names one of Revit's data types comes out the same fr
   run with each of its units, in a German and an English Revit: the link and the import choose the same type and unit every time. With
   the walk's workbook as Studio hands it on, the database's IFC file has exactly the workbook's lines. Reviewed, nothing serious; two
   points fixed: why a type became text is in the trace now, and a unit is compared in Unicode's composed form, as the import does. The
-  tests that need LocalDB, dev's among them, are Yehia's to run. Nothing is tried in Revit yet.
+  tests that need LocalDB, dev's among them, pass since 2026-12-26 (55; what was wrong with 20 of them is in that day's log).
 - **Studio's side of the walk,** tried by the database session on a throwaway copy of dev (2026-12-22): items 1 and 2 come out as below,
   and after item 9 dev's master file is byte for byte the one it had until that day.
 - **Walk** (Revit 2027, after the install, on dev). It follows Studio's walk of its step 24: dev needs the Parameter dictionary of
@@ -1112,6 +1120,130 @@ a parameter whose Datentyp names one of Revit's data types comes out the same fr
   9. Back to normal: import the usual workbook's Parameter dictionary in Studio, then delete and write dev's master file as in 1; not
      deleted, it keeps the new types of three parameters. The two parameters drop out of the pane's list, or after Done come as "now in
      Bauteilinformation". Don't go on with the model of 4: its parameters keep the new types.
+
+### 18. The material into the families' bodies
+Planned on 2026-12-26 and **not built: Yehia decided the same day for the IFC alone.** The elements get their field "Material" filled in,
+as the link and the Excel import do it already, and the IFC export carries that field into the IFC. The families stay as they are. The
+export's part is the IFC session's, which has it since that day (see "For the IFC alone" below).
+
+The rest is kept for the case that the bodies need the material in Revit too, for the views or material take-offs. Then the try-out by
+hand comes first, then Yehia's OK. It began with the IFC session's request: Apply gives an element the material of its Bauteil_ID, and the
+family's body really takes it, so that the material's property sets arrive in the IFC.
+- **Why:** on 1800-01 (Tunnel Hegne) "Material" is only a project parameter. The about 350 SOFiSTiK families (Bodenplatte, Wand, Deckel,
+  one per block) have none of their own, so nothing in them follows what Apply sets, and their bodies stay without a material. Revit's IFC
+  exporter takes a Generic Model's material from its body: BT-1101-01's 71 elements go out as `<Unnamed>`, and the property sets of
+  13-Beton, C20/25 have nothing to go on (the IFC session's finding). BT-1101-01 is the only object with a material in dev so far, so for
+  now it's about its 71 families; the others follow as their objects get one.
+- **How the link notices it:** comparing the model, the pane also looks at the elements whose own "Material" is the database's already.
+  The body takes it when that material is among the element's (`GetMaterialIds`, which is quick). Only where it isn't are the solids
+  looked at: when one has no material, or only its category's, the family is offered. No family is opened for that, and nothing is noted
+  in the model: a family that SOFiSTiK or anyone else replaces is noticed the same way, and offered again. Reading solids is slow and the
+  pane compares after every change, so one element per type is enough, and an answer is kept until the element, its type or its family
+  changes.
+- **Where it's offered:**
+  - in the pane, in a section like the missing materials': "Material not in the body · 71 families", with the objects, Show, and **Put it
+    in…**
+  - right after Apply, which asks the same for the elements it was about. After "Not now" it's left to the section, and Apply doesn't ask
+    about those families again until the model is opened anew. What Apply wrote stays either way.
+  - What isn't to be offered again is kept in memory for each open model, also while another model is shown, as the look at the model's
+    name does it.
+- **It asks first,** with the number of families and the time: "Put the material into the bodies of 71 families? … About a minute; Revit
+  can't be used meanwhile." A small window shows how far it is, as in Update Family Files. Revit can't be used behind it, so nobody
+  changes or closes the model meanwhile. Cancel there stops after the family it's at: what's done stays, and the rest is offered again.
+  What came of it is said together with what Apply did, not in its place.
+- **What happens in each family:**
+  1. In a workshared model the family, its types and its elements are borrowed first, as Apply does it. With worksets closed nothing is
+     done at all, as in Delete old parameters: the values of the elements in them couldn't be kept.
+  2. It's opened, as Delete old parameters does it (P4c in `PARAMETER_PREFIXES.md`).
+  3. Its bodies are its solid forms. Only those without a material that follow no parameter are linked.
+  4. They're linked to the parameter Apply sets on the element. If the family doesn't have that one, it gets it as an instance parameter:
+     the model's own, by its GUID and name, whatever GUID the model's "Material" has. With another GUID the element would have two, and
+     Apply takes the first it finds. Revit takes it only from a shared parameter file, so a throwaway one is made for it, and the user's
+     own is set again afterwards.
+  5. It's loaded back. The types keep the values they have in the model, and each element gets its Material back as it was.
+  6. It counts as done only when the body has the material then, by the same test as the noticing. If only some of its bodies take it,
+     that stays, and the others are named.
+- **Left alone:** a body that has a material or follows a parameter, as in the Deckel model; voids; elements whose object has no material
+  in the database; walls, floors and the like, whose materials are in their types. Elements without a "Material" of their own, because the
+  model has none for them or only their type has it, stay under "Not applied" as today.
+- **Under "Not applied", with the reason:**
+  - Not offered again until the family changes or the model is opened anew: an in-place family, or one Revit doesn't let anyone edit; a
+    family with no solid form to link, such as an import; a body that takes no link, that follows an empty parameter, or that sits in a
+    family inside the family; a "Material" that isn't a shared parameter; whatever else Revit says.
+  - Looked at again with every comparison, as it can pass: a family someone else has, or that's newer in the central model; closed
+    worksets; a family that's open in the Family Editor.
+  - A family that fails stays as it was, and the others still go.
+- **Undo:** each family is a step of its own, as in Delete old parameters, called "MH database: …" like Apply's, so the pane knows its
+  own. Revit's Undo list takes several back at once. One step for all would need a group around the whole run: a fault would take every
+  family back with it, and Revit may not close the families inside one.
+- **Time:** Delete old parameters took 59 seconds for 71 families on 2026-12-26 (from Revit's journal). So about a minute here, and about
+  five for all 350.
+- **What people will see:** the bodies get the material's look and patterns in the views, and Revit's material take-offs count them.
+- **What it changes in the rules:** until now the link adds no parameters and touches no families in Apply (steps 6 and 11). This would be
+  the one exception, and only after asking.
+- **Delete old parameters leaves it alone:** none of the database's parameters is called "Material".
+- **Not part of it: the Excel import.** Its `MaterialAssignment` sets the same parameter and has the same gap, in all three years. The
+  part that changes the families is written so that the import could take it over (C# 7.3, nothing of the link's in it). Yehia decides
+  that, best after this walk.
+- **In code** (planned): in the library, under tests, which families are offered, which bodies are linked, the reasons, the time and the
+  words. In 2027, the look at an element's solids, the memory for each open model, the section and the small window. The change in one
+  family and the throwaway parameter file go to `Helpers`, where the Excel import has its own opening and loading back
+  (`PreviousParameters.cs`). Opening a family, loading it back, putting values back and closing it come out of `FamilyParameterCleaner`
+  into a class both use. What's in the throwaway file is read afresh for each family.
+- **What only Revit can show:**
+  1. whether SOFiSTiK's bodies take the link at all. A form or a free form should; a DirectShape doesn't, says Revit's API forum. The
+     try-out tells.
+  2. whether the API links it without the fault Autodesk had noted for it (REVIT-79279: refused while the family's parameter has no
+     value). Then it gets a value for the moment of linking. That's out again before the family is loaded back, or it isn't loaded back:
+     an element without a Material would take it over.
+  3. how long the look takes with all 350 families, and what Revit reports for a body that only has its category's material.
+- **SOFiSTiK's update can't be tried on this PC,** as SOFiSTiK isn't installed here. A colleague who has it can: see the try-out.
+- **If the bodies don't take the link:** the material itself could go into the body, and a new one in the database would mean opening the
+  family again. Or the IFC alone, the simpler way.
+- **For the IFC alone there's a simpler way** (found on 2026-12-26 in the code of the IFC exporter that comes with Revit 2024, 2026 and
+  2027, `Revit.IFC.Export.dll`; not tried in Revit). It reads a text on the element, `IfcSingleMaterialOverride`: when that's the exact
+  name of one of the model's materials, the element's body gets that material in the IFC, whatever the body itself has. The element's own
+  "Material" isn't read once it has a body. So the export could write the name of each element's Material into that text while it runs,
+  where the body has none, and take it out again before it saves its change, as it does with its property sets in 2027. The materials'
+  values go along already: the export sends those of every material in the model.
+  - **For it:** no family is opened or changed, nothing has to be put in again after SOFiSTiK, and it works for a body that takes no link,
+    too. It also covers the materials the Excel import sets, as the export only reads the element's Material.
+  - **Against it:** in Revit the body stays without the material: the views don't show it, and material take-offs don't count it.
+  - It's the IFC session's to build. It has it since 2026-12-26, with a second way to choose from: its own worker gives the elements that
+    are `<Unnamed>` their material after Revit's export, and nothing in the model changes.
+- **Try-out of the simpler way** (3 minutes, on the same model, which isn't saved):
+  1. Manage → Project Parameters → a new one: a project parameter called `IfcSingleMaterialOverride`, Text, Instance, for Generic Models.
+  2. Select a block of BT-1101-01 and type `13-Beton, C20/25` into it, exactly as the material is called in Revit.
+  3. Export the IFC as usual. In BIMcollab Zoom that block's Material tab shows 13-Beton, C20/25 with its property sets.
+  4. Close the model without saving.
+- **Try-out by hand** (5 minutes, Revit 2027, before anything is built). For it there's `C:\Yehia\DatabaseFiles\Material 1800-01.txt`, a
+  shared parameter file with nothing but the model's "Material":
+  1. Open 1800-01.Tunnel Hegne.rvt, and don't save it at the end. Manage → Shared Parameters: remember the file that's set, then Browse to
+     the one above.
+  2. Select one Bodenplatte of BT-1101-01 → Edit Family.
+  3. Select its body. In Properties, at the end of the row Material, the small button (Associate Family Parameter) → add a new parameter →
+     Shared parameter → Select… → Material; Instance; OK. **No such row, or a grey button: the body doesn't take it.** Then it's enough to
+     know what Properties calls the body at the top.
+  4. Load it into the project: "Overwrite the existing version".
+  5. The element has one Material in Properties, not two, and it's still 13-Beton, C20/25. In a shaded view the body looks like it.
+  6. Export the IFC as usual. In BIMcollab Zoom that block's Material tab shows 13-Beton, C20/25 with its property sets.
+  7. Set the shared parameter file from before again, and close the model without saving.
+- **The same with SOFiSTiK** (a colleague, in the Revit version they work in, on a copy of a model): 1 to 5, save the copy, change
+  something that makes SOFiSTiK update that block. Is the body still linked? Do the element's Material and Bauteil_ID still stand? Not
+  still linked is no obstacle: then it's offered again.
+- **Walk** (once it's built; Revit 2027, dev, 1800-01):
+  1. The pane shows "Material not in the body · 71 families" by itself, as BT-1101-01 has its material since the last Apply. Show selects
+     its elements. Working in the model feels as quick as before.
+  2. Put it in…, then Cancel: nothing happens. Again, Put it in, and Cancel in the small window after a few: the section has that many
+     fewer. Again, to the end: the section is gone.
+  3. One of the elements: one Material in Properties, and the body looks like it. Edit Family: the body's Material follows "Material".
+  4. Ctrl+Z takes the last family back, and it's offered again. Ctrl+Y.
+  5. In Studio, give BT-1101-01 another material the model has. Apply: the bodies change with it, and nothing is asked.
+  6. Take the link out of one family by hand (Associate Family Parameter → none) and load it back: one family is offered again. That's
+     what a SOFiSTiK update would look like.
+  7. A model whose bodies have a material (the Deckel model): nothing is offered.
+  8. The IFC: export it and select a block of BT-1101-01 in BIMcollab Zoom: the Material tab shows 13-Beton, C20/25 with its property
+     sets.
 
 ### After step 11: the final product as the latest commit
 Done on 2026-12-01 (Yehia: "Yes, merge"): master is the merge of `database-link` and `release-5.3.0`. Yehia, 2026-11-25: "Onnce we finalize step 11, we wanna have a commit of the database-link merged with the release-5.3 so that we have
@@ -1478,7 +1610,7 @@ Item 10 is done (2026-12-05). Item 11 (asked on 2026-12-19, corrected on 2026-12
      data type field offers the types of the discipline chosen.
    - Without Revit's names in the sheet, today's rule from O and P stays.
 
-   **In dev since 2026-12-22** (`20261222084615_AddRevitDataTypes`; not walked in Studio or committed there yet):
+   **In dev since 2026-12-22** (`20261222084615_AddRevitDataTypes`; walked in Studio by Yehia and committed there the same day, ac94609):
    `revit.Parameters` has two columns more, `Discipline` and `RevitDataType`, both `nvarchar(100)`. The other eleven are as they were.
    - Both NULL for one of the list's codes: `DataType` and `Unit` decide, as before. On dev 115 of the 116 rows are so until a workbook
      that names Revit's data types is imported there.
@@ -1488,12 +1620,15 @@ Item 10 is done (2026-12-05). Item 11 (asked on 2026-12-19, corrected on 2026-12
    - The master file has Revit's code for each of the 152 data types in the database, all read back by Revit 2027. It began with 19; the
      rest came with the walk of P8's guard the same day. The eight types Revit 2027 can't read back are out of the database since then
      (`20261222145236_RemoveUnreadableRevitDataTypes`), and the six that only 2027 has aren't in it: a sheet that names one of them gets
-     Allgemein / Text, listed in Studio.
+     Allgemein / Text, listed in Studio. They may come in now (below): the database session has their codes since 2026-12-24, and says
+     when its migration is in dev.
    - **The view and the master file can name different types.** The view says what the dictionary has now; the file keeps the DATATYPE a
      parameter got first, as Revit can't change it. Dev has one such case: `MAT-BET-Herstellung` is Allgemein / Text in the view and
      `ELECTRICAL_APPARENT_POWER` in dev's file, which was deleted and written anew at 13:12 that day while the parameter had that type.
-   - The database session says so before either column changes. Before the office's release it waits for the 135 codes that Revit 2024 and
-     2026 haven't read yet (PARAMETER_PREFIXES.md, "Open"): the id of each that fails, or word that none does.
+   - The database session says so before either column changes.
+   - **Only Revit 2027 counts for the database, for now** (Yehia to the database session, 2026-12-23: "Ignore revit 2024 and 2026, the
+     office won't use the database for any of these old models, at least for now"). So the office's release doesn't wait for the 135 codes
+     that Revit 2024 and 2026 haven't read. They're due before one of the two gets the database (PARAMETER_PREFIXES.md, "Open").
 
    **The link reads both since step 17** (2026-12-22), so both migrations have to be on CADSQL before the link's release. The tests' copy
    of the views follows them.
@@ -2385,3 +2520,34 @@ Still open:
 - **2026-12-22, step 17 built** (Yehia: "The walk is done, commit and push and start building the database link part"): the link's part
   of P8. 1706 tests pass without LocalDB; 2024, 2026 and 2027 compile. Reviewed, its two points fixed. Later that day installed in 2027,
   committed and pushed, before its walk (Yehia: "Yes build and install and commit and push").
+- **2026-12-24, only Revit 2027 counts for the database, for now** (Yehia's word of 2026-12-23, passed on by the database session; item
+  11). It asked whether step 17 is installed for the walk: it is, in 2027, and the files are still the build's. Nothing changed in the
+  link.
+- **2026-12-26, installed in 2027 again for the walk** (Yehia: "Anti virus deleted it, thats normal just build it again and tellme the
+  wlaks"). On 2026-12-24 G DATA had put the build's DLL and the one under `%APPDATA%` into quarantine; the one in ProgramData, which
+  Revit loads, was still there. The same code as on 2026-12-22 (c6099da); 58 files in each add-in folder, checked against the build.
+- **2026-12-26, step 17 walked** (Yehia: "The walks went fine"), in Revit 2027. Dev is back to normal after it: none of its 116
+  parameters names one of Revit's data types, and its master file, written anew at 14:25, has the walk's parameters as text, whole
+  numbers and lengths again. Revit 2024 and 2026 weren't part of it: neither has been opened since P8 came to them on 2026-12-22.
+- **2026-12-26, 20 of the 54 tests that need LocalDB failed, and it was the tests** (Yehia ran them: "if these are database errors we can
+  have teh database session work them out"). The database, its views and the link are right; the tests hadn't been run since
+  2026-12-01, and two things had changed since:
+  - 13 looked for dev's project as 1761-01 Ulm, which has been 1800-01 Tunnel Hegne since 2026-12-08. They go by its id now, as a
+    linked model does.
+  - 7 (`MaterialFieldsTests`) had parameters without a Revit name, and the views leave those out since Studio's step 22. They have
+    one now, and leaving one out is a case of its own.
+
+  Now all 55 pass, and the 1706 without LocalDB. They run from this session too now ("How the code is split" says how), so they don't
+  have to wait for Yehia any more. Reviewed, nothing serious. Only tests changed: nothing to install.
+- **2026-12-26, step 18 planned** (the IFC session's "Material into the families' bodies", through Yehia, whose idea it is). Read: how Apply sets
+  materials, how the clean-up opens and loads families, and Revit's documentation of the calls. SOFiSTiK isn't on this PC, so its
+  update waits for a colleague. Nothing is built; `C:\Yehia\DatabaseFiles\Material 1800-01.txt` is there for the try-out by hand.
+  A simpler way for the IFC alone turned up in the code of Revit's own exporter (`IfcSingleMaterialOverride`), so Yehia decides first
+  which it is. The families' way was checked against the code and Revit's documentation the same day; the eight findings are in the
+  step. The largest: elements' values with closed worksets, what isn't offered again, a window nobody can work behind, and undo per
+  family instead of one step for all.
+- **2026-12-26, step 18 not built: the fix goes into the IFC export.** Yehia wants the field "Material" filled in by Bauteil_ID, as
+  Parameter Tools does it, and that field in the IFC with the material's parameters under it; he asked where it gets lost. His own test
+  that day shows it: in Revit "Material" of BodenplatteDBW-01-DBW-02 (1) holds 31-Beton, C35/45 (Revit's journal, 15:18 and 15:25; set by
+  the Excel import), and in the IFC of 15:22 the same element has `<Unnamed>`, like all 356. Revit's exporter reads the material from the
+  family's body, not from the field. The IFC session has this with two ways to solve it. Nothing changes in the link or the import.
