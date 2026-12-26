@@ -11,8 +11,6 @@ namespace MH.RevitTools.Database.Tests.Link;
 /// </summary>
 public sealed class ThrowawayDatabase : IDisposable
 {
-    private const string Server = @"(localdb)\MSSQLLocalDB";
-
     /// <param name="scriptFiles">Scripts in the tests' Link folder, run in order; none for an empty database.</param>
     public ThrowawayDatabase(params string[] scriptFiles)
     {
@@ -33,7 +31,7 @@ public sealed class ThrowawayDatabase : IDisposable
 
     public string Name { get; }
 
-    public ConnectionSettings Settings => new(Server, Name, true, null, null, true, false);
+    public ConnectionSettings Settings => TestLocalDb.Settings(Name);
 
     /// <summary>Runs more SQL in this database, e.g. to break it on purpose.</summary>
     public void Execute(string script) => Run(Name, script);
@@ -60,11 +58,13 @@ public sealed class ThrowawayDatabase : IDisposable
     // Unpooled, so nothing outlives the test and an EXECUTE AS ends with the connection.
     private static SqlConnection Open(string database)
     {
+        ConnectionSettings settings = TestLocalDb.Settings(database);
         var builder = new SqlConnectionStringBuilder
         {
-            DataSource = Server,
-            InitialCatalog = database,
+            DataSource = settings.Server,
+            InitialCatalog = settings.Database,
             IntegratedSecurity = true,
+            TrustServerCertificate = settings.TrustServerCertificate,
             Pooling = false,
             ConnectTimeout = 60,
         };

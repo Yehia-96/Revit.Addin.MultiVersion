@@ -12,38 +12,53 @@ namespace MH.RevitTools.Database.Tests.Link;
 /// <summary>
 /// The reader over the real revit views in the local dev MH_Database, which Studio's migrations
 /// AddRevitLink and AddRevitObjectMaterials made, and AddRevitStudioSettings (step 14). Only reads. Depends on the
-/// dev data for project 1761 Ulm: objects
+/// dev data of one project, the one the Planungsdatenbank was imported into: objects
 /// with Bauteil-IDs, materials, what BT-1101-01 is made of, and Studio's history of all of them.
 /// </summary>
 [Trait("Category", "LocalMhDatabase")]
 public sealed class SqlLinkDatabaseLocalMhTests
 {
-    private static readonly ConnectionSettings LocalMhDatabase =
-        new(@"(localdb)\MSSQLLocalDB", "MH_Database", true, null, null, true, false);
+    private static readonly ConnectionSettings LocalMhDatabase = TestLocalDb.Settings("MH_Database");
+
+    // By its id, as a linked model has it: its number and name are Yehia's to change in Studio, e.g. to a test model's (1761-01 Ulm
+    // at first, 1800-01 Tunnel Hegne since 2026-12-08).
+    private const int TestProjectId = 13;
 
     private readonly SqlLinkDatabase Database = new(LocalMhDatabase);
 
-    private LinkProject Ulm => Database.GetProjects().Single(p => p.Number == 1761 && p.SubNumber == 1);
+    private LinkProject TestProject
+    {
+        get
+        {
+            LinkProject project = Database.GetProjects().SingleOrDefault(p => p.ProjectId == TestProjectId);
+            Assert.True(project != null, "Dev has no project " + TestProjectId + " any more: name the one with the Planungsdatenbank's data here.");
+            return project;
+        }
+    }
+
+    private LinkProjectData ReadTestProject() => Database.GetProjectData(TestProject.ProjectId);
 
     [Fact]
-    public void Projects_IncludeUlm()
+    public void Projects_IncludeTheTestProject_WithItsNumberAndName()
     {
-        Assert.Equal("Ulm", Ulm.Name);
+        Assert.InRange(TestProject.Number, 1, 9999);
+        Assert.InRange(TestProject.SubNumber, 0, 99);
+        Assert.False(string.IsNullOrWhiteSpace(TestProject.Name));
     }
 
     [Fact]
     public void Stamp_IsSteadyWhileNothingChanges()
     {
-        long stamp = Database.GetStamp(Ulm.ProjectId).Value;
+        long stamp = Database.GetStamp(TestProject.ProjectId).Value;
 
-        Assert.Equal(stamp, Database.GetStamp(Ulm.ProjectId));
-        Assert.Equal(stamp, Database.GetProjectData(Ulm.ProjectId).Stamp);
+        Assert.Equal(stamp, Database.GetStamp(TestProjectId));
+        Assert.Equal(stamp, ReadTestProject().Stamp);
     }
 
     [Fact]
     public void Parameters_HaveTheirOwnGuid_AndARevitNameNoOtherHasOnTheirCategory()
     {
-        LinkProjectData data = Database.GetProjectData(Ulm.ProjectId);
+        LinkProjectData data = ReadTestProject();
 
         Assert.All(data.Parameters, p =>
         {
@@ -65,7 +80,7 @@ public sealed class SqlLinkDatabaseLocalMhTests
     [Fact]
     public void RevitNames_AreSetGroupAndName_ButBauteilIds()
     {
-        LinkProjectData data = Database.GetProjectData(Ulm.ProjectId);
+        LinkProjectData data = ReadTestProject();
 
         Assert.Equal("Bauteil_ID", Assert.Single(data.Parameters, ChangeFinder.IsIdentity).RevitName);
         Assert.All(data.Parameters.Where(p => !ChangeFinder.IsIdentity(p)), p => Assert.Equal(
@@ -77,7 +92,7 @@ public sealed class SqlLinkDatabaseLocalMhTests
     [Fact]
     public void Parameters_HaveTheSheetsParameterId_AndMostAPset()
     {
-        LinkProjectData data = Database.GetProjectData(Ulm.ProjectId);
+        LinkProjectData data = ReadTestProject();
 
         Assert.All(data.Parameters.Where(p => p.Code != null), p => Assert.Matches("^[0-9]{5}$", p.Code));
         Assert.Contains(data.Parameters, p => p.Code != null && p.Pset != null);
@@ -89,7 +104,7 @@ public sealed class SqlLinkDatabaseLocalMhTests
     [Fact]
     public void Parameters_HaveADisciplineWithEachRevitDataType()
     {
-        LinkProjectData data = Database.GetProjectData(Ulm.ProjectId);
+        LinkProjectData data = ReadTestProject();
 
         Assert.All(data.Parameters, p => Assert.Equal(p.RevitDataType == null, p.Discipline == null));
     }
@@ -99,14 +114,14 @@ public sealed class SqlLinkDatabaseLocalMhTests
     {
         var parameters = Database.GetParameters();
 
-        Assert.Equal(Database.GetProjectData(Ulm.ProjectId).Parameters.Count, parameters.Count);
+        Assert.Equal(ReadTestProject().Parameters.Count, parameters.Count);
         Assert.All(parameters, p => Assert.NotEmpty(p.Categories));
     }
 
     [Fact]
     public void ObjectValues_UseBauteilIdsBuiltFromTheCatalog_OnePerObject()
     {
-        LinkProjectData data = Database.GetProjectData(Ulm.ProjectId);
+        LinkProjectData data = ReadTestProject();
 
         Assert.Contains(data.ObjectValues, v => v.BauteilId == "BT-1101-01");
         Assert.Contains(data.ObjectValues, v => v.BauteilId == "ET-2101-01");
@@ -119,7 +134,7 @@ public sealed class SqlLinkDatabaseLocalMhTests
     [Fact]
     public void ObjectValues_KeepPlaceholdersAndUnits()
     {
-        LinkProjectData data = Database.GetProjectData(Ulm.ProjectId);
+        LinkProjectData data = ReadTestProject();
 
         LinkParameter dicke = data.Parameters.Single(p => p.SetCode == "BAU" && p.GroupCode == "GEO" && p.Name == "Dicke");
         Assert.Equal("m", dicke.Unit);
@@ -132,9 +147,10 @@ public sealed class SqlLinkDatabaseLocalMhTests
     [Fact]
     public void ObjectValues_SayWhoChangedThemAndWhen()
     {
-        LinkProjectData data = Database.GetProjectData(Ulm.ProjectId);
+        LinkObjectValue[] values = ReadTestProject().ObjectValues.Where(v => v.BauteilId == "BT-1101-01").ToArray();
 
-        Assert.All(data.ObjectValues.Where(v => v.BauteilId == "BT-1101-01"), v =>
+        Assert.NotEmpty(values);
+        Assert.All(values, v =>
         {
             Assert.NotNull(v.ChangedAtUtc);
             Assert.False(string.IsNullOrWhiteSpace(v.ChangedBy));
@@ -144,9 +160,11 @@ public sealed class SqlLinkDatabaseLocalMhTests
     [Fact]
     public void Materials_MatchTheMaterialIdsTheObjectsPointAt()
     {
-        LinkProjectData data = Database.GetProjectData(Ulm.ProjectId);
+        LinkProjectData data = ReadTestProject();
 
-        Assert.Contains(data.Materials, m => m.MaterialId == "MB-1761-01-BET-0031" && m.GroupCode == "BET");
+        // A project's own material has its number in the Material-ID, so the ID changes with it.
+        string concrete = "MB-" + TestProject.Number.ToString("0000") + "-" + TestProject.SubNumber.ToString("00") + "-BET-0031";
+        Assert.Contains(data.Materials, m => m.MaterialId == concrete && m.GroupCode == "BET");
 
         // Objects point at materials by Material-ID, e.g. BAU-SPE-Betonstahl Mat.-ID.
         var materialIdPattern = new Regex(@"^[A-Z]{2}-\d{4}-\d{2}-[A-Z]{2,3}-\d{4}$");
@@ -160,7 +178,7 @@ public sealed class SqlLinkDatabaseLocalMhTests
     [Fact]
     public void MaterialValues_HaveTheMaterialsOwnFields_OnceEach()
     {
-        LinkProjectData data = Database.GetProjectData(Ulm.ProjectId);
+        LinkProjectData data = ReadTestProject();
         string Value(LinkMaterial material, string setCode, string groupCode, string name)
         {
             LinkParameter parameter = data.Parameters.Single(p => p.SetCode == setCode && p.GroupCode == groupCode && p.Name == name);
@@ -183,7 +201,7 @@ public sealed class SqlLinkDatabaseLocalMhTests
     [Fact]
     public void ObjectMaterials_NameTheMaterial_AndSayWhoSetItAndWhen()
     {
-        LinkProjectData data = Database.GetProjectData(Ulm.ProjectId);
+        LinkProjectData data = ReadTestProject();
 
         Assert.Contains(data.ObjectMaterials, m => m.BauteilId == "BT-1101-01");
         Assert.All(data.ObjectMaterials, m =>
