@@ -346,7 +346,8 @@ start: today's has everything but the "database only" column, which comes in whe
   the 2024 and 2026 walks for later..we dont use them in the office now"): their code is the same, but nothing made since 5.3.1.0 has
   run there yet, so the usual Planungsdatenbank is loaded once in each before anyone works with it there. Before the release:
   - who converts the project models: deleting the old parameters takes their columns out of tables and their rules out of view filters,
-    and tags need families with the new ones. Until that's settled, colleagues choose Keep them for now;
+    tags need families with the new ones, and a material that isn't in the workbook loses its old values. Until that's settled,
+    colleagues choose Keep them for now;
   - the manager's word on the six names (the workbook's rows 69, 82, 87, 89, 90 and 120; "Open"), if it comes in time.
 
 ### P2: what's built (2026-12-02)
@@ -409,7 +410,8 @@ start: today's has everything but the "database only" column, which comes in whe
   more, none of them goes. Then each family's are removed in the family, which is loaded back with the project's own type values
   kept. A report says what went and what didn't.
 - **Written back**: after a deletion the import writes every row of the workbook, whatever was chosen, and then the materials'
-  values too, as Populate does, since the old ones went from every element and material.
+  values too, as Populate does, since the old ones went from every element and material. It says how many, or, when the model has none
+  of the workbook's materials yet, how to make them (since 2027-01-02). A material that isn't in the workbook gets nothing back.
 - Not done: schedule columns and view filter rules aren't moved to the new parameters; they lose them, as the question says.
   Families without a placed element that has a Bauteil_ID aren't looked into.
 
@@ -420,7 +422,7 @@ start: today's has everything but the "database only" column, which comes in whe
 3. Delete them. Where Revit would take other elements along, a second question lists them first.
 4. The report says how many went from the model and from how many families. The import then writes every row, even with only
    some chosen: an element shows `BAU-GEO-Dicke` with its value and no `Dicke`; Bauteil_ID is still there with its value. A last
-   message says how many values the materials got back (`MAT-BES-Materialname` and so on).
+   message says how many values the materials got back (`MAT-BES-Materialname` and so on), or that the model has none of them yet.
 5. A type value you had changed in the project, in a family that was cleaned, is still yours.
 6. Add Parameters… again: the question doesn't come again.
 7. On another copy: Keep them for now adds the new ones beside the old; Cancel changes nothing.
@@ -1523,3 +1525,14 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
   release build converted a test model that day (its journal: 957 old parameters deleted, 2556 parameters and 1420 values applied).
   The walks in Revit 2024 and 2026 are put off (Yehia: "leave the 2024 and 2026 walks for later..we dont use them in the office now").
   Committed and pushed with this entry.
+- **2027-01-02, converting says why the materials got nothing** (Yehia, on "The materials got their 0 values from the workbook again.":
+  "what is this?", then "Yes, reword it"). It comes after Delete them, and 0 meant that the model has none of the workbook's materials
+  yet: in the test model of 1800-01 they're made afterwards, and it's never saved (Revit's journals of 2026-12-22, 2026-12-26 and that
+  day). It now says "The model has none of the workbook's materials yet, so there were no values to write. Use Create Missing
+  Materials, then Populate Material Parameters." If they're there and got nothing, it says that, with what couldn't be added
+  (`PreviousParameterTexts.MaterialsWritten`, `SeedMaterialParameters.HasAny`; the same in the three years). 1708 tests pass without
+  LocalDB, the three years compile in the release configuration, reviewed. Left as it is (low): a workbook without any material gets
+  the same text. Installed in Revit 2027 the same day (the release build; 58 files in each add-in folder, checked against it) and walked
+  (asked whether the new message shows; Yehia: "Yes, it shows"; Revit's journal has it at 13:59). Committed and pushed with this entry.
+  The release builds for 2024 and 2026 were made the same day (Yehia: "build and isntall for the 2024 and 2026 versions the amterial
+  message, commit and push") and go in once Revit is closed: the install script refuses while any Revit is open, whatever its year.

@@ -186,7 +186,8 @@ namespace Revit.Addin._2026.Commands
                         var notAdded = new List<string>();
                         int bound;
                         int written = PlanungsdatenbankParameterFile.PopulateMaterials(doc, app, _sharedParamPath, notAdded, out bound);
-                        TaskDialog.Show("Materials", PreviousParameterTexts.MaterialsWritten(written, notAdded));
+                        bool inModel = SeedMaterialParameters.HasAny(doc, ExcelParser.MaterialData.Keys);
+                        TaskDialog.Show("Materials", PreviousParameterTexts.MaterialsWritten(written, inModel, notAdded));
                     }
                 };
 

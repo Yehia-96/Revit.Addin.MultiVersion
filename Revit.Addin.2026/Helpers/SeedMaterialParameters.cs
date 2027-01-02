@@ -108,6 +108,15 @@ namespace Revit.Addin._2026.Helpers
             return bound;
         }
 
+        /// <summary>Whether the model has a material of one of these names, found as ApplyValuesByMaterialName finds them.</summary>
+        internal static bool HasAny(Document doc, IEnumerable<string> materialNames)
+        {
+            var names = new HashSet<string>(materialNames.Select(name => name.Trim()), StringComparer.OrdinalIgnoreCase);
+            return new FilteredElementCollector(doc)
+                .OfClass(typeof(Material))
+                .Any(material => names.Contains(material.Name));
+        }
+
 
 
         public static int ApplyValuesByMaterialName(

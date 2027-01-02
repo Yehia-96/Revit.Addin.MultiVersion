@@ -82,10 +82,18 @@ namespace Revit.Addin._2024.Services.Planungsdatenbank
             return text + "\n\nThe import now writes the workbook's values into the new ones: every row's values, and the materials'.";
         }
 
+        /// <param name="inModel">Whether the model has any of the workbook's materials: they may be made only after this.</param>
         /// <param name="notAdded">The material parameters that couldn't be put on the materials, each with why.</param>
-        internal static string MaterialsWritten(int written, ICollection<string> notAdded)
+        internal static string MaterialsWritten(int written, bool inModel, ICollection<string> notAdded)
         {
-            string text = "The materials got their " + Count(written, "value", "values") + " from the workbook again.";
+            string text;
+            if (!inModel)
+                text = "The model has none of the workbook's materials yet, so there were no values to write. " +
+                    "Use Create Missing Materials, then Populate Material Parameters.";
+            else if (written == 0)
+                text = "The materials got no values from the workbook.";
+            else
+                text = "The materials got their " + Count(written, "value", "values") + " from the workbook again.";
             if (notAdded.Count > 0)
                 text += "\n\nNot added to the materials:\n- " + string.Join("\n- ", notAdded);
             return text;

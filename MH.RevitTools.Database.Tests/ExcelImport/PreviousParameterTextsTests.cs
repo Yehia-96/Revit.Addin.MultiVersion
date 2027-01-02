@@ -98,8 +98,22 @@ public sealed class PreviousParameterTextsTests
     [Fact]
     public void MaterialsWritten_SaysHowMany_AndWhatWasntAdded()
     {
-        Assert.Equal("The materials got their 12 values from the workbook again.", PreviousParameterTexts.MaterialsWritten(12, new string[0]));
-        Assert.Contains("Not added to the materials:\n- MAT-BES-Bezeichnung (refused by Revit)",
-            PreviousParameterTexts.MaterialsWritten(0, new[] { "MAT-BES-Bezeichnung (refused by Revit)" }));
+        Assert.Equal("The materials got their 12 values from the workbook again.",
+            PreviousParameterTexts.MaterialsWritten(12, inModel: true, new string[0]));
+        Assert.Equal("The materials got their 1 value from the workbook again.\n\n" +
+            "Not added to the materials:\n- MAT-BES-Bezeichnung (refused by Revit)",
+            PreviousParameterTexts.MaterialsWritten(1, inModel: true, new[] { "MAT-BES-Bezeichnung (refused by Revit)" }));
     }
+
+    // Nothing's wrong then: the materials are made after the parameters (Yehia, 2027-01-02, on "their 0 values": "what is this?").
+    [Fact]
+    public void MaterialsWritten_WithNoneInTheModel_SaysHowToGetThem() =>
+        Assert.Equal("The model has none of the workbook's materials yet, so there were no values to write. Use Create Missing Materials, " +
+            "then Populate Material Parameters.", PreviousParameterTexts.MaterialsWritten(0, inModel: false, new string[0]));
+
+    [Fact]
+    public void MaterialsWritten_WithNoneWritten_SaysSo_AndWhatWasntAdded() =>
+        Assert.Equal("The materials got no values from the workbook.\n\n" +
+            "Not added to the materials:\n- MAT-BES-Bezeichnung (refused by Revit)",
+            PreviousParameterTexts.MaterialsWritten(0, inModel: true, new[] { "MAT-BES-Bezeichnung (refused by Revit)" }));
 }
