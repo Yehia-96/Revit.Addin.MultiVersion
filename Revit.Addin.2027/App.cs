@@ -33,7 +33,7 @@ namespace Revit.Addin._2027
 
             // ---------------------------------------------------------------
             // Ribbon setup. Panels are grouped by functionality:
-            //   • Database             — the live link from the MH database
+            //   • Database             — the live link from the MH database (not shown yet)
             //   • Parameter Automation — seed parameter data into the model
             //   • Tabellen             — generate output tables
             //   • Functionality        — model utilities + plugin maintenance
@@ -42,26 +42,18 @@ namespace Revit.Addin._2027
 
             try { application.CreateRibbonTab(tabName); } catch { }
 
-            var panelDatabase = application.CreateRibbonPanel(tabName, "Database");
-            var panelParameters = application.CreateRibbonPanel(tabName, "Parameter Automation");
-            var panelTables = application.CreateRibbonPanel(tabName, "Tabellen");
-            var panelFunctionality = application.CreateRibbonPanel(tabName, "Functionality");
-
             string assemblyPath = Assembly.GetExecutingAssembly().Location;
             string assemblyName = Assembly.GetExecutingAssembly().GetName().Name;
 
             // ---- Database -------------------------------------------------
-            // Laid out like the mockup: the big Database button, then three rows: Apply changes, Check
-            // parameters, and the signed-in person. Database shows and hides the MH Database pane; it shows
-            // the active model's project number, and a dot with what the pane's check found. Apply changes
-            // applies what the pane lists. Sign in shows who is signed in (step 8). Test connection sits in the
-            // panel's slide-out, under the panel's arrow.
-            PushButton signIn;
-            PushButton database = AddDatabasePanel(panelDatabase, assemblyPath, assemblyName, out signIn);
-            _signInRow = new SignInRow(signIn, SignInGate.Session);
-            _databaseButton = new DatabaseButton(database);
-            _databaseButton.Hook(application);
-            StartDatabasePane(application);
+            // Commented out for now: the release carries the database link's code, but doesn't show it yet
+            // (DATABASE_LINK.md, "Hidden for now"). Nothing else starts the link, so putting this line back
+            // brings all of it back. It stands before the other panels, as the Database panel comes first.
+            //AddDatabaseLink(application, tabName, assemblyPath, assemblyName);
+
+            var panelParameters = application.CreateRibbonPanel(tabName, "Parameter Automation");
+            var panelTables = application.CreateRibbonPanel(tabName, "Tabellen");
+            var panelFunctionality = application.CreateRibbonPanel(tabName, "Functionality");
 
             // ---- Parameter Automation -------------------------------------
             var btnAddParams = new PushButtonData(
@@ -161,6 +153,23 @@ namespace Revit.Addin._2027
 
         // Runs the MH Database pane: the check, the comparison and what the pane shows.
         private LinkMonitor _linkMonitor;
+
+        // The whole database link: its panel, the MH Database pane, and what watches the model for both. The
+        // panel is laid out like the mockup: the big Database button, then three rows: Apply changes, Check
+        // parameters, and the signed-in person. Database shows and hides the MH Database pane; it shows
+        // the active model's project number, and a dot with what the pane's check found. Apply changes
+        // applies what the pane lists. Sign in shows who is signed in (step 8). Test connection sits in the
+        // panel's slide-out, under the panel's arrow.
+        private void AddDatabaseLink(UIControlledApplication application, string tabName, string assemblyPath, string assemblyName)
+        {
+            RibbonPanel panel = application.CreateRibbonPanel(tabName, "Database");
+            PushButton signIn;
+            PushButton database = AddDatabasePanel(panel, assemblyPath, assemblyName, out signIn);
+            _signInRow = new SignInRow(signIn, SignInGate.Session);
+            _databaseButton = new DatabaseButton(database);
+            _databaseButton.Hook(application);
+            StartDatabasePane(application);
+        }
 
         // The MH Database pane (step 5). A pane that can't start must not take the tab down with it: the
         // Database button then says why.

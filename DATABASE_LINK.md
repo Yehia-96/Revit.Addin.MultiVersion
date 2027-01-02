@@ -37,7 +37,9 @@ to pick the project from the model's name too: built and installed with the card
 committed and pushed. Step 17 (Revit's data types in the link, `PARAMETER_PREFIXES.md`'s P8) was built on 2026-12-22 (Yehia: "start
 building the database link part"), installed in 2027 and committed the same day ("Yes build and install and commit and push"), and
 walked on 2026-12-26 ("The walks went fine"). Step 18 (the material into the families' bodies) was planned the same day and isn't built:
-what Yehia wants is the elements' field "Material" in the IFC, and that's the IFC export's to do.
+what Yehia wants is the elements' field "Material" in the IFC, and the IFC export writes it since that evening. All of this is on master
+since 2026-12-27 (pull request 1, 431ac67). **Since 2027-01-02 the link is hidden:** colleagues get its code with the next release, but
+don't see it yet ("Hidden for now").
 
 The live link from the MH database into Revit, inside the "Parameter Tools" add-in (MH.RevitTools),
 in `Revit.Addin.2027` only. It only reads from the database. This file holds the plan, the status, and
@@ -79,7 +81,8 @@ after it are listed next.
 - **Test packages approved:** xunit 2.9.2, xunit.runner.visualstudio 2.8.2, Microsoft.NET.Test.Sdk
   17.11.1 (the same as Database.Data.Tests).
 - **Testing against the local MH_Database is fine** (Yehia, with step 2). The tests only read it.
-- **The link work lives on the branch `database-link`** until Yehia merges it. Master stays releasable.
+- **The link work lives on a branch of its own** until Yehia merges it. Master stays releasable. Until 2026-12-27 that was `database-link`,
+  which is merged and deleted now; the next work gets a new branch from master.
 - **`revit` views after all** (Yehia, step 2). He first ruled them out, then asked for them on my
   recommendation, so that Studio can change its tables without breaking Revit and the shared login sees
   only what Revit needs. The add-in team (this session) writes the view SQL (`RevitViews.sql`, tested
@@ -115,6 +118,19 @@ after it are listed next.
   access through share"). It's built into the add-in's DLL (this session's way): Check for Updates of 5.2.2.0 copies DLLs only, so
   a separate file beside the add-in wouldn't reach whoever updates with it. A PC's own file still wins, as Yehia's PC needs it
   for dev; colleagues have none.
+
+## Hidden for now
+
+Colleagues get the link's code with the next release, but don't see it yet (Yehia, 2027-01-02: "we can ship the code, we just don't
+wanna show the feature yet", then "Yes comment it out for this release we will bring it back in the future").
+
+- **How:** `Revit.Addin.2027\App.cs` has one method that starts all of the link, `AddDatabaseLink`, and its one call in `OnStartup` is
+  commented out. So there's no Database panel, no MH Database pane (not under View > User Interface either), no sign-in, and nothing
+  that watches the model. That goes for every PC, Yehia's too.
+- **To bring it back:** put that line back, build and install. Whoever walks anything of the link, or releases it (step 9, Publishing),
+  needs that first.
+- **What a model has from the link stays in it:** the parameters, their values, the materials, and which project it's linked to. The
+  file of the database's property sets for the IFC (`MH IFC Psets (database).txt`) stays as the pane last wrote it on that PC.
 
 ## The connection file
 
@@ -653,6 +669,7 @@ after Yehia has walked it.
      (the ZIP), Preview publication, Publish add-in, Verify shared files. It builds the folder that its Locations name (Revit
      repository root). 5.3.0.0, without the link, came from the release folder (2026-11-25, below); the link needs one that has it,
      like this one. (Release and Promote are Database Studio's.) The version has to be higher than the share's (5.3.0.0).
+     **First put the link's line back in `App.cs`** ("Hidden for now").
   3. Yehia sends each colleague the password in a private Teams message.
   4. Colleagues: Check for Updates, or `Install.cmd` from the ZIP, run as themselves and not as another administrator (Revit
      2027 reads the manifest from the person's own `%APPDATA%`). Then Sign in…: the database password once, then their Studio
@@ -1124,7 +1141,7 @@ database as from the workbook.
 ### 18. The material into the families' bodies
 Planned on 2026-12-26 and **not built: Yehia decided the same day for the IFC alone.** The elements get their field "Material" filled in,
 as the link and the Excel import do it already, and the IFC export carries that field into the IFC. The families stay as they are. The
-export's part is the IFC session's, which has it since that day (see "For the IFC alone" below).
+export's part was built by the IFC session the same day and walked that evening (see "For the IFC alone" below).
 
 The rest is kept for the case that the bodies need the material in Revit too, for the views or material take-offs. Then the try-out by
 hand comes first, then Yehia's OK. It began with the IFC session's request: Apply gives an element the material of its Bauteil_ID, and the
@@ -1199,23 +1216,16 @@ family's body really takes it, so that the material's property sets arrive in th
   3. how long the look takes with all 350 families, and what Revit reports for a body that only has its category's material.
 - **SOFiSTiK's update can't be tried on this PC,** as SOFiSTiK isn't installed here. A colleague who has it can: see the try-out.
 - **If the bodies don't take the link:** the material itself could go into the body, and a new one in the database would mean opening the
-  family again. Or the IFC alone, the simpler way.
-- **For the IFC alone there's a simpler way** (found on 2026-12-26 in the code of the IFC exporter that comes with Revit 2024, 2026 and
-  2027, `Revit.IFC.Export.dll`; not tried in Revit). It reads a text on the element, `IfcSingleMaterialOverride`: when that's the exact
-  name of one of the model's materials, the element's body gets that material in the IFC, whatever the body itself has. The element's own
-  "Material" isn't read once it has a body. So the export could write the name of each element's Material into that text while it runs,
-  where the body has none, and take it out again before it saves its change, as it does with its property sets in 2027. The materials'
-  values go along already: the export sends those of every material in the model.
+  family again. Or it stays with the IFC alone, as it is now.
+- **For the IFC alone** (built by the IFC session on 2026-12-26, ProjectsApp d6c7327; its MH-PSETS.md, section 4 and I10): the export reads
+  which material each element's "Material" names. After Revit's own export it gives that material, with its property sets, to the elements
+  whose body has none. A body's own material stays, and the export's report lists where the field names another one.
   - **For it:** no family is opened or changed, nothing has to be put in again after SOFiSTiK, and it works for a body that takes no link,
     too. It also covers the materials the Excel import sets, as the export only reads the element's Material.
   - **Against it:** in Revit the body stays without the material: the views don't show it, and material take-offs don't count it.
-  - It's the IFC session's to build. It has it since 2026-12-26, with a second way to choose from: its own worker gives the elements that
-    are `<Unnamed>` their material after Revit's export, and nothing in the model changes.
-- **Try-out of the simpler way** (3 minutes, on the same model, which isn't saved):
-  1. Manage → Project Parameters → a new one: a project parameter called `IfcSingleMaterialOverride`, Text, Instance, for Generic Models.
-  2. Select a block of BT-1101-01 and type `13-Beton, C20/25` into it, exactly as the material is called in Revit.
-  3. Export the IFC as usual. In BIMcollab Zoom that block's Material tab shows 13-Beton, C20/25 with its property sets.
-  4. Close the model without saving.
+  - **Not taken:** `IfcSingleMaterialOverride`, a text on the element that Revit's own exporter reads (found in the code of
+    `Revit.IFC.Export.dll` of Revit 2024, 2026 and 2027; not tried in Revit). With the exact name of one of the model's materials in it,
+    the element's body gets that material in the IFC. It would have to be written on every element before each export.
 - **Try-out by hand** (5 minutes, Revit 2027, before anything is built). For it there's `C:\Yehia\DatabaseFiles\Material 1800-01.txt`, a
   shared parameter file with nothing but the model's "Material":
   1. Open 1800-01.Tunnel Hegne.rvt, and don't save it at the end. Manage → Shared Parameters: remember the file that's set, then Browse to
@@ -2551,3 +2561,21 @@ Still open:
   that day shows it: in Revit "Material" of BodenplatteDBW-01-DBW-02 (1) holds 31-Beton, C35/45 (Revit's journal, 15:18 and 15:25; set by
   the Excel import), and in the IFC of 15:22 the same element has `<Unnamed>`, like all 356. Revit's exporter reads the material from the
   family's body, not from the field. The IFC session has this with two ways to solve it. Nothing changes in the link or the import.
+- **2026-12-27, merged into master** (Yehia, by pull request 1 on GitHub: 431ac67): everything since the merge of 2026-12-01, which is steps
+  13 to 17 and `PARAMETER_PREFIXES.md`'s P1 to P8. Yehia deleted `database-link` on GitHub with it, and it's deleted in this folder too
+  ("Switch to master"). Nothing is released by it.
+- **2026-12-27, the material in the IFC is done** (Yehia: "The material fix is done"), by the IFC session, walked in Revit 2027 on the
+  evening before. Checked here in that evening's export (23:50): 13-Beton, C20/25 is on 70 slabs, and 151-Filterkies, given by hand, on
+  BodenplatteDBW-01-DBW-02 (1), both with their property sets; the export's report has no errors. The other 285 elements are still
+  `<Unnamed>`, as nothing is in their field: in dev only BT-1101-01 had a material on 2026-12-26. Nothing changed in the link.
+- **2027-01-02, the link hidden for the next release** (Yehia: "Yes comment it out for this release we will bring it back in the
+  future"), as under "Hidden for now". Commenting out the ribbon's line alone wouldn't have done: the pane and the monitor would have gone
+  on. Proposed and not taken: showing the link only on a PC with its own `database.json`.
+  - Checked in the built DLL: nothing calls `AddDatabaseLink`, `OnStartup` touches nothing of the link, and the other six buttons are in
+    their order. 1706 tests pass; the 55 with LocalDB weren't run, as it isn't running, and nothing of theirs changed. Reviewed.
+  - **Installed in Revit 2027 by mistake the same day:** it was meant to be compiled only, but `dotnet build --no-incremental` is a
+    Rebuild, which installs. Revit was closed; both add-in folders have all 58 files as built.
+  - **Walked the same day** in Revit 2027 (asked whether the Database panel is gone from the Parameter Tools tab, and MH Database from
+    View > User Interface; Yehia: "Yes, it's gone"). Revit's journal says the same: on 2026-12-26 the add-in registered its six database
+    buttons and the events that watch the model, on 2027-01-02 none of them, and the other six buttons as before. Committed and pushed
+    with this entry.
