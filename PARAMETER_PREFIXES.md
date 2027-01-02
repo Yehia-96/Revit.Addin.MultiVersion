@@ -340,15 +340,15 @@ start: today's has everything but the "database only" column, which comes in whe
   before. Checked on 2026-12-19 ("P8: the check") and built the same day (Yehia: "You should build it") with a second new column,
   Parametertyp, which he then dropped; rebuilt by 2026-12-22, as under "P8: what's built", and walked and committed that day (bb3ce36).
   The database link follows the same rules (DATABASE_LINK.md, step 17), walked on 2026-12-26.
-- **P5. Release** (Yehia's): the import in the three years together, as a new version. Everyone updates before converting a model,
-  as an older version would bring the old names back. Being prepared since 2027-01-02, from master. The link's code goes along, hidden
-  (DATABASE_LINK.md, "Hidden for now"), and shows in a later release. Revit 2024 and 2026 are walked later (Yehia, 2027-01-02: "leave
-  the 2024 and 2026 walks for later..we dont use them in the office now"): their code is the same, but nothing made since 5.3.1.0 has
-  run there yet, so the usual Planungsdatenbank is loaded once in each before anyone works with it there. Before the release:
+- **P5. Release** (Yehia's): the import in the three years together, as a new version. **Released on 2027-01-02 as 5.3.2.0, for Revit 2024,
+  2026 and 2027.** Everyone updates before converting a model, as an older version would bring the old names back. The link's code went
+  along, hidden (DATABASE_LINK.md, "Hidden for now"), and shows in a later release. Revit 2024 and 2026 are walked later (Yehia,
+  2027-01-02: "leave the 2024 and 2026 walks for later..we dont use them in the office now"): their code is the same, but nothing made
+  since 5.3.1.0 has run there yet, so the usual Planungsdatenbank is loaded once in each before anyone works with it there. Still open:
   - who converts the project models: deleting the old parameters takes their columns out of tables and their rules out of view filters,
     tags need families with the new ones, and a material that isn't in the workbook loses its old values. Until that's settled,
     colleagues choose Keep them for now;
-  - the manager's word on the six names (the workbook's rows 69, 82, 87, 89, 90 and 120; "Open"), if it comes in time.
+  - the manager's word on the six names (the workbook's rows 69, 82, 87, 89, 90 and 120; "Open").
 
 ### P2: what's built (2026-12-02)
 
@@ -1535,4 +1535,7 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
   the same text. Installed in Revit 2027 the same day (the release build; 58 files in each add-in folder, checked against it) and walked
   (asked whether the new message shows; Yehia: "Yes, it shows"; Revit's journal has it at 13:59). Committed and pushed with this entry.
   The release builds for 2024 and 2026 were made the same day (Yehia: "build and isntall for the 2024 and 2026 versions the amterial
-  message, commit and push") and go in once Revit is closed: the install script refuses while any Revit is open, whatever its year.
+  message, commit and push") and installed at 14:15, once Revit was closed, as the install script refuses while any Revit is open, whatever
+  its year: 168 files in 2024 and 82 in 2026, each the same as built.
+- **2027-01-02, released as 5.3.2.0** by Yehia with Release Manager ("Release is out"), for Revit 2024, 2026 and 2027: everything up to P8, with
+  the database link hidden. What's still open is under P5.
