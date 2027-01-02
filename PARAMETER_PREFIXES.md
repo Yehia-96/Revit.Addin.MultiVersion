@@ -1,6 +1,6 @@
 # Prefixed parameter names and IFC Psets
 
-**Status (2026-12-26):** planned and OK'd by Yehia. P1 built and reviewed; P2 and P3 built, reviewed, walked and committed
+**Status (2027-01-02):** planned and OK'd by Yehia. P1 built and reviewed; P2 and P3 built, reviewed, walked and committed
 (4cf6c0e). P2c, the IFC session's A1 and A2; P2b, the other tools' names; and P2d, Bauteil_ID in place of the Bauteilnummer in
 Hide Elements and the Einbauteile table: built, reviewed, walked on 2026-12-04 and committed. P4 (the link by categories, with
 P4b's old-names hint), P4c (Delete old parameters, the families' too, with their guard) and P6 (the IFC's Pset file from the
@@ -12,7 +12,7 @@ same day and rebuilt by 2026-12-22, with everything as before for a workbook wit
 a file with all its data types in it, so a guard against that was built, and P8 walked with it and committed, all on 2026-12-22
 (bb3ce36). The database link's part of P8 was built, installed in 2027 and committed the same day (DATABASE_LINK.md, step 17), and
 walked on 2026-12-26. The Pset and "database only" parts also wait for the manager's updated Planungsdatenbank, with the columns under
-"The workbook".
+"The workbook". The release (P5) is being prepared since 2027-01-02, with the database link hidden.
 Three sessions take part, each told by Yehia:
 - this one: the add-in, its Excel import in 2024, 2026 and 2027, and the database link in 2027;
 - the database session: Studio and MH_Database;
@@ -341,7 +341,13 @@ start: today's has everything but the "database only" column, which comes in whe
   Parametertyp, which he then dropped; rebuilt by 2026-12-22, as under "P8: what's built", and walked and committed that day (bb3ce36).
   The database link follows the same rules (DATABASE_LINK.md, step 17), walked on 2026-12-26.
 - **P5. Release** (Yehia's): the import in the three years together, as a new version. Everyone updates before converting a model,
-  as an older version would bring the old names back. The link's part goes out with the link.
+  as an older version would bring the old names back. Being prepared since 2027-01-02, from master. The link's code goes along, hidden
+  (DATABASE_LINK.md, "Hidden for now"), and shows in a later release. Revit 2024 and 2026 are walked later (Yehia, 2027-01-02: "leave
+  the 2024 and 2026 walks for later..we dont use them in the office now"): their code is the same, but nothing made since 5.3.1.0 has
+  run there yet, so the usual Planungsdatenbank is loaded once in each before anyone works with it there. Before the release:
+  - who converts the project models: deleting the old parameters takes their columns out of tables and their rules out of view filters,
+    and tags need families with the new ones. Until that's settled, colleagues choose Keep them for now;
+  - the manager's word on the six names (the workbook's rows 69, 82, 87, 89, 90 and 120; "Open"), if it comes in time.
 
 ### P2: what's built (2026-12-02)
 
@@ -1511,3 +1517,9 @@ Who starts first doesn't matter: the GUIDs come from the names, so no session wa
   Studio's REVIT_LINK.md, "DATATYPE"). The walk's step 6 in 2024 and 2026, not done there yet, is put off with it. The database session
   got the codes of the six types only 2027 has.
 - **2026-12-26, the database link's part walked** (Yehia: "The walks went fine"), in Revit 2027: DATABASE_LINK.md, step 17 and its log.
+- **2027-01-02, the release is being prepared** (Yehia: "prepare for an update that I'll do to colleagues, we wanna ship what we built so
+  far but without the database link"). The link is hidden in 2027 (DATABASE_LINK.md, "Hidden for now"). All three years compile in the
+  release configuration, and the import hasn't changed since 2026-12-22. P5 under "Steps" says what comes before it. In Revit 2027 the
+  release build converted a test model that day (its journal: 957 old parameters deleted, 2556 parameters and 1420 values applied).
+  The walks in Revit 2024 and 2026 are put off (Yehia: "leave the 2024 and 2026 walks for later..we dont use them in the office now").
+  Committed and pushed with this entry.
