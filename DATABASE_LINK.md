@@ -39,7 +39,8 @@ building the database link part"), installed in 2027 and committed the same day 
 walked on 2026-12-26 ("The walks went fine"). Step 18 (the material into the families' bodies) was planned the same day and isn't built:
 what Yehia wants is the elements' field "Material" in the IFC, and the IFC export writes it since that evening. All of this is on master
 since 2026-12-27 (pull request 1, 431ac67). **Since 2027-01-02 the link is hidden:** colleagues get its code with the next release, but
-don't see it yet ("Hidden for now").
+don't see it yet ("Hidden for now"). Step 19 (a table from the database, in a tab of its own) was asked for the same day and is planned
+in outline. Nothing of it is built: Yehia does the release first, then OKs the plan.
 
 The live link from the MH database into Revit, inside the "Parameter Tools" add-in (MH.RevitTools),
 in `Revit.Addin.2027` only. It only reads from the database. This file holds the plan, the status, and
@@ -1255,6 +1256,43 @@ family's body really takes it, so that the material's property sets arrive in th
   8. The IFC: export it and select a block of BT-1101-01 in BIMcollab Zoom: the Material tab shows 13-Beton, C20/25 with its property
      sets.
 
+### 19. A table from the database
+Yehia, 2027-01-02, on Tabelle erstellen: "can we make a tab in teh databaselink pane that would do  the same fucntionality if this
+feature, but takes the ifnormation from the database?" An outline only, from reading the code. It's built after the release he's
+preparing, once he has OK'd the plan, on a new branch from master with the link switched on again ("Hidden for now").
+
+**Tabelle erstellen today:** a row per Bauteil_ID of the active view's elements, in sections by Bauteilgruppe. The columns are Bauteil-ID,
+"Bauteil, Teilelement", Typ, Beschreibung, Material and Norm, read from the elements. Bauteile that aren't modelled can be added from the
+loaded workbook, and others left out. It comes out as a drafting view in Revit, an Excel file or a PDF. Once the link has applied its
+values, this table has the database's values already. The tab adds Bauteile that aren't modelled without the workbook, and what the
+database says before it's applied.
+
+**The tab,** a third one beside Changes and Families:
+- It lists the objects of the linked project by Bauteilgruppe, each with a tick, its Bauteil-ID and its name. Those in the active view are
+  ticked at first. That one list does what the two pickers do today.
+- Under it: the output (Revit view, Excel or PDF) and Create table.
+- It needs what Changes needs, a linked model and a sign-in, and shows what the pane read last from the database.
+- A Bauteil_ID of the active view that the project doesn't have is named under the list, as the table would miss it.
+- Tabelle erstellen stays as it is: Revit 2024 and 2026 have no link, and a model without a project in the database needs it.
+
+**How:** by the code that makes today's table.
+- `ExcelTableRows` takes rows as a key with values by parameter name. The database's Revit names are the ones it reads first
+  (BAU-KAT-Bauteilgruppe, PRI-BES-Typ). The three exporters take the finished table.
+- The exporters run through the pane's `RevitQueue`, an external event. Revit allows changing the active view from there.
+- `PaneView.xaml` has 765 lines, so the tab gets a file of its own.
+
+**What the database has for it** (read in the copy the pane kept of 1800-01 on 2026-12-26, three objects, and in Studio's code):
+- Every column comes with the link already: Bauteilgruppe, Bauteil and Teilelement (00100 to 00102), the main product's Typ, Beschreibung
+  and Produktnorm (00014, 00015, 00018), and the material (`revit.ObjectMaterials`).
+- Two things are missing. An object without a parameter row or a material is in none of the views. And Bauteilgruppe and Bauteil are there
+  only where they were imported or typed: adding an object in Studio stores neither, and BG-1001-89 has neither. Studio's catalogue has
+  a name for every object, and its group where one is set. That's "Needs from the database", item 12.
+- A value of the object comes first in the table, as it's the one that goes into the model; the catalogue's stands in where there's none.
+
+**Only in Revit, not in Studio** (asked whether people without Revit need this table too; Yehia, 2027-01-02: "No, Only revit"). The table
+on a plan is a Revit view, which Studio can't make, and an Excel export there would be a second copy of the layout to keep in step.
+Studio has no such table, no plan for one, and no Excel or PDF export outside its oldest window.
+
 ### After step 11: the final product as the latest commit
 Done on 2026-12-01 (Yehia: "Yes, merge"): master is the merge of `database-link` and `release-5.3.0`. Yehia, 2026-11-25: "Onnce we finalize step 11, we wanna have a commit of the database-link merged with the release-5.3 so that we have
 the final product as the latest commit".
@@ -1642,6 +1680,12 @@ Item 10 is done (2026-12-05). Item 11 (asked on 2026-12-19, corrected on 2026-12
 
    **The link reads both since step 17** (2026-12-22), so both migrations have to be on CADSQL before the link's release. The tests' copy
    of the views follows them.
+
+12. **For step 19 (not asked for yet): `revit.Objects`,** one row per object of a project, for the table's list. Columns: `ProjectId`;
+   `BauteilId`, built as in `revit.ObjectValues`, and objects without one left out as there; `Name`, the catalogue object's name
+   ("Schlitzrinne links"); `Bauteilgruppe`, the name of its catalogue group ("Entwässerung"), NULL without one. Two objects with one
+   Bauteil-ID are two rows. No other view changes, and the grant on schema revit covers it. To be answered: which group counts when an
+   object has several, and whether adding or removing an object moves the change stamp.
 
 Step 3 (linking a model to its project) needs only `revit.Projects`. It can start once the views exist
 in dev MH_Database.
@@ -2579,3 +2623,8 @@ Still open:
     View > User Interface; Yehia: "Yes, it's gone"). Revit's journal says the same: on 2026-12-26 the add-in registered its six database
     buttons and the events that watch the model, on 2027-01-02 none of them, and the other six buttons as before. Committed and pushed
     with this entry.
+- **2027-01-02, step 19 asked for** (Yehia: "can we make a tab in teh databaselink pane that would do  the same fucntionality if this
+  feature, but takes the ifnormation from the database? tell me if we also need to ask the database session for something or ask it to
+  build this feautre also in the database app, but first let me do the update release then we can start building"). Looked into by reading
+  only, and planned in outline: it works with what the link reads, plus one small view ("Needs from the database", item 12, not asked for
+  yet). Only in Revit, not in Studio (Yehia: "No, Only revit"). Committed and pushed with this entry.
